@@ -341,13 +341,14 @@ class ClusterStateManager BSLS_KEYWORD_FINAL
     /// Perform the actual assignment of the queue represented by the
     /// specified `uri` for a cluster member queue, that is assign it a
     /// queue key, a partition id, and some appIds; and applying the
-    /// corresponding queue assignment advisory to CSL.  Load the result into
-    /// the specified `status`.  This method is called only on the leader
-    /// node.
+    /// corresponding queue assignment advisory to CSL.  Return `false` in the
+    /// case of permanent failure when need to reject the assignment.  Return
+    /// `true` if the assignment is successful or can be retried.
+    /// This method is called only on the leader node.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
-    void assignQueue(const bmqt::Uri&      uri,
+    bool assignQueue(const bmqt::Uri&      uri,
                      bmqp_ctrlmsg::Status* status) BSLS_KEYWORD_OVERRIDE;
 
     /// Register a queue info for the queue with the specified `advisory`.
@@ -364,7 +365,7 @@ class ClusterStateManager BSLS_KEYWORD_FINAL
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
-    int unassignQueue(const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory)
+    void unassignQueue(const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory)
         BSLS_KEYWORD_OVERRIDE;
 
     /// Send the current cluster state to follower nodes.  If the specified
@@ -387,11 +388,9 @@ class ClusterStateManager BSLS_KEYWORD_FINAL
             bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>())
         BSLS_KEYWORD_OVERRIDE;
 
-    /// Unregister the specified `removed` and register the specified `added`
-    /// appIds for the queue with the specified `uri` in the specified
-    /// `domainName`.  If `uri` is empty, update all queues in `domainName`.
-    /// If `domainName` has no queues, update `domainName` alone.  Return
-    /// `e_OK` on success, and a non-zero code otherwise.
+    /// Unregister the specified 'removed' and register the specified `added`
+    /// for the specified  `domainName` and optionally specified `uri`.
+    /// Return `0` on success.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.

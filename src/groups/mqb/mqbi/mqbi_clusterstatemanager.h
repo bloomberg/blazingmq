@@ -90,31 +90,17 @@ class ClusterStateUpdater {
     // MANIPULATORS
 
     /// Assign a queue key, partition, and appIds to the queue with the
-    /// specified `uri`, applying the corresponding advisory.  Load the
-    /// result into the specified `status`.
-    ///
-    /// THREAD: This method is invoked in the associated cluster's
-    ///         dispatcher thread.
-    virtual void assignQueue(const bmqt::Uri&      uri,
+    /// specified `uri`, applying the corresponding advisory.  Return false
+    /// on permanent failure, true on success or retriable failure.
+    virtual bool assignQueue(const bmqt::Uri&      uri,
                              bmqp_ctrlmsg::Status* status) = 0;
 
-    /// Unassign the queue in the specified `advisory`.  Return 0 if the
-    /// advisory was proposed/applied, non-zero if it was not and no commit
-    /// is to be expected for it.
-    ///
-    /// THREAD: This method is invoked in the associated cluster's
-    ///         dispatcher thread.
-    virtual int
+    /// Unassign the queue in the specified `advisory`.
+    virtual void
     unassignQueue(const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory) = 0;
 
-    /// Unregister the specified `removed` and register the specified `added`
-    /// appIds for the queue with the specified `uri` in the specified
-    /// `domainName`.  If `uri` is empty, update all queues in `domainName`.
-    /// If `domainName` has no queues, update `domainName` alone.  Return
-    /// `e_OK` on success, and a non-zero code otherwise.
-    ///
-    /// THREAD: This method is invoked in the associated cluster's
-    ///         dispatcher thread.
+    /// Register/unregister the specified `added`/`removed` appIds for
+    /// the specified `domainName` and `uri`.  Return 0 on success.
     virtual mqbi::ClusterErrorCode::Enum
     updateAppIds(const bsl::vector<bsl::string>& added,
                  const bsl::vector<bsl::string>& removed,

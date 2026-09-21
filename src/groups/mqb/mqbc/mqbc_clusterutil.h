@@ -216,19 +216,32 @@ struct ClusterUtil {
     /// Perform the actual assignment of the queue represented by the
     /// specified `uri` for a cluster member queue, that is assign it a
     /// queue key, a partition id, and some appIds; and applying the
-    /// corresponding queue assignment advisory to CSL.  Load the result into
-    /// the specified `status`.  This method is called only on the leader
-    /// node.
+    /// corresponding queue assignment advisory to CSL.  Return `false` in the
+    /// case of permanent failure when need to reject the assignment.  Return
+    /// `true` if the assignment is successful or can be retried.
+    /// This method is called only on the leader node.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
-    static void assignQueue(ClusterState*         clusterState,
+    static bool assignQueue(ClusterState*         clusterState,
                             ClusterData*          clusterData,
                             ClusterStateLedger*   ledger,
                             const mqbi::Cluster*  cluster,
                             const bmqt::Uri&      uri,
                             bslma::Allocator*     allocator,
                             bmqp_ctrlmsg::Status* status = 0);
+
+    /// Same as above but load the resulting advisory into the specified
+    /// `clusterMessage` instead of applying to a ledger.  The caller is
+    /// responsible for proposing/applying it.
+    static bool
+    startQueueAssignment(bmqp_ctrlmsg::QueueAssignmentAdvisory* queueAdvisory,
+                         ClusterState*                          clusterState,
+                         ClusterData*                           clusterData,
+                         const mqbi::Cluster*                   cluster,
+                         const bmqt::Uri&                       uri,
+                         bmqp_ctrlmsg::Status*                  status,
+                         bslma::Allocator*                      allocator);
 
     /// Register a queue info for the queue with the values in the specified
     /// `advisory` to the specified `clusterState` of the specified `cluster`.
@@ -248,11 +261,9 @@ struct ClusterUtil {
     populateAppInfos(bsl::vector<bmqp_ctrlmsg::AppIdInfo>* appIdInfos,
                      const mqbconfm::QueueMode&            domainConfig);
 
-    /// Unregister the specified `removed` and register the specified `added`
-    /// appIds for the queue with the specified `uri` in the specified
-    /// `domainName`.  If `uri` is empty, update all queues in `domainName`.
-    /// If `domainName` has no queues, update `domainName` alone.  Return
-    /// `e_OK` on success, and a non-zero code otherwise.
+    /// Unregister the specified 'removed' and register the specified `added`
+    /// for the specified  `domainName` and the specified `uri`.  if the `uri`
+    /// is empty, update all queues in the domain.
     static mqbi::ClusterErrorCode::Enum
     updateAppIds(ClusterData*                    clusterData,
                  ClusterStateLedger*             ledger,
@@ -262,6 +273,20 @@ struct ClusterUtil {
                  const bsl::string&              domainName,
                  const bsl::string&              uri,
                  bslma::Allocator*               allocator);
+
+    /// Build a QueueUpdateAdvisory for registering the specified `added`
+    /// and unregistering the specified `removed` appIds for the specified
+    /// `domainName` and `uri`.  Load the result into the specified
+    /// `queueAdvisory`.  Return e_OK on success.
+    static mqbi::ClusterErrorCode::Enum
+    startQueueUpdate(bmqp_ctrlmsg::QueueUpdateAdvisory* queueAdvisory,
+                     ClusterData*                       clusterData,
+                     ClusterState&                      clusterState,
+                     const bsl::vector<bsl::string>&    added,
+                     const bsl::vector<bsl::string>&    removed,
+                     const bsl::string&                 domainName,
+                     const bsl::string&                 uri,
+                     bslma::Allocator*                  allocator);
 
     /// Send the current cluster state to follower nodes.  If the specified
     /// `sendPartitionPrimaryInfo` is true, the partition-primary assignments
