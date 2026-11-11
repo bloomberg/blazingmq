@@ -135,6 +135,7 @@ static void test1_breathingTest()
                 bmqp::MessagePropertiesInfo(),
                 data_sp,
                 subQueueInfos,
+                17,
                 state_sp,
                 alloc));
 
@@ -148,6 +149,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(push->msgId(), guid);
         BMQTST_ASSERT_EQ(push->data(), data_sp);
         BMQTST_ASSERT_EQ(push->subQueueInfos().size(), subQueueInfos.size());
+        BMQTST_ASSERT_EQ(push->raftIndex(), 17u);
     }
 
     {
@@ -166,6 +168,7 @@ static void test1_breathingTest()
                 bmqt::CompressionAlgorithmType::e_NONE,
                 bmqp::MessagePropertiesInfo(),
                 subQueueInfos,
+                19,
                 state_sp,
                 alloc));
 
@@ -178,6 +181,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(push->queueId(), k_QUEUE_ID);
         BMQTST_ASSERT_EQ(push->msgId(), guid);
         BMQTST_ASSERT_EQ(push->subQueueInfos().size(), subQueueInfos.size());
+        BMQTST_ASSERT_EQ(push->raftIndex(), 19u);
     }
 
     {

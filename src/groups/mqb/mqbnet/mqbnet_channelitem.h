@@ -235,6 +235,9 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// Subscriptions the message is sent for.
     const bmqp::Protocol::SubQueueInfosArray d_subQueueInfos;
 
+    /// The `bmqp::PushHeader::raftIndex` of the message.
+    const bsls::Types::Uint64 d_raftIndex;
+
   public:
     // CREATORS
 
@@ -252,6 +255,7 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @param messagePropertiesInfo    Message properties of the message.
     /// @param payload                  Payload, must not be empty.
     /// @param subQueueInfos            Subscriptions to send the message for.
+    /// @param raftIndex                The `bmqp::PushHeader::raftIndex`.
     /// @param state                    State used to cancel this item, may be
     ///                                 empty.
     /// @param allocator                Allocator to supply memory.
@@ -263,6 +267,7 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
         const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
         const bsl::shared_ptr<const bdlbb::Blob>& payload,
         const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
+        bsls::Types::Uint64                       raftIndex,
         const bsl::shared_ptr<bmqu::AtomicState>& state,
         bslma::Allocator*                         allocator);
 
@@ -297,6 +302,9 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the subscriptions the message is sent for.
     const bmqp::Protocol::SubQueueInfosArray& subQueueInfos() const;
+
+    /// @brief Return the `bmqp::PushHeader::raftIndex` of the message.
+    bsls::Types::Uint64 raftIndex() const;
 };
 
 // ====================================
@@ -334,6 +342,9 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// Subscriptions the message is sent for.
     const bmqp::Protocol::SubQueueInfosArray d_subQueueInfos;
 
+    /// The `bmqp::PushHeader::raftIndex` of the message.
+    const bsls::Types::Uint64 d_raftIndex;
+
   public:
     // CREATORS
 
@@ -350,6 +361,7 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @param compressionAlgorithmType Compression of the payload.
     /// @param messagePropertiesInfo    Message properties of the message.
     /// @param subQueueInfos            Subscriptions to send the message for.
+    /// @param raftIndex                The `bmqp::PushHeader::raftIndex`.
     /// @param state                    State used to cancel this item, may be
     ///                                 empty.
     /// @param allocator                Allocator to supply memory.
@@ -360,6 +372,7 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
         bmqt::CompressionAlgorithmType::Enum      compressionAlgorithmType,
         const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
         const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
+        bsls::Types::Uint64                       raftIndex,
         const bsl::shared_ptr<bmqu::AtomicState>& state,
         bslma::Allocator*                         allocator);
 
@@ -391,6 +404,9 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the subscriptions the message is sent for.
     const bmqp::Protocol::SubQueueInfosArray& subQueueInfos() const;
+
+    /// @brief Return the `bmqp::PushHeader::raftIndex` of the message.
+    bsls::Types::Uint64 raftIndex() const;
 };
 
 // ====================
@@ -737,6 +753,7 @@ inline ChannelExplicitPayloadPushItem::ChannelExplicitPayloadPushItem(
     const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
     const bsl::shared_ptr<const bdlbb::Blob>& payload,
     const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
+    bsls::Types::Uint64                       raftIndex,
     const bsl::shared_ptr<bmqu::AtomicState>& state,
     bslma::Allocator*                         allocator)
 : ChannelItem(state)
@@ -747,6 +764,7 @@ inline ChannelExplicitPayloadPushItem::ChannelExplicitPayloadPushItem(
 , d_compressionAlgorithmType(compressionAlgorithmType)
 , d_messagePropertiesInfo(messagePropertiesInfo)
 , d_subQueueInfos(subQueueInfos, allocator)
+, d_raftIndex(raftIndex)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_data_sp);
@@ -801,6 +819,11 @@ ChannelExplicitPayloadPushItem::subQueueInfos() const
     return d_subQueueInfos;
 }
 
+inline bsls::Types::Uint64 ChannelExplicitPayloadPushItem::raftIndex() const
+{
+    return d_raftIndex;
+}
+
 // ------------------------------------
 // class ChannelImplicitPayloadPushItem
 // ------------------------------------
@@ -812,6 +835,7 @@ inline ChannelImplicitPayloadPushItem::ChannelImplicitPayloadPushItem(
     bmqt::CompressionAlgorithmType::Enum      compressionAlgorithmType,
     const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
     const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
+    bsls::Types::Uint64                       raftIndex,
     const bsl::shared_ptr<bmqu::AtomicState>& state,
     bslma::Allocator*                         allocator)
 : ChannelItem(state)
@@ -821,6 +845,7 @@ inline ChannelImplicitPayloadPushItem::ChannelImplicitPayloadPushItem(
 , d_compressionAlgorithmType(compressionAlgorithmType)
 , d_messagePropertiesInfo(messagePropertiesInfo)
 , d_subQueueInfos(subQueueInfos, allocator)
+, d_raftIndex(raftIndex)
 {
     // NOTHING
 }
@@ -866,6 +891,11 @@ inline const bmqp::Protocol::SubQueueInfosArray&
 ChannelImplicitPayloadPushItem::subQueueInfos() const
 {
     return d_subQueueInfos;
+}
+
+inline bsls::Types::Uint64 ChannelImplicitPayloadPushItem::raftIndex() const
+{
+    return d_raftIndex;
 }
 
 // --------------------
