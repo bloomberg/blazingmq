@@ -1088,14 +1088,14 @@ inline ElectorStateMachineOutput::ElectorStateMachineOutput(
     ElectorIOEventType::Enum    io,
     ElectorTimerEventType::Enum timer,
     int                         destinationNodeId)
+: d_stateChangedFlag(false)
+, d_term(term)
+, d_io(io)
+, d_timer(timer)
+, d_destinationNodeId(destinationNodeId)
+, d_cancelTimerEventsFlag(false)
+, d_scoutingResponseFlag(false)
 {
-    d_stateChangedFlag      = false;
-    d_term                  = term;
-    d_io                    = io;
-    d_timer                 = timer;
-    d_destinationNodeId     = destinationNodeId;
-    d_cancelTimerEventsFlag = false;
-    d_scoutingResponseFlag  = false;
 }
 
 // MANIPULATORS

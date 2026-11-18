@@ -333,7 +333,7 @@ class Tester {
     , d_scheduler(bsls::SystemClockType::e_MONOTONIC, d_allocator_p)
     , d_bufferFactory(1024, d_allocator_p)
     , d_clusterLocation(location, d_allocator_p)
-    , d_clusterArchiveLocation(d_allocator_p)
+    , d_clusterArchiveLocation(d_clusterLocation, d_allocator_p)
     , d_blobSpPool_sp(
           bmqp::BlobPoolUtil::createBlobPool(&d_bufferFactory, d_allocator_p))
     , d_partitionCfg(d_allocator_p)
@@ -345,11 +345,11 @@ class Tester {
               2,
               d_allocator_p))
     , d_clusterStats(d_allocator_p)
+    , d_node_p()
     , d_miscWorkThreadPool(1, 1, d_allocator_p)
     , d_dispatcher(d_allocator_p)
     , d_statePool(1024, d_allocator_p)
     {
-        d_clusterArchiveLocation = d_clusterLocation;
         d_clusterArchiveLocation.append("/archive");
 
         bdls::FilesystemUtil::remove(d_clusterLocation, true);
@@ -395,6 +395,9 @@ class Tester {
                 d_allocator_p,
                 d_clusterCfg,
                 &d_bufferFactory);
+        // This check is bugged:
+        // https://github.com/llvm/llvm-project/issues/52837
+        // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer)
         d_node_p = d_cluster_mp->lookupNode(k_NODE_ID);
 
         d_dsCfg

@@ -239,7 +239,7 @@ class Event {
     void loadRejectMessageIterator(RejectMessageIterator* iterator) const;
 
     /// Return a pointer to the blob associated to this event.
-    const bdlbb::Blob* blob() const;
+    const bdlbb::Blob*                        blob() const;
     const bsl::shared_ptr<const bdlbb::Blob>& sharedBlob() const;
 
     /// Write the string representation of the specified `event` to the
@@ -410,19 +410,17 @@ inline Event::Event(const bsl::shared_ptr<const bdlbb::Blob>& blob,
 
 inline Event::Event(const Event& src, bslma::Allocator* allocator)
 : d_allocator_p(allocator)
-, d_blob_sp(0, allocator)
+, d_blob_sp(src.d_blob_sp)
 , d_blob_p(0)
 {
-    d_blob_sp = src.d_blob_sp;
     initialize(src.d_blob_p);
 }
 
 inline Event::Event(bslmf::MovableRef<Event> src, bslma::Allocator* allocator)
 : d_allocator_p(allocator)
-, d_blob_sp(0, allocator)
+, d_blob_sp(bslmf::MovableRefUtil::access(src).d_blob_sp)
 , d_blob_p(0)
 {
-    d_blob_sp = bslmf::MovableRefUtil::access(src).d_blob_sp;
     initialize(bslmf::MovableRefUtil::access(src).d_blob_p);
 }
 
