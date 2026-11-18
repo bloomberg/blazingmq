@@ -202,6 +202,7 @@ static void test1_breathingTest()
     {
         // Create invalid iter from another invalid iter
         bmqp::RejectMessageIterator iter1;
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
         bmqp::RejectMessageIterator iter2(iter1);
 
         BMQTST_ASSERT_EQ(iter1.isValid(), false);

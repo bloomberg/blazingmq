@@ -371,7 +371,7 @@ void CommandRouter::setCommandRoutingMode()
             else if (cluster.isStateValue()) {
                 const mqbcmd::ClusterStateCommand state = cluster.state();
                 if (state.isElectorValue()) {
-                    const mqbcmd::ElectorCommand elector = state.elector();
+                    const mqbcmd::ElectorCommand& elector = state.elector();
                     if (elector.isSetTunableValue()) {
                         const mqbcmd::SetTunable& tunable =
                             elector.setTunable();

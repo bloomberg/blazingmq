@@ -202,6 +202,7 @@ static void test1_breathingTest()
     {
         PVV("Create invalid iter from another invalid iter");
         bmqp::AckMessageIterator iter1;
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
         bmqp::AckMessageIterator iter2(iter1);
 
         BMQTST_ASSERT_EQ(false, iter1.isValid());

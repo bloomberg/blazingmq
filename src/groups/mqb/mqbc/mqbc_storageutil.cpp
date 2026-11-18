@@ -850,7 +850,7 @@ void StorageUtil::executeForValidPartitions(const PerPartitionFunctor& job,
     validPartitionIds.reserve(fileStores.size());
 
     for (unsigned int i = 0; i < fileStores.size(); ++i) {
-        FileStoreSp fileStore = fileStores[i];
+        const FileStoreSp& fileStore = fileStores[i];
         if (fileStore->primaryNode() && fileStore->primaryNode()->nodeId() ==
                                             fileStore->config().nodeId()) {
             validPartitionIds.push_back(i);
