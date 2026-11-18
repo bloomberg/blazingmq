@@ -351,7 +351,7 @@ class Queue : public mqbi::Queue {
     /// Synchronously process the specified `command` and write the result
     /// to the specified `result` object.  Return zero on success or a
     /// nonzero value otherwise.
-    virtual int
+    int
     processCommand(mqbcmd::QueueResult*        result,
                    const mqbcmd::QueueCommand& command) BSLS_KEYWORD_OVERRIDE;
 

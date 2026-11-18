@@ -509,9 +509,9 @@ class MyMockQueueHandle : public mqbmock::QueueHandle {
     /// Called by the framework when a new message with the specified
     /// `putHeader`, `appData` and `options` is sent upstream.  We capture
     /// the message.
-    virtual void postMessage(const bmqp::PutHeader& putHeader,
-                             const bsl::shared_ptr<const bdlbb::Blob>& appData,
-                             const bsl::shared_ptr<bdlbb::Blob>&       options)
+    void postMessage(const bmqp::PutHeader&                    putHeader,
+                     const bsl::shared_ptr<const bdlbb::Blob>& appData,
+                     const bsl::shared_ptr<bdlbb::Blob>&       options)
         BSLS_KEYWORD_OVERRIDE
     {
         Post& p = d_postedMessages.emplace_back();

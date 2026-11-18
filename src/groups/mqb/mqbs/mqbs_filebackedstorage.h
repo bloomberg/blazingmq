@@ -578,11 +578,11 @@ class FileBackedStorage BSLS_KEYWORD_FINAL : public ReplicatedStorage {
     /// Any other sequence removes auto CONFIRMs.
     /// Auto-confirmed Apps do not PUSH the message.
 
-    virtual void setPrimary() BSLS_KEYWORD_OVERRIDE;
+    void setPrimary() BSLS_KEYWORD_OVERRIDE;
 
     /// Calculate offsets of all Apps (after recovery) in the data stream.
     /// An App offset is the number of messages older than the App.
-    virtual void calibrate() BSLS_KEYWORD_OVERRIDE;
+    void calibrate() BSLS_KEYWORD_OVERRIDE;
 
     // ACCESSORS (for mqbs::ReplicatedStorage)
     int partitionId() const BSLS_KEYWORD_OVERRIDE;

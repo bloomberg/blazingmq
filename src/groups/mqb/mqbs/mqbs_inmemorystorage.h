@@ -123,8 +123,8 @@ class InMemoryStorage_Item {
     // ACCESSORS
     /// @brief Return the application data of this item.
     const bsl::shared_ptr<const bdlbb::Blob>& appData() const;
-    const bsl::shared_ptr<bdlbb::Blob>&   options() const;
-    const mqbi::StorageMessageAttributes& attributes() const;
+    const bsl::shared_ptr<bdlbb::Blob>&       options() const;
+    const mqbi::StorageMessageAttributes&     attributes() const;
 };
 
 // =====================
@@ -577,11 +577,11 @@ class InMemoryStorage BSLS_KEYWORD_FINAL : public ReplicatedStorage {
 
     void purge(const mqbu::StorageKey& appKey) BSLS_KEYWORD_OVERRIDE;
 
-    virtual void setPrimary() BSLS_KEYWORD_OVERRIDE;
+    void setPrimary() BSLS_KEYWORD_OVERRIDE;
 
     /// Calculate offsets of all Apps (after recovery) in the data stream.
     /// An App offset is the number of messages older than the App.
-    virtual void calibrate() BSLS_KEYWORD_OVERRIDE;
+    void calibrate() BSLS_KEYWORD_OVERRIDE;
 
     // ACCESSORS
     //   (virtual mqbs::ReplicatedStorage)

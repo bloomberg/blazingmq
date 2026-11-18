@@ -331,7 +331,7 @@ class PushStreamIterator : public mqbi::StorageIterator {
                        const PushStream::iterator& initialPosition);
 
     /// Destructor
-    virtual ~PushStreamIterator() BSLS_KEYWORD_OVERRIDE;
+    ~PushStreamIterator() BSLS_KEYWORD_OVERRIDE;
 
     /// Remove the current element (`mqbi::AppMessage`, `upstreamSubQueueId`
     /// pair) from the current PUSH GUID.
@@ -439,7 +439,7 @@ class VirtualPushStreamIterator : public PushStreamIterator {
                               PushStream*    owner);
 
     /// Destructor
-    virtual ~VirtualPushStreamIterator() BSLS_KEYWORD_OVERRIDE;
+    ~VirtualPushStreamIterator() BSLS_KEYWORD_OVERRIDE;
 
     /// Remove the current element (`mqbi::AppMessage`, `upstreamSubQueueId`
     /// pair) from the current PUSH GUID.
