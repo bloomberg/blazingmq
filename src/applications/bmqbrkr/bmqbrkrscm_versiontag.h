@@ -47,14 +47,14 @@
 //  #endif
 //..
 
-#define BMQBRKR_VERSION_MAJOR 99
-// BMQBRKR release major version
+/// BMQBRKR release major version
+#define BMQBRKR_VERSION_MAJOR 99  // NOLINT(cppcoreguidelines-macro-to-enum)
 
-#define BMQBRKR_VERSION_MINOR 99
-// BMQBRKR release minor version
+/// BMQBRKR release minor version
+#define BMQBRKR_VERSION_MINOR 99  // NOLINT(cppcoreguidelines-macro-to-enum)
 
-#define BMQBRKR_VERSION_PATCH 99
-// BMQBRKR patch level
+/// BMQBRKR patch level
+#define BMQBRKR_VERSION_PATCH 99  // NOLINT(cppcoreguidelines-macro-to-enum)
 
 #define BMQBRKR_MAKE_VERSION(major, minor) ((major) * 10000 + (minor) * 100)
 // Construct a composite version number in the range [ 0 .. 999900 ] from
