@@ -197,8 +197,8 @@ static void test3_humanReadableNotFoundTest()
         resultStream.reset();
         bsl::vector<CompositeSequenceNumber> seqNums(
             bmqtst::TestHelperUtil::allocator());
-        seqNums.push_back(CompositeSequenceNumber(1, 2));
-        seqNums.push_back(CompositeSequenceNumber(3, 4));
+        seqNums.emplace_back(1, 2);
+        seqNums.emplace_back(3, 4);
 
         printer->printCompositesNotFound(seqNums);
 

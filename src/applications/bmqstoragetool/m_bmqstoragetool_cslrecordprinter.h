@@ -142,15 +142,15 @@ void CslRecordPrinter<PRINTER_TYPE>::printRecordDetails(
 {
     d_fields.clear();
     d_fields.reserve(10);  // max number of fields
-    d_fields.push_back("RecordType");
-    d_fields.push_back("Offset");
-    d_fields.push_back("LogId");
-    d_fields.push_back("ElectorTerm");
-    d_fields.push_back("SequenceNumber");
-    d_fields.push_back("HeaderWords");
-    d_fields.push_back("LeaderAdvisoryWords");
-    d_fields.push_back("Timestamp");
-    d_fields.push_back("Epoch");
+    d_fields.emplace_back("RecordType");
+    d_fields.emplace_back("Offset");
+    d_fields.emplace_back("LogId");
+    d_fields.emplace_back("ElectorTerm");
+    d_fields.emplace_back("SequenceNumber");
+    d_fields.emplace_back("HeaderWords");
+    d_fields.emplace_back("LeaderAdvisoryWords");
+    d_fields.emplace_back("Timestamp");
+    d_fields.emplace_back("Epoch");
     // The printer holds a reference to this vector, so appending fields
     // afterwards is safe; the reference stays valid even across reallocation.
     d_printer_mp.load(new (*d_allocator_p) PRINTER_TYPE(d_ostream, d_fields),
@@ -171,7 +171,7 @@ void CslRecordPrinter<PRINTER_TYPE>::printRecordDetails(
     }
     *d_printer_mp << epochValue;
     if (!recStr.empty()) {
-        d_fields.push_back("Record");
+        d_fields.emplace_back("Record");
         *d_printer_mp << recStr;
     }
     d_printer_mp.reset();
@@ -183,19 +183,19 @@ void CslRecordPrinter<PRINTER_TYPE>::printRecordsSummary(
     const CslUpdateChoiceMap& updateChoiceMap)
 {
     d_fields.clear();
-    d_fields.push_back("SnapshotRecords");
-    d_fields.push_back("UpdateRecords");
+    d_fields.emplace_back("SnapshotRecords");
+    d_fields.emplace_back("UpdateRecords");
     if (recordCount.d_updateCount > 0) {
         bmqp_ctrlmsg::ClusterMessageChoice clusterMessageChoice(d_allocator_p);
         for (CslUpdateChoiceMap::const_iterator it = updateChoiceMap.begin();
              it != updateChoiceMap.end();
              ++it) {
             clusterMessageChoice.makeSelection(it->first);
-            d_fields.push_back(clusterMessageChoice.selectionName());
+            d_fields.emplace_back(clusterMessageChoice.selectionName());
         }
     }
-    d_fields.push_back("CommitRecords");
-    d_fields.push_back("AckRecords");
+    d_fields.emplace_back("CommitRecords");
+    d_fields.emplace_back("AckRecords");
 
     // The printer holds a reference to this vector, so appending fields
     // afterwards is safe; the reference stays valid even across reallocation.

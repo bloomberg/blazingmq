@@ -228,7 +228,7 @@ void writeRecord(bsl::vector<RecordInfo>*                   recordInfos,
                              record.length());
     BSLS_ASSERT_OPT(rc == 0);
 
-    recordInfos->push_back(bsl::make_pair(msg, record.length()));
+    recordInfos->emplace_back(msg, record.length());
 }
 
 // CLASSES

@@ -167,7 +167,7 @@ void JournalFile::addAllTypesRecords(RecordsListType* records)
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_MESSAGE, buf));
+            records->emplace_back(RecordType::e_MESSAGE, buf);
         }
         else if (1 == remainder) {
             // ConfRec
@@ -193,7 +193,7 @@ void JournalFile::addAllTypesRecords(RecordsListType* records)
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_CONFIRM, buf));
+            records->emplace_back(RecordType::e_CONFIRM, buf);
         }
         else if (2 == remainder) {
             // DelRec
@@ -216,15 +216,15 @@ void JournalFile::addAllTypesRecords(RecordsListType* records)
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_DELETION, buf));
+            records->emplace_back(RecordType::e_DELETION, buf);
         }
         else if (3 == remainder) {
-            records->push_back(bsl::make_pair(RecordType::e_QUEUE_OP,
-                                              makeQueueOpRecord(100, i)));
+            records->emplace_back(RecordType::e_QUEUE_OP,
+                                  makeQueueOpRecord(100, i));
         }
         else {
-            records->push_back(bsl::make_pair(RecordType::e_JOURNAL_OP,
-                                              makeJournalOpRecord(100, i)));
+            records->emplace_back(RecordType::e_JOURNAL_OP,
+                                  makeJournalOpRecord(100, i));
         }
 
         d_currPos += FileStoreProtocol::k_JOURNAL_RECORD_SIZE;
@@ -271,7 +271,7 @@ void JournalFile::addJournalRecordsWithOutstandingAndConfirmedMessages(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_MESSAGE, buf));
+            records->emplace_back(RecordType::e_MESSAGE, buf);
         }
         else if (2 == remainder) {
             // ConfRec
@@ -296,7 +296,7 @@ void JournalFile::addJournalRecordsWithOutstandingAndConfirmedMessages(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_CONFIRM, buf));
+            records->emplace_back(RecordType::e_CONFIRM, buf);
         }
         else {
             // DelRec
@@ -329,7 +329,7 @@ void JournalFile::addJournalRecordsWithOutstandingAndConfirmedMessages(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_DELETION, buf));
+            records->emplace_back(RecordType::e_DELETION, buf);
         }
 
         d_currPos += FileStoreProtocol::k_JOURNAL_RECORD_SIZE;
@@ -376,7 +376,7 @@ void JournalFile::addJournalRecordsWithPartiallyConfirmedMessages(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_MESSAGE, buf));
+            records->emplace_back(RecordType::e_MESSAGE, buf);
         }
         else if (2 == remainder) {
             // ConfRec
@@ -401,7 +401,7 @@ void JournalFile::addJournalRecordsWithPartiallyConfirmedMessages(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_CONFIRM, buf));
+            records->emplace_back(RecordType::e_CONFIRM, buf);
         }
         else {
             // DelRec
@@ -431,7 +431,7 @@ void JournalFile::addJournalRecordsWithPartiallyConfirmedMessages(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_DELETION, buf));
+            records->emplace_back(RecordType::e_DELETION, buf);
         }
 
         d_currPos += FileStoreProtocol::k_JOURNAL_RECORD_SIZE;
@@ -480,7 +480,7 @@ void JournalFile::addJournalRecordsWithTwoQueueKeys(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_MESSAGE, buf));
+            records->emplace_back(RecordType::e_MESSAGE, buf);
         }
         else if (2 == remainder) {
             // ConfRec
@@ -505,7 +505,7 @@ void JournalFile::addJournalRecordsWithTwoQueueKeys(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_CONFIRM, buf));
+            records->emplace_back(RecordType::e_CONFIRM, buf);
         }
         else {
             // DelRec
@@ -527,7 +527,7 @@ void JournalFile::addJournalRecordsWithTwoQueueKeys(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_DELETION, buf));
+            records->emplace_back(RecordType::e_DELETION, buf);
         }
 
         d_currPos += FileStoreProtocol::k_JOURNAL_RECORD_SIZE;
@@ -574,7 +574,7 @@ void JournalFile::addJournalRecordsWithConfirmedMessagesWithDifferentOrder(
         bsl::memcpy(buf.buffer(),
                     rec.get(),
                     FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-        records->push_back(bsl::make_pair(RecordType::e_MESSAGE, buf));
+        records->emplace_back(RecordType::e_MESSAGE, buf);
 
         d_currPos += FileStoreProtocol::k_JOURNAL_RECORD_SIZE;
     }
@@ -611,7 +611,7 @@ void JournalFile::addJournalRecordsWithConfirmedMessagesWithDifferentOrder(
         bsl::memcpy(buf.buffer(),
                     rec.get(),
                     FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-        records->push_back(bsl::make_pair(RecordType::e_DELETION, buf));
+        records->emplace_back(RecordType::e_DELETION, buf);
 
         d_currPos += FileStoreProtocol::k_JOURNAL_RECORD_SIZE;
     }
@@ -660,7 +660,7 @@ void JournalFile::addMultipleTypesRecordsWithMultipleLeaseId(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_MESSAGE, buf));
+            records->emplace_back(RecordType::e_MESSAGE, buf);
         }
         else if (1 == remainder) {
             // ConfRec
@@ -686,7 +686,7 @@ void JournalFile::addMultipleTypesRecordsWithMultipleLeaseId(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_CONFIRM, buf));
+            records->emplace_back(RecordType::e_CONFIRM, buf);
         }
         else if (2 == remainder) {
             // DelRec
@@ -709,13 +709,12 @@ void JournalFile::addMultipleTypesRecordsWithMultipleLeaseId(
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_DELETION, buf));
+            records->emplace_back(RecordType::e_DELETION, buf);
         }
         else {
             // QueueOpRec
-            records->push_back(
-                bsl::make_pair(RecordType::e_QUEUE_OP,
-                               makeQueueOpRecord(leaseId, seqNumber++)));
+            records->emplace_back(RecordType::e_QUEUE_OP,
+                                  makeQueueOpRecord(leaseId, seqNumber++));
         }
 
         d_currPos += FileStoreProtocol::k_JOURNAL_RECORD_SIZE;

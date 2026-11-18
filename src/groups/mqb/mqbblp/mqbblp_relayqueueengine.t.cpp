@@ -940,9 +940,9 @@ static void test11_roundRobinAndRedelivery()
 
     mqbconfm::Domain          config = fanoutConfig();
     bsl::vector<bsl::string>& appIDs = config.mode().fanout().appIDs();
-    appIDs.push_back("a");
-    appIDs.push_back("b");
-    appIDs.push_back("c");
+    appIDs.emplace_back("a");
+    appIDs.emplace_back("b");
+    appIDs.emplace_back("c");
 
     mqbblp::QueueEngineTester                                tester(config,
                                      false,  // start scheduler
@@ -1250,9 +1250,9 @@ static void test15_throttleRedeliveryFanout()
 
     mqbconfm::Domain          config = fanoutConfig();
     bsl::vector<bsl::string>& appIDs = config.mode().fanout().appIDs();
-    appIDs.push_back("a");
-    appIDs.push_back("b");
-    appIDs.push_back("c");
+    appIDs.emplace_back("a");
+    appIDs.emplace_back("b");
+    appIDs.emplace_back("c");
     config.maxDeliveryAttempts() = 5;
 
     mqbblp::TimeControlledQueueEngineTester tester(
@@ -1622,8 +1622,8 @@ static void test19_redeliveryAndResume()
 
     mqbconfm::Domain          config = fanoutConfig();
     bsl::vector<bsl::string>& appIDs = config.mode().fanout().appIDs();
-    appIDs.push_back("a");
-    appIDs.push_back("b");
+    appIDs.emplace_back("a");
+    appIDs.emplace_back("b");
 
     mqbblp::QueueEngineTester                                tester(config,
                                      false,  // start scheduler
@@ -1826,8 +1826,8 @@ static void test21_deliverOutOfOrder()
 
     mqbconfm::Domain          config = fanoutConfig();
     bsl::vector<bsl::string>& appIDs = config.mode().fanout().appIDs();
-    appIDs.push_back("a");
-    appIDs.push_back("b");
+    appIDs.emplace_back("a");
+    appIDs.emplace_back("b");
 
     mqbblp::QueueEngineTester                                tester(config,
                                      false,  // start scheduler
@@ -1932,8 +1932,8 @@ static void test22_resumeAfterTTL()
 
     mqbconfm::Domain          config = fanoutConfig();
     bsl::vector<bsl::string>& appIDs = config.mode().fanout().appIDs();
-    appIDs.push_back("a");
-    appIDs.push_back("b");
+    appIDs.emplace_back("a");
+    appIDs.emplace_back("b");
 
     mqbblp::QueueEngineTester                                tester(config,
                                      false,  // start scheduler

@@ -451,8 +451,7 @@ static void test2_searchGuidTest()
                 recordIter->second.buffer());
             bmqu::MemOutStream ss(bmqtst::TestHelperUtil::allocator());
             ss << msg.messageGUID();
-            searchGuids.push_back(
-                bsl::string(ss.str(), bmqtst::TestHelperUtil::allocator()));
+            searchGuids.emplace_back(ss.str());
             EXPECT_CALL(*printer, printGuid(msg.messageGUID())).InSequence(s);
         }
     }
@@ -520,8 +519,7 @@ static void test3_searchNonExistingGuidTest()
         mqbu::MessageGUIDUtil::generateGUID(&guid);
         bmqu::MemOutStream ss(bmqtst::TestHelperUtil::allocator());
         ss << guid;
-        searchGuids.push_back(
-            bsl::string(ss.str(), bmqtst::TestHelperUtil::allocator()));
+        searchGuids.emplace_back(ss.str());
         notFoundGuids.push_back(guid);
     }
 
@@ -601,8 +599,7 @@ static void test4_searchExistingAndNonExistingGuidTest()
                 recordIter->second.buffer());
             bmqu::MemOutStream ss(bmqtst::TestHelperUtil::allocator());
             ss << msg.messageGUID();
-            searchGuids.push_back(
-                bsl::string(ss.str(), bmqtst::TestHelperUtil::allocator()));
+            searchGuids.emplace_back(ss.str());
             ++foundGuidsCnt;
             EXPECT_CALL(*printer, printGuid(msg.messageGUID())).InSequence(s);
         }
@@ -615,8 +612,7 @@ static void test4_searchExistingAndNonExistingGuidTest()
         mqbu::MessageGUIDUtil::generateGUID(&guid);
         bmqu::MemOutStream ss(bmqtst::TestHelperUtil::allocator());
         ss << guid;
-        searchGuids.push_back(
-            bsl::string(ss.str(), bmqtst::TestHelperUtil::allocator()));
+        searchGuids.emplace_back(ss.str());
         notFoundGuids.push_back(guid);
     }
 
@@ -903,7 +899,7 @@ static void test8_searchMessagesByQueueKeyTest()
 
     // Configure parameters to search messages by queueKey1
     Parameters params = createTestParameters();
-    params.d_queueKey.push_back(queueKey1);
+    params.d_queueKey.emplace_back(queueKey1);
 
     // Create printer mock
     bsl::shared_ptr<PrinterMock> printer(
@@ -978,7 +974,7 @@ static void test9_searchMessagesByQueueNameTest()
     QueueMap qMap(bmqtst::TestHelperUtil::allocator());
 
     Parameters params = createTestParameters();
-    params.d_queueName.push_back("queue1");
+    params.d_queueName.emplace_back("queue1");
     params.d_queueMap.insert(queueInfo);
 
     // Create printer mock
@@ -1057,9 +1053,9 @@ static void test10_searchMessagesByQueueNameAndQueueKeyTest()
     QueueMap qMap(bmqtst::TestHelperUtil::allocator());
 
     Parameters params = createTestParameters();
-    params.d_queueName.push_back("queue1");
+    params.d_queueName.emplace_back("queue1");
     params.d_queueMap.insert(queueInfo);
-    params.d_queueKey.push_back(queueKey2);
+    params.d_queueKey.emplace_back(queueKey2);
 
     // Create printer mock
     bsl::shared_ptr<PrinterMock> printer(
@@ -1347,10 +1343,10 @@ static void test13_searchMessagesWithPayloadDumpTest()
     size_t                   startIdx = 0;
     bsl::vector<bsl::string> expectedPayloadSubstring(
         bmqtst::TestHelperUtil::allocator());
-    expectedPayloadSubstring.push_back("DATA_1");
-    expectedPayloadSubstring.push_back("DATA_3");
-    expectedPayloadSubstring.push_back("DATA_2");
-    expectedPayloadSubstring.push_back("DATA_4");
+    expectedPayloadSubstring.emplace_back("DATA_1");
+    expectedPayloadSubstring.emplace_back("DATA_3");
+    expectedPayloadSubstring.emplace_back("DATA_2");
+    expectedPayloadSubstring.emplace_back("DATA_4");
 
     // Change GUIDs order for 2nd and 3rd messages as it was done in
     // 'addJournalRecordsWithConfirmedMessagesWithDifferentOrder()'

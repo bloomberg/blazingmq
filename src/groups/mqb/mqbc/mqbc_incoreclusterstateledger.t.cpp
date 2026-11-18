@@ -1910,10 +1910,9 @@ static void test12_persistanceAcrossRolloverLeader()
         .makeClusterMessage()
         .choice()
         .makePartitionPrimaryAdvisory(pmAdvisory);
-    uncommittedAdvisories.push_back(
-        AdvisoryInfo(expectedPmAdvisory,
-                     pmAdvisory.sequenceNumber(),
-                     mqbc::ClusterStateRecordType::e_UPDATE));
+    uncommittedAdvisories.emplace_back(expectedPmAdvisory,
+                                       pmAdvisory.sequenceNumber(),
+                                       mqbc::ClusterStateRecordType::e_UPDATE);
 
     BSLS_ASSERT_OPT(tester.numCommittedMessages() == 0);
     BSLS_ASSERT_OPT(tester.hasBroadcastedMessages(1));
@@ -1943,10 +1942,9 @@ static void test12_persistanceAcrossRolloverLeader()
         .makeClusterMessage()
         .choice()
         .makeQueueUnAssignmentAdvisory(qUnassignedAdvisory);
-    uncommittedAdvisories.push_back(
-        AdvisoryInfo(expectedQUnassignedAdvisory,
-                     qUnassignedAdvisory.sequenceNumber(),
-                     mqbc::ClusterStateRecordType::e_UPDATE));
+    uncommittedAdvisories.emplace_back(expectedQUnassignedAdvisory,
+                                       qUnassignedAdvisory.sequenceNumber(),
+                                       mqbc::ClusterStateRecordType::e_UPDATE);
 
     BSLS_ASSERT_OPT(tester.numCommittedMessages() == 0);
     BSLS_ASSERT_OPT(tester.hasBroadcastedMessages(2));
@@ -1981,10 +1979,10 @@ static void test12_persistanceAcrossRolloverLeader()
         .makeClusterMessage()
         .choice()
         .makeLeaderAdvisory(leaderAdvisory);
-    uncommittedAdvisories.push_back(
-        AdvisoryInfo(expectedLeaderAdvisory,
-                     leaderAdvisory.sequenceNumber(),
-                     mqbc::ClusterStateRecordType::e_SNAPSHOT));
+    uncommittedAdvisories.emplace_back(
+        expectedLeaderAdvisory,
+        leaderAdvisory.sequenceNumber(),
+        mqbc::ClusterStateRecordType::e_SNAPSHOT);
 
     BSLS_ASSERT_OPT(tester.numCommittedMessages() == 0);
     BSLS_ASSERT_OPT(tester.hasBroadcastedMessages(3));
@@ -2105,10 +2103,9 @@ static void test12_persistanceAcrossRolloverLeader()
     BMQTST_ASSERT_EQ(tester.broadcastedMessage(numBroadcastSoFar + 1),
                      expectedPmAdvisory2);
 
-    lastAdvisories.push_back(
-        AdvisoryInfo(expectedPmAdvisory2,
-                     pmAdvisory2.sequenceNumber(),
-                     mqbc::ClusterStateRecordType::e_UPDATE));
+    lastAdvisories.emplace_back(expectedPmAdvisory2,
+                                pmAdvisory2.sequenceNumber(),
+                                mqbc::ClusterStateRecordType::e_UPDATE);
 
     // Apply 'QueueUnAssignmentAdvisory'
     bmqp_ctrlmsg::QueueUnAssignmentAdvisory qUnassignedAdvisory2;
@@ -2142,10 +2139,9 @@ static void test12_persistanceAcrossRolloverLeader()
     BMQTST_ASSERT_EQ(tester.broadcastedMessage(numBroadcastSoFar + 3),
                      expectedQUnassignedAdvisory2);
 
-    lastAdvisories.push_back(
-        AdvisoryInfo(expectedQUnassignedAdvisory2,
-                     qUnassignedAdvisory2.sequenceNumber(),
-                     mqbc::ClusterStateRecordType::e_UPDATE));
+    lastAdvisories.emplace_back(expectedQUnassignedAdvisory2,
+                                qUnassignedAdvisory2.sequenceNumber(),
+                                mqbc::ClusterStateRecordType::e_UPDATE);
 
     // Apply 'LeaderAdvisory'
     bmqp_ctrlmsg::PartitionPrimaryInfo pinfo4;
@@ -2183,10 +2179,9 @@ static void test12_persistanceAcrossRolloverLeader()
     BMQTST_ASSERT_EQ(tester.broadcastedMessage(numBroadcastSoFar + 5),
                      expectedLeaderAdvisory2);
 
-    lastAdvisories.push_back(
-        AdvisoryInfo(expectedLeaderAdvisory2,
-                     leaderAdvisory2.sequenceNumber(),
-                     mqbc::ClusterStateRecordType::e_SNAPSHOT));
+    lastAdvisories.emplace_back(expectedLeaderAdvisory2,
+                                leaderAdvisory2.sequenceNumber(),
+                                mqbc::ClusterStateRecordType::e_SNAPSHOT);
 
     // 5. Close the CSL
     BSLS_ASSERT_OPT(obj->close() == 0);

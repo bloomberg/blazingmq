@@ -2296,7 +2296,7 @@ void StorageUtil::dumpUnknownRecoveredDomains(
                  queueMessages.cbegin();
              qmcit != queueMessages.cend();
              ++qmcit) {
-            queueMessagesList.push_back(*qmcit);
+            queueMessagesList.emplace_back(*qmcit);
         }
         bsl::sort(queueMessagesList.begin(),
                   queueMessagesList.end(),

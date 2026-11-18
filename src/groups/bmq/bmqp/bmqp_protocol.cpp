@@ -166,6 +166,8 @@ const int Protocol::k_CONSUMER_PRIORITY_MIN = bsl::numeric_limits<int>::min() /
 const int Protocol::k_CONSUMER_PRIORITY_MAX = bsl::numeric_limits<int>::max() /
                                               2;
 
+const unsigned int Protocol::k_DEFAULT_SUBSCRIPTION_ID;
+
 // ----------------
 // struct EventType
 // ----------------

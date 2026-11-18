@@ -248,7 +248,7 @@ bool ProtocolUtil::loadFieldValues(bsl::vector<bsl::string>* fieldValues,
         //     {"<val1>", "<val2>", "<val3>"}
         bdlb::Tokenizer valueTokenIt(values, ",");
         for (; valueTokenIt.isValid(); ++valueTokenIt) {
-            fieldValues->push_back(valueTokenIt.token());
+            fieldValues->emplace_back(valueTokenIt.token());
         }
         return true;  // RETURN
     }

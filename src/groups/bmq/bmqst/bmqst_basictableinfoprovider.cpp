@@ -391,10 +391,10 @@ void BasicTableInfoProvider::setTitle(const bslstl::StringRef& title)
 void BasicTableInfoProvider::setColumnGroup(const bslstl::StringRef& groupName)
 {
     if (!d_columns.empty() && d_columnGroups.empty()) {
-        d_columnGroups.push_back("");
+        d_columnGroups.emplace_back("");
     }
 
-    d_columnGroups.push_back(groupName);
+    d_columnGroups.emplace_back(groupName);
 }
 
 BasicTableInfoProvider::ColumnFormat&

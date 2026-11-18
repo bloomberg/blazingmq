@@ -534,13 +534,13 @@ static void updateHistFile(const TaskEnvironment* taskEnv)
     }
 
     // Generate the new entry
-    bmqu::MemOutStream os;
+    bmqu::MemOutStream       os;
     const mqbcfg::AppConfig& appConfig = mqbcfg::BrokerConfig::get();
     os << bdlt::CurrentTime::utc() << "|" << appConfig.brokerVersion() << "|"
        << appConfig.configVersion() << "|"
        << mqbu::MessageGUIDUtil::brokerIdHex();
 
-    entries.push_front(bsl::string(os.str().data(), os.str().length()));
+    entries.emplace_front(os.str().data(), os.str().length());
 
     // Write back all entries to file
     bsl::ofstream output(histFile.c_str());

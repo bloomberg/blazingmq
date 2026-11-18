@@ -3776,7 +3776,7 @@ void RecoveryManager::processStorageSyncRequest(
         // iterator to the context which will be used to purge the entry from
         // the list in case of an intermediate error in this routine.
 
-        d_recoveryRequestContexts.push_back(RequestContext());
+        d_recoveryRequestContexts.emplace_back();
         requestContext = &d_recoveryRequestContexts.back();
 
         requestContext->setContextType(RequestContextType::e_RECOVERY);
@@ -4548,7 +4548,7 @@ void RecoveryManager::processPartitionSyncDataRequest(
         // iterator to the context which will be used to purge the entry from
         // the list in case of an intermediate error in this routine.
 
-        d_primarySyncRequestContexts.push_back(RequestContext());
+        d_primarySyncRequestContexts.emplace_back();
         primarySyncRequestContext = &d_primarySyncRequestContexts.back();
 
         RequestContext& ctx = *primarySyncRequestContext;

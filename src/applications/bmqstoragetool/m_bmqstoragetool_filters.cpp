@@ -112,9 +112,8 @@ Filters::Filters(const bsl::vector<bsl::string>& queueKeys,
     if (!queueKeys.empty()) {
         bsl::vector<bsl::string>::const_iterator keyIt = queueKeys.cbegin();
         for (; keyIt != queueKeys.cend(); ++keyIt) {
-            d_queueKeys.emplace(
-                mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(),
-                                 keyIt->c_str()));
+            d_queueKeys.emplace(mqbu::StorageKey::HexRepresentation(),
+                                keyIt->c_str());
         }
     }
     if (!queueUris.empty()) {

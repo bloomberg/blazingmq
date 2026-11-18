@@ -2797,7 +2797,7 @@ void FileStore::logQueueRolloverSummary(
              queueKeyCounterMap.cbegin();
          queueKeyCounterCIter != queueKeyCounterMap.cend();
          ++queueKeyCounterCIter) {
-        queueKeyCounters.push_back(*queueKeyCounterCIter);
+        queueKeyCounters.emplace_back(*queueKeyCounterCIter);
     }
     bsl::sort(queueKeyCounters.begin(), queueKeyCounters.end(), compareByByte);
 

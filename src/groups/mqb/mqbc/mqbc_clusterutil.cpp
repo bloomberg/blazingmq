@@ -1783,8 +1783,7 @@ int ClusterUtil::validateState(bsl::ostream&       errorDescription,
                     refCiter->second;
                 if (!info->isEquivalent(*referenceInfo)) {
                     // Incorrect queue information
-                    incorrectQueues.push_back(
-                        bsl::make_pair(info, referenceInfo));
+                    incorrectQueues.emplace_back(info, referenceInfo);
                 }
             }
         }

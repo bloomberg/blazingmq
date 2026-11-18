@@ -305,25 +305,21 @@ static void test2_backwardIteration()
     FileHeader           fh;
 
     bsl::vector<bmqt::Uri> queueUris(bmqtst::TestHelperUtil::allocator());
-    queueUris.push_back(bmqt::Uri("bmq://my.domain/queue1",
-                                  bmqtst::TestHelperUtil::allocator()));
-    queueUris.push_back(bmqt::Uri("bmq://my.domain/queue2",
-                                  bmqtst::TestHelperUtil::allocator()));
-    queueUris.push_back(bmqt::Uri("bmq://my.domain/queue3",
-                                  bmqtst::TestHelperUtil::allocator()));
-    queueUris.push_back(bmqt::Uri("bmq://my.domain/queue4",
-                                  bmqtst::TestHelperUtil::allocator()));
+    queueUris.emplace_back("bmq://my.domain/queue1");
+    queueUris.emplace_back("bmq://my.domain/queue2");
+    queueUris.emplace_back("bmq://my.domain/queue3");
+    queueUris.emplace_back("bmq://my.domain/queue4");
 
     bsl::vector<mqbu::StorageKey> queueKeys(
         bmqtst::TestHelperUtil::allocator());
-    queueKeys.push_back(
-        mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "1111111111"));
-    queueKeys.push_back(
-        mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "2222222222"));
-    queueKeys.push_back(
-        mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "3333333333"));
-    queueKeys.push_back(
-        mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "4444444444"));
+    queueKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                           "1111111111");
+    queueKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                           "2222222222");
+    queueKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                           "3333333333");
+    queueKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                           "4444444444");
 
     bsl::vector<bsl::vector<bsl::string> > appIdsVec(
         bmqtst::TestHelperUtil::allocator());
@@ -338,7 +334,7 @@ static void test2_backwardIteration()
 
             bmqu::MemOutStream osstr(bmqtst::TestHelperUtil::allocator());
             osstr << "AppId" << i << "_" << j << bsl::ends;
-            appIds.push_back(osstr.str());
+            appIds.emplace_back(osstr.str());
         }
     }
 
@@ -354,9 +350,8 @@ static void test2_backwardIteration()
             osstr << j << j << j << j << j;
             osstr << j << j << j << j << j;
             osstr << bsl::ends;
-            appKeys.push_back(
-                mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(),
-                                 osstr.str().data()));
+            appKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                                 osstr.str().data());
         }
     }
 
@@ -555,25 +550,21 @@ static void test4_iteratorAppKeys()
     FileHeader           fh;
 
     bsl::vector<bmqt::Uri> queueUris(bmqtst::TestHelperUtil::allocator());
-    queueUris.push_back(bmqt::Uri("bmq://my.domain/queue1",
-                                  bmqtst::TestHelperUtil::allocator()));
-    queueUris.push_back(bmqt::Uri("bmq://my.domain/queue2",
-                                  bmqtst::TestHelperUtil::allocator()));
-    queueUris.push_back(bmqt::Uri("bmq://my.domain/queue3",
-                                  bmqtst::TestHelperUtil::allocator()));
-    queueUris.push_back(bmqt::Uri("bmq://my.domain/queue4",
-                                  bmqtst::TestHelperUtil::allocator()));
+    queueUris.emplace_back("bmq://my.domain/queue1");
+    queueUris.emplace_back("bmq://my.domain/queue2");
+    queueUris.emplace_back("bmq://my.domain/queue3");
+    queueUris.emplace_back("bmq://my.domain/queue4");
 
     bsl::vector<mqbu::StorageKey> queueKeys(
         bmqtst::TestHelperUtil::allocator());
-    queueKeys.push_back(
-        mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "1111111111"));
-    queueKeys.push_back(
-        mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "2222222222"));
-    queueKeys.push_back(
-        mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "3333333333"));
-    queueKeys.push_back(
-        mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "4444444444"));
+    queueKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                           "1111111111");
+    queueKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                           "2222222222");
+    queueKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                           "3333333333");
+    queueKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                           "4444444444");
 
     bsl::vector<bsl::vector<bsl::string> > appIdsVec(
         bmqtst::TestHelperUtil::allocator());
@@ -588,7 +579,7 @@ static void test4_iteratorAppKeys()
 
             bmqu::MemOutStream osstr(bmqtst::TestHelperUtil::allocator());
             osstr << "AppId" << i << "_" << j << bsl::ends;
-            appIds.push_back(osstr.str());
+            appIds.emplace_back(osstr.str());
         }
     }
 
@@ -604,9 +595,8 @@ static void test4_iteratorAppKeys()
             osstr << j << j << j << j << j;
             osstr << j << j << j << j << j;
             osstr << bsl::ends;
-            appKeys.push_back(
-                mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(),
-                                 osstr.str().data()));
+            appKeys.emplace_back(mqbu::StorageKey::HexRepresentation(),
+                                 osstr.str().data());
         }
     }
 

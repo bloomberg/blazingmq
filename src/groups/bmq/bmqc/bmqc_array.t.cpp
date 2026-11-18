@@ -647,8 +647,7 @@ static void test6_assign()
 
     bsl::vector<TestType> srcVec(bmqtst::TestHelperUtil::allocator());
     for (int i = 0; i < 2 * k_STATIC_LEN; ++i) {
-        srcVec.push_back(
-            TestType(10 * i, bmqtst::TestHelperUtil::allocator()));
+        srcVec.emplace_back(10 * i, bmqtst::TestHelperUtil::allocator());
     }
 
     // Assign to 'obj' from 'srcVec'

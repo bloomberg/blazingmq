@@ -233,7 +233,7 @@ mqbi::InlineResult::Enum TestBench::putProcessor(
     BSLS_ANNOTATION_UNUSED const bsl::shared_ptr<bmqu::AtomicState>& state,
     BSLS_ANNOTATION_UNUSED bsls::Types::Uint64 genCount)
 {
-    d_puts.push(PutEvent(putHeader, appData, options));
+    d_puts.emplace(putHeader, appData, options);
 
     return mqbi::InlineResult::e_SUCCESS;
 }

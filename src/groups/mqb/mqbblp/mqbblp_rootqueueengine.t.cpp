@@ -610,7 +610,7 @@ static void parseStrings(bsl::vector<bsl::string>* strings, bsl::string str)
     BSLS_ASSERT_OPT(tokenizer.isValid() && "Format error in 'str'");
 
     while (tokenizer.isValid()) {
-        strings->push_back(tokenizer.token());
+        strings->emplace_back(tokenizer.token());
         ++tokenizer;
     }
 }
@@ -1211,8 +1211,7 @@ static void testN1_broadcastExhaustiveSubscriptions()
 
     // Setup invariants
     Invariants invariants;
-    invariants.push_back(
-        Invariant("expected messages", &checkReceivedForConsumers));
+    invariants.emplace_back("expected messages", &checkReceivedForConsumers);
 
     // Run the tests.
     regress(&operations, invariants);
@@ -1254,8 +1253,7 @@ static void testN2_broadcastExhaustiveCanDeliver()
 
     // Setup invariants
     Invariants invariants;
-    invariants.push_back(
-        Invariant("expected messages", &checkReceivedForConsumers));
+    invariants.emplace_back("expected messages", &checkReceivedForConsumers);
 
     // Run the tests.
     regress(&operations, invariants);
@@ -1293,8 +1291,7 @@ static void testN3_broadcastExhaustiveConsumerPriority()
 
     // Setup invariants
     Invariants invariants;
-    invariants.push_back(
-        Invariant("expected messages", &checkReceivedForConsumers));
+    invariants.emplace_back("expected messages", &checkReceivedForConsumers);
 
     // Run the tests.
     regress(&operations, invariants);

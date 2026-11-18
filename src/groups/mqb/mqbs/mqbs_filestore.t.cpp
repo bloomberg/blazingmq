@@ -537,7 +537,7 @@ class Tester {
                     return false;  // RETURN
                 }
 
-                records->push_back(bsl::make_pair(handle, rec));
+                records->emplace_back(handle, rec);
                 ++(*seqNum);
                 ++(*numRecordsWritten);
 
@@ -610,7 +610,7 @@ class Tester {
                     return false;  // RETURN
                 }
 
-                records->push_back(bsl::make_pair(handle, rec));
+                records->emplace_back(handle, rec);
                 ++(*seqNum);
                 ++(*numRecordsWritten);
 
@@ -675,7 +675,7 @@ class Tester {
                     queueKeyGuidsMap.erase(it);
                 }
 
-                records->push_back(bsl::make_pair(handle, rec));
+                records->emplace_back(handle, rec);
                 ++(*seqNum);
                 ++(*numRecordsWritten);
 
@@ -788,8 +788,7 @@ class Tester {
                 spoPair.syncPoint() = rec.d_syncPoint;
                 spoPair.offset()    = fileSet.journalFileSize();
                 spOffsetPairs->push_back(spoPair);
-                records->push_back(
-                    bsl::make_pair(mqbs::DataStoreRecordHandle(), rec));
+                records->emplace_back(mqbs::DataStoreRecordHandle(), rec);
 
                 continue;  // CONTINUE
             }
@@ -838,7 +837,7 @@ class Tester {
                 // TBD: We don't have a way to remove records from the
                 // FileStore associated with this queue key.
 
-                records->push_back(bsl::make_pair(handle, rec));
+                records->emplace_back(handle, rec);
                 ++(*seqNum);
                 ++(*numRecordsWritten);
 
@@ -898,7 +897,7 @@ class Tester {
                 // TBD: We don't have a way to remove records from the
                 // FileStore associated with this queue key.
 
-                records->push_back(bsl::make_pair(handle, rec));
+                records->emplace_back(handle, rec);
                 ++(*seqNum);
                 ++(*numRecordsWritten);
 
@@ -1012,7 +1011,7 @@ static void test1_breathingTest()
     rec.d_syncPoint.sequenceNum()          = sp.sequenceNum();
     rec.d_syncPoint.dataFileOffsetDwords() = sp.dataFileOffsetDwords();
     rec.d_syncPoint.qlistFileOffsetWords() = sp.qlistFileOffsetWords();
-    records.push_back(bsl::make_pair(mqbs::DataStoreRecordHandle(), rec));
+    records.emplace_back(mqbs::DataStoreRecordHandle(), rec);
     spOffsetPairs.push_back(fs.syncPoints().front());
 
     const size_t        k_NUM_RECORDS     = 1200;

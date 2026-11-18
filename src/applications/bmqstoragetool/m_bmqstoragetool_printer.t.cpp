@@ -464,7 +464,7 @@ static void test5_humanReadableCompositesTest()
 
         CompositesVec vec(bmqtst::TestHelperUtil::allocator());
         for (unsigned int i = 1; i < 11; ++i) {
-            vec.emplace_back(CompositeSequenceNumber(i, 2LU * i));
+            vec.emplace_back(i, 2LU * i);
             expectedStream << "leaseId: " << i
                            << ", sequenceNumber: " << (2LU * i) << "\n";
         }
@@ -1308,7 +1308,7 @@ static void test13_jsonPrettyCompositesTest()
 
             CompositesVec vec(bmqtst::TestHelperUtil::allocator());
             for (unsigned int i = 1; i < 11; ++i) {
-                vec.emplace_back(CompositeSequenceNumber(i, 2LU * i));
+                vec.emplace_back(i, 2LU * i);
                 if (i > 1) {
                     expectedStream << ",";
                 }
@@ -2233,7 +2233,7 @@ static void test21_jsonLineCompositesTest()
 
             CompositesVec vec(bmqtst::TestHelperUtil::allocator());
             for (unsigned int i = 1; i < 11; ++i) {
-                vec.emplace_back(CompositeSequenceNumber(i, 2LU * i));
+                vec.emplace_back(i, 2LU * i);
                 if (i > 1) {
                     expectedStream << ",";
                 }

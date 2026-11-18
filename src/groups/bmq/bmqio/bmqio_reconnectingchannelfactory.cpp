@@ -648,7 +648,7 @@ void ReconnectingChannelFactoryUtil::resolveEndpointFn(
 
             bmqu::MemOutStream os(&arena);
             os << hostname << ":" << port;
-            out->push_back(os.str());
+            out->emplace_back(os.str());
         }
     }
 

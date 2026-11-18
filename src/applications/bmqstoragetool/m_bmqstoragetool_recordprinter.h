@@ -128,13 +128,13 @@ template <typename RECORD_TYPE>
 void RecordDetailsPrinter<PRINTER_TYPE>::printAppInfo(
     const RecordDetails<RECORD_TYPE>& rec)
 {
-    d_fields.push_back("AppKey");
+    d_fields.emplace_back("AppKey");
     bmqu::MemOutStream appKeyStr(d_allocator_p);
     appKeyStr << rec.d_record.appKey();
     *d_printer_mp << appKeyStr.str();
 
     if (!rec.d_appId.empty()) {
-        d_fields.push_back("AppId");
+        d_fields.emplace_back("AppId");
         *d_printer_mp << rec.d_appId;
     }
 }
@@ -144,12 +144,12 @@ template <typename RECORD_TYPE>
 void RecordDetailsPrinter<PRINTER_TYPE>::printQueueInfo(
     const RecordDetails<RECORD_TYPE>& rec)
 {
-    d_fields.push_back("QueueKey");
+    d_fields.emplace_back("QueueKey");
     bmqu::MemOutStream queueKeyStr(d_allocator_p);
     queueKeyStr << rec.d_record.queueKey();
     *d_printer_mp << queueKeyStr.str();
     if (!rec.d_queueUri.empty()) {
-        d_fields.push_back("QueueUri");
+        d_fields.emplace_back("QueueUri");
         *d_printer_mp << rec.d_queueUri;
     }
 }
@@ -173,13 +173,13 @@ void RecordDetailsPrinter<PRINTER_TYPE>::printCommonHeader(
 {
     d_fields.clear();
     d_fields.reserve(15);
-    d_fields.push_back("RecordType");
-    d_fields.push_back("Index");
-    d_fields.push_back("Offset");
-    d_fields.push_back("PrimaryLeaseId");
-    d_fields.push_back("SequenceNumber");
-    d_fields.push_back("Timestamp");
-    d_fields.push_back("Epoch");
+    d_fields.emplace_back("RecordType");
+    d_fields.emplace_back("Index");
+    d_fields.emplace_back("Offset");
+    d_fields.emplace_back("PrimaryLeaseId");
+    d_fields.emplace_back("SequenceNumber");
+    d_fields.emplace_back("Timestamp");
+    d_fields.emplace_back("Epoch");
 
     // The printer holds a reference to this vector, so appending fields
     // afterwards is safe; the reference stays valid even across reallocation.
@@ -219,11 +219,11 @@ void RecordDetailsPrinter<PRINTER_TYPE>::printRecord(
 {
     printQueueInfo(rec);
 
-    d_fields.push_back("FileKey");
-    d_fields.push_back("RefCount");
-    d_fields.push_back("MsgOffsetDwords");
-    d_fields.push_back("GUID");
-    d_fields.push_back("Crc32c");
+    d_fields.emplace_back("FileKey");
+    d_fields.emplace_back("RefCount");
+    d_fields.emplace_back("MsgOffsetDwords");
+    d_fields.emplace_back("GUID");
+    d_fields.emplace_back("Crc32c");
 
     bmqu::MemOutStream fileKeyStr(d_allocator_p);
     fileKeyStr << rec.d_record.fileKey();
@@ -233,7 +233,7 @@ void RecordDetailsPrinter<PRINTER_TYPE>::printRecord(
                   << rec.d_record.messageGUID() << rec.d_record.crc32c();
 
     if (!rec.d_payloadHex.empty()) {
-        d_fields.push_back("Payload");
+        d_fields.emplace_back("Payload");
         *d_printer_mp << rec.d_payloadHex;
     }
 }
@@ -244,7 +244,7 @@ void RecordDetailsPrinter<PRINTER_TYPE>::printRecord(
 {
     printQueueInfo(rec);
     printAppInfo(rec);
-    d_fields.push_back("GUID");
+    d_fields.emplace_back("GUID");
     *d_printer_mp << rec.d_record.messageGUID();
 }
 
@@ -253,8 +253,8 @@ void RecordDetailsPrinter<PRINTER_TYPE>::printRecord(
     const RecordDetails<mqbs::DeletionRecord>& rec)
 {
     printQueueInfo(rec);
-    d_fields.push_back("DeletionFlag");
-    d_fields.push_back("GUID");
+    d_fields.emplace_back("DeletionFlag");
+    d_fields.emplace_back("GUID");
     *d_printer_mp << rec.d_record.deletionRecordFlag()
                   << rec.d_record.messageGUID();
 }
@@ -265,12 +265,12 @@ void RecordDetailsPrinter<PRINTER_TYPE>::printRecord(
 {
     printQueueInfo(rec);
     printAppInfo(rec);
-    d_fields.push_back("QueueOpType");
+    d_fields.emplace_back("QueueOpType");
     *d_printer_mp << rec.d_record.type();
 
     if (mqbs::QueueOpType::e_CREATION == rec.d_record.type() ||
         mqbs::QueueOpType::e_ADDITION == rec.d_record.type()) {
-        d_fields.push_back("QLIST OffsetWords");
+        d_fields.emplace_back("QLIST OffsetWords");
         *d_printer_mp << rec.d_record.queueUriRecordOffsetWords();
     }
 }
@@ -279,12 +279,12 @@ template <typename PRINTER_TYPE>
 void RecordDetailsPrinter<PRINTER_TYPE>::printRecord(
     const RecordDetails<mqbs::JournalOpRecord>& rec)
 {
-    d_fields.push_back("JournalOpType");
-    d_fields.push_back("SyncPointType");
-    d_fields.push_back("SyncPtPrimaryLeaseId");
-    d_fields.push_back("SyncPtSequenceNumber");
-    d_fields.push_back("PrimaryNodeId");
-    d_fields.push_back("DataFileOffsetDwords");
+    d_fields.emplace_back("JournalOpType");
+    d_fields.emplace_back("SyncPointType");
+    d_fields.emplace_back("SyncPtPrimaryLeaseId");
+    d_fields.emplace_back("SyncPtSequenceNumber");
+    d_fields.emplace_back("PrimaryNodeId");
+    d_fields.emplace_back("DataFileOffsetDwords");
 
     *d_printer_mp << rec.d_record.type() << rec.d_record.syncPointType()
                   << rec.d_record.primaryLeaseId()
