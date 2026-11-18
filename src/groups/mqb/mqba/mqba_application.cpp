@@ -545,13 +545,13 @@ void Application::stop()
 #define STOP_OBJ(OBJ, NAME)                                                   \
     if (OBJ) {                                                                \
         BALL_LOG_INFO << "Stopping " NAME "...";                              \
-        OBJ->stop();                                                          \
+        (OBJ)->stop();                                                        \
     }
 
 #define DESTROY_OBJ(OBJ, NAME)                                                \
     if (OBJ) {                                                                \
         BALL_LOG_INFO << "Destroying " NAME "...";                            \
-        OBJ.reset();                                                          \
+        (OBJ).reset();                                                        \
     }
 
     // Only if 'start()' got far enough to construct the cluster catalog.

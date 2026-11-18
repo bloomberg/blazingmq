@@ -234,7 +234,7 @@ struct AddressFormatter {
                        << " at " << (streamSocket)->sourceEndpoint()          \
                        << " to " << (streamSocket)->remoteEndpoint()          \
                        << " write of " << (blob).length()                     \
-                       << ((blob.length()) == 1 ? " byte" : " bytes")         \
+                       << (((blob).length()) == 1 ? " byte" : " bytes")       \
                        << " started:\n"                                       \
                        << bmqu::BlobStartHexDumper(&(blob), k_MAX_BYTES_DUMP) \
                        << BALL_LOG_END;                                       \
@@ -246,7 +246,7 @@ struct AddressFormatter {
                        << " at " << (streamSocket)->sourceEndpoint()          \
                        << " to " << (streamSocket)->remoteEndpoint()          \
                        << " write of " << (blob).length()                     \
-                       << ((blob.length()) == 1 ? " byte" : " bytes")         \
+                       << (((blob).length()) == 1 ? " byte" : " bytes")       \
                        << " WOULD_BLOCK" << BALL_LOG_END;                     \
     } while (false)
 
@@ -256,7 +256,7 @@ struct AddressFormatter {
                        << " at " << (streamSocket)->sourceEndpoint()          \
                        << " to " << (streamSocket)->remoteEndpoint()          \
                        << " write of " << (blob).length()                     \
-                       << ((blob.length()) == 1 ? " byte" : " bytes")         \
+                       << (((blob).length()) == 1 ? " byte" : " bytes")       \
                        << " failed: " << (error) << BALL_LOG_END;             \
     } while (false)
 

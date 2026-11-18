@@ -65,14 +65,14 @@
 #define BMQTSK_ALARMLOG_ALARM(CATEGORY)                                       \
     BALL_LOG_ERROR_BLOCK                                                      \
     {                                                                         \
-        BALL_LOG_OUTPUT_STREAM << "ALARM [" << CATEGORY << "] ";              \
+        BALL_LOG_OUTPUT_STREAM << "ALARM [" << (CATEGORY) << "] ";            \
         BALL_LOG_RECORD->customFields().appendString("ALARM");                \
         BALL_LOG_OUTPUT_STREAM
 
 #define BMQTSK_ALARMLOG_PANIC(CATEGORY)                                       \
     BALL_LOG_ERROR_BLOCK                                                      \
     {                                                                         \
-        BALL_LOG_OUTPUT_STREAM << "PANIC [" << CATEGORY << "] ";              \
+        BALL_LOG_OUTPUT_STREAM << "PANIC [" << (CATEGORY) << "] ";            \
         BALL_LOG_RECORD->customFields().appendString("PANIC");                \
         BALL_LOG_OUTPUT_STREAM
 
@@ -82,14 +82,14 @@
 #define BMQTSK_ALARMLOG_RAW_ALARM(CATEGORY)                                   \
     BALL_LOG_ERROR_BLOCK                                                      \
     {                                                                         \
-        BALL_LOG_OUTPUT_STREAM << "ALARM [" << CATEGORY << "] ";              \
+        BALL_LOG_OUTPUT_STREAM << "ALARM [" << (CATEGORY) << "] ";            \
         BALL_LOG_RECORD->customFields().appendString("RAW_ALARM");            \
         BALL_LOG_OUTPUT_STREAM
 
 #define BMQTSK_ALARMLOG_RAW_PANIC(CATEGORY)                                   \
     BALL_LOG_ERROR_BLOCK                                                      \
     {                                                                         \
-        BALL_LOG_OUTPUT_STREAM << "PANIC [" << CATEGORY << "] ";              \
+        BALL_LOG_OUTPUT_STREAM << "PANIC [" << (CATEGORY) << "] ";            \
         BALL_LOG_RECORD->customFields().appendString("RAW_PANIC");            \
         BALL_LOG_OUTPUT_STREAM
 

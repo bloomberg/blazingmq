@@ -384,8 +384,8 @@ void Dispatcher::stop()
 
 #define STOP_AND_CLEAR(OBJ)                                                   \
     if (OBJ) {                                                                \
-        OBJ->stop();                                                          \
-        OBJ.clear();                                                          \
+        (OBJ)->stop();                                                        \
+        (OBJ).clear();                                                        \
     }
 
     DispatcherContext* context = 0;

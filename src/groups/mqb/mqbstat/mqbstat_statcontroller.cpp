@@ -982,12 +982,12 @@ void StatController::stop()
 {
 #define STOP_OBJ(OBJ, NAME)                                                   \
     if (OBJ) {                                                                \
-        OBJ->stop();                                                          \
+        (OBJ)->stop();                                                        \
     }
 
 #define DESTROY_OBJ(OBJ, NAME)                                                \
     if (OBJ) {                                                                \
-        OBJ.clear();                                                          \
+        (OBJ).clear();                                                        \
     }
 
     // Stop the scheduler and cancel all clocks first to prevent any additional

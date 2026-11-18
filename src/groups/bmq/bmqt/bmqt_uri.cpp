@@ -37,6 +37,7 @@ const bsl::string_view k_SCHEME_SEPARATED = "bmq://";
 const bsl::string_view k_QUERY_ID         = "id";
 const bsl::string_view k_TIER_PREFIX      = ".~";
 
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define BMQT_RETURN_WITH_ERROR(ERROR_RC, ERROR_VAR, ERROR_DESC)               \
     do {                                                                      \
         if (ERROR_VAR) {                                                      \
@@ -47,6 +48,7 @@ const bsl::string_view k_TIER_PREFIX      = ".~";
         }                                                                     \
         return ERROR_RC;                                                      \
     } while (0)
+// NOLINTEND(bugprone-macro-parentheses)
 
 #define BMQT_VALIDATE_AND_RETURN(LENGTH, ERROR_RC, ERROR_VAR, ERROR_DESC)     \
     do {                                                                      \
@@ -496,8 +498,8 @@ void Uri::copyImpl(const Uri& src)
     // to the address of this.d_uri
 #define BMQT_FIX_STRINGREF(FIELD)                                             \
     if (!src.FIELD.isEmpty()) {                                               \
-        FIELD.assign(d_uri.data() + (src.FIELD.data() - src.d_uri.data()),    \
-                     src.FIELD.length());                                     \
+        (FIELD).assign(d_uri.data() + (src.FIELD.data() - src.d_uri.data()),  \
+                       src.FIELD.length());                                   \
     }
 
     BMQT_FIX_STRINGREF(d_authority)

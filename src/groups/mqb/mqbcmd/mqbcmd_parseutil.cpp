@@ -93,6 +93,7 @@ class WordGenerator {
 // their 'bdlb::NumericParseUtil' counterparts, except that the versions
 // defined here require that the entire input string is consumed by the parse.
 
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define DEFINE_STRICT_NUMERIC_PARSER(NAME, TYPE)                              \
     int NAME(TYPE* result, const bslstl::StringRef& inputString)              \
     {                                                                         \
@@ -108,6 +109,7 @@ class WordGenerator {
         /* empty() == true -> false -> 0 -> success */                        \
         return !remainder.empty();                                            \
     }
+// NOLINTEND(bugprone-macro-parentheses)
 
 DEFINE_STRICT_NUMERIC_PARSER(parseInt, int)
 DEFINE_STRICT_NUMERIC_PARSER(parseInt64, bsls::Types::Int64)
@@ -195,8 +197,10 @@ int expectEnd(bsl::string* error, WordGenerator next)
 // functions, followed by their definitions.  Since all methods have the same
 // signature, except for the type of the first parameter, we use a convenient
 // shortcut macro.
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define DEF_FUNC(NAME, TYPE)                                                  \
     int parse##NAME(TYPE* command, bsl::string* error, WordGenerator next)
+// NOLINTEND(bugprone-macro-parentheses)
 // Load into the specified 'command' an object parsed from words supplied
 // by the specified 'next' function.  Return zero on success or a nonzero
 // value otherwise.  If an error occurs, load a diagnostic into the

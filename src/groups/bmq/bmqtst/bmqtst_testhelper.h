@@ -388,6 +388,11 @@
 
 // '_D' variants, allowing to specify a 'description' that will be printed in
 // case of failure.
+//
+// Since `D` is potentially an arbitrary amount of `a << b << c << ...` calls,
+// we don't wrap it in parentheses.
+
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define BMQTST_ASSERT_D(D, X)                                                 \
     {                                                                         \
         bdlsb::MemOutStreamBuf _buf(bmqtst::TestHelperUtil::allocator());     \
@@ -452,6 +457,7 @@
                                     __FILE__,                                 \
                                     __LINE__);                                \
     }
+// NOLINTEND(bugprone-macro-parentheses)
 
 // Assertions using fuzzy comparisons
 #define BMQTST_ASSERT_EQF(X, Y)                                               \
@@ -498,6 +504,7 @@
 // that expressions containing output stream operations can be supported.  The
 // '_SAFE' versions use a mutex to make sure concurrent output doesn't get
 // interleaved.
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define PRINT(X)                                                              \
     {                                                                         \
         bsl::cout << X << bsl::endl;                                          \
@@ -507,6 +514,7 @@
     {                                                                         \
         bsl::cout << X;                                                       \
     }
+// NOLINTEND(bugprone-macro-parentheses)
 
 #define PRINT_SAFE(X)                                                         \
     {                                                                         \
@@ -656,13 +664,13 @@
     BMQTST_ASSERT_EQ(_testAlloc.numBlocksInUse(), 0);                         \
                                                                               \
     /* Verify no default allocator usage */                                   \
-    if (F & bmqtst::TestHelper::e_CHECK_DEF_ALLOC &&                          \
+    if ((F) & bmqtst::TestHelper::e_CHECK_DEF_ALLOC &&                        \
         !bmqtst::TestHelperUtil::ignoreCheckDefAlloc()) {                     \
         BMQTST_ASSERT_EQ(_defAlloc.numBlocksTotal(), 0);                      \
     }                                                                         \
                                                                               \
     /* Verify no global allocator usage */                                    \
-    if (F & bmqtst::TestHelper::e_CHECK_GBL_ALLOC &&                          \
+    if ((F) & bmqtst::TestHelper::e_CHECK_GBL_ALLOC &&                        \
         !bmqtst::TestHelperUtil::ignoreCheckGblAlloc()) {                     \
         BMQTST_ASSERT_EQ(_gblAlloc.numBlocksTotal(), 0);                      \
     }                                                                         \

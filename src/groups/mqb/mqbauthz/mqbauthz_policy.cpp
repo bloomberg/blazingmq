@@ -36,8 +36,8 @@
 #include <bslmf_movableref.h>
 
 // Helpers for writing AA-aware move constructors
-#define COPY_INIT(OBJ, FIELD) FIELD(OBJ.FIELD)
-#define COPY_INIT_ALLOC(OBJ, FIELD, ALLOC) FIELD(OBJ.FIELD, ALLOC)
+#define COPY_INIT(OBJ, FIELD) FIELD((OBJ).FIELD)
+#define COPY_INIT_ALLOC(OBJ, FIELD, ALLOC) FIELD((OBJ).FIELD, ALLOC)
 #define MOVE_FIELD(OBJ, FIELD)                                                \
     bslmf::MovableRefUtil::move(bslmf::MovableRefUtil::access(OBJ).FIELD)
 #define MOVE_INIT(OBJ, FIELD) FIELD(MOVE_FIELD(OBJ, FIELD))
