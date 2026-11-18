@@ -218,7 +218,7 @@ int DomainResolver::getOrRead(bsl::ostream&    errorDescription,
                           << ", rc: " << rc << ", output:\n"
                           << content;
 
-            size_t eol = content.find("\n");
+            size_t eol = content.find('\n');
             if (eol != bsl::string::npos) {
                 errorDescription << bsl::string_view(content.c_str(), eol);
             }

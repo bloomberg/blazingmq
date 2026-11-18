@@ -92,7 +92,7 @@ inline void DomainQueueStatsTraversal::forEachQueue(
              queueIt;
              ++queueIt) {
             const bsl::string_view uri = queueIt->name();
-            const size_t           pos = uri.find_last_of("/");
+            const size_t           pos = uri.find_last_of('/');
 
             // fallback to full uri if there is a problem with queue name
             const bsl::string_view queueName = (pos != bsl::string::npos &&
