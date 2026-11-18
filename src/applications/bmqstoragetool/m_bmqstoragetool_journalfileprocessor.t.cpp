@@ -1327,7 +1327,7 @@ static void test13_searchMessagesWithPayloadDumpTest()
         new (*bmqtst::TestHelperUtil::allocator())
             FileManagerMock(journalFile),
         bmqtst::TestHelperUtil::allocator());
-    EXPECT_CALL(static_cast<FileManagerMock&>(*fileManager),
+    EXPECT_CALL(dynamic_cast<FileManagerMock&>(*fileManager),
                 dataFileIterator())
         .WillRepeatedly(testing::Return(&dataIt));
 
