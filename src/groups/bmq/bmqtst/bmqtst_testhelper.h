@@ -1039,7 +1039,7 @@ inline bsl::ostream&
 bmqtst::operator<<(bsl::ostream&                   stream,
                    const TestHelper_Printer<TYPE>& printer)
 {
-    return stream << printer.obj();
+    return stream << static_cast<const TYPE&>(printer.obj());
 }
 
 template <typename TYPE>
