@@ -325,8 +325,7 @@ void QlistFileIterator::loadAppIds(bsl::vector<AppIdLengthPair>* appIds) const
         const char* begin = d_blockIter.block()->base() + pos +
                             sizeof(AppIdHeader);
 
-        appIds->push_back(
-            bsl::make_pair(begin, (paddedLen - begin[paddedLen - 1])));
+        appIds->emplace_back(begin, (paddedLen - begin[paddedLen - 1]));
 
         // Move to beginning of next AppIdHeader.
 

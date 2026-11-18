@@ -165,7 +165,7 @@ void PartitionFSM::enqueueEvent(PartitionStateTableEvent::Enum eventType,
 {
     // executed by *QUEUE_DISPATCHER* thread associated with 'partitionId'
 
-    d_eventsQueue.push(EventEntry(eventType, eventData));
+    d_eventsQueue.emplace(eventType, eventData);
     if (d_eventsQueue.size() > 1) {
         // There is already an ongoing processing, so just return.
         return;

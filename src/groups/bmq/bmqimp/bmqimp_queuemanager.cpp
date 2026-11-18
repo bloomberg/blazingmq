@@ -155,9 +155,8 @@ void QueueManager::insertQueue(const QueueSp& queue)
         }
 
         bsl::pair<UrisMap::iterator, bool> insertRet = d_uris.emplace(
-            UrisMap::value_type(bsl::string(queue->uri().canonical(),
-                                            d_allocator_p),
-                                queueInfo));
+            bsl::string(queue->uri().canonical(), d_allocator_p),
+            queueInfo);
 
         BSLS_ASSERT_SAFE(insertRet.second);  // Insertion was successful
 
@@ -415,22 +414,22 @@ int QueueManager::onPushEvent(QueueManager::EventInfos* eventInfos,
                 *hasMessageWithMultipleSubQueueIds = true;
             }
             else {
-                eventInfos->back().d_ids.push_back(
-                    bmqp::EventUtilQueueInfo(msgIterator.header(),
-                                             subQueueInfos[0].id(),
-                                             msgIterator.applicationDataSize(),
-                                             *schema_p));
+                eventInfos->back().d_ids.emplace_back(
+                    msgIterator.header(),
+                    subQueueInfos[0].id(),
+                    msgIterator.applicationDataSize(),
+                    *schema_p);
             }
 
             // Update message count
             *messageCount += static_cast<int>(subQueueInfos.size());
         }
         else {
-            eventInfos->back().d_ids.push_back(bmqp::EventUtilQueueInfo(
+            eventInfos->back().d_ids.emplace_back(
                 msgIterator.header(),
                 bmqp::Protocol::k_DEFAULT_SUBSCRIPTION_ID,
                 msgIterator.applicationDataSize(),
-                *schema_p));
+                *schema_p);
 
             // Update message count
             ++(*messageCount);

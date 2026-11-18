@@ -139,7 +139,7 @@ StringUtil::strTokenizeRef(const bsl::string&       str,
     }
 
     if (delims.length() == 0) {
-        res.push_back(bslstl::StringRef(str.c_str(), str.length()));
+        res.emplace_back(str.c_str(), str.length());
         return res;  // RETURN
     }
 
@@ -147,22 +147,21 @@ StringUtil::strTokenizeRef(const bsl::string&       str,
 
     while ((delimIdx = str.find_first_of(delims, idx)) != bsl::string::npos) {
         if ((len = delimIdx - idx) != 0) {
-            res.push_back(bslstl::StringRef(str.c_str() + idx, len));
+            res.emplace_back(str.c_str() + idx, len);
         }
         else {
             // Put an empty ""
-            res.push_back(bslstl::StringRef(str.c_str() + idx, 0));
+            res.emplace_back(str.c_str() + idx, 0);
         }
         idx = delimIdx + 1;
     }
 
     if (idx != str.length()) {
-        res.push_back(
-            bslstl::StringRef(str.c_str() + idx, str.length() - idx));
+        res.emplace_back(str.c_str() + idx, str.length() - idx);
     }
     else {
         // Put an empty ""
-        res.push_back(bslstl::StringRef(str.c_str() + idx, 0));
+        res.emplace_back(str.c_str() + idx, 0);
     }
 
     return res;

@@ -590,7 +590,7 @@ static void test5_appIdMetrics()
     mqbconfm::Domain domainConfig(bmqtst::TestHelperUtil::allocator());
     mqbconfm::QueueModeFanout& mode = domainConfig.mode().makeFanout();
     mode.publishAppIdMetrics()      = true;
-    mode.appIDs().push_back(k_APPID_FOO);
+    mode.appIDs().emplace_back(k_APPID_FOO);
 
     bmqu::MemOutStream errorDesc(bmqtst::TestHelperUtil::allocator());
     mockDomain.configure(errorDesc, domainConfig);
@@ -625,8 +625,8 @@ static void test5_appIdMetrics()
     // and "baz"
     {
         bsl::vector<bsl::string> appIds(bmqtst::TestHelperUtil::allocator());
-        appIds.push_back(k_APPID_BAR);
-        appIds.push_back(k_APPID_BAZ);
+        appIds.emplace_back(k_APPID_BAR);
+        appIds.emplace_back(k_APPID_BAZ);
 
         stats.updateDomainAppIds(appIds);
 

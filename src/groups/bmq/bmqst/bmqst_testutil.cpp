@@ -91,10 +91,10 @@ bsl::vector<bsl::string> TestUtil::stringVector(const char* s)
          iter != tokenizer.end();
          ++iter) {
         if (*iter == "-=") {
-            ret.push_back("");
+            ret.emplace_back("");
         }
         else {
-            ret.push_back(*iter);
+            ret.emplace_back(*iter);
         }
     }
 

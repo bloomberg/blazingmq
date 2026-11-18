@@ -285,7 +285,7 @@ void addRecords(MemoryBlock*         block,
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_MESSAGE, buf));
+            records->emplace_back(RecordType::e_MESSAGE, buf);
         }
         else if (1 == remainder) {
             // ConfRec
@@ -308,7 +308,7 @@ void addRecords(MemoryBlock*         block,
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_CONFIRM, buf));
+            records->emplace_back(RecordType::e_CONFIRM, buf);
         }
         else if (2 == remainder) {
             // DelRec
@@ -328,7 +328,7 @@ void addRecords(MemoryBlock*         block,
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_DELETION, buf));
+            records->emplace_back(RecordType::e_DELETION, buf);
         }
         else if (3 == remainder) {
             // QueueOpRec
@@ -349,7 +349,7 @@ void addRecords(MemoryBlock*         block,
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_QUEUE_OP, buf));
+            records->emplace_back(RecordType::e_QUEUE_OP, buf);
         }
         else {
             // JournalOpRec.SyncPoint
@@ -369,7 +369,7 @@ void addRecords(MemoryBlock*         block,
             bsl::memcpy(buf.buffer(),
                         rec.get(),
                         FileStoreProtocol::k_JOURNAL_RECORD_SIZE);
-            records->push_back(bsl::make_pair(RecordType::e_JOURNAL_OP, buf));
+            records->emplace_back(RecordType::e_JOURNAL_OP, buf);
         }
 
         currPos += FileStoreProtocol::k_JOURNAL_RECORD_SIZE;

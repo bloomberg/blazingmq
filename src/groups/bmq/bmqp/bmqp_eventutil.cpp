@@ -317,11 +317,10 @@ Flattener::packMesage(const Protocol::SubQueueInfosArray& subQInfo)
     // Successfully packed the current message and associated it with the
     // current SubQueueId being processed.  Add the corresponding queueId for
     // this message associated with the current flattened event.
-    d_currEventInfo.d_ids.push_back(
-        bmqp::EventUtilQueueInfo(header,
-                                 subQInfo[0].id(),
-                                 d_msgIterator.applicationDataSize(),
-                                 *schema_p));
+    d_currEventInfo.d_ids.emplace_back(header,
+                                       subQInfo[0].id(),
+                                       d_msgIterator.applicationDataSize(),
+                                       *schema_p);
 
     return result;
 }

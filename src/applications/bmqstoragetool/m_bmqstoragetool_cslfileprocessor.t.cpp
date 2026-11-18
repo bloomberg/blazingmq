@@ -247,7 +247,7 @@ void writeRecord(bsl::vector<RecordInfo>*                   recordInfos,
                              record.length());
     BSLS_ASSERT_OPT(rc == 0);
 
-    recordInfos->push_back(bsl::make_pair(msg, record.length()));
+    recordInfos->emplace_back(msg, record.length());
 }
 
 /// Create a 'CommandProcessor' instance with the specified arguments
@@ -835,8 +835,8 @@ static void test3_searchRecordsByQueueKeyTest()
     params.d_processCslRecordTypes.d_snapshot = true;
     params.d_processCslRecordTypes.d_commit   = true;
     params.d_processCslRecordTypes.d_update   = true;
-    params.d_queueKey.push_back("2222222222");
-    params.d_queueKey.push_back("3333333333");
+    params.d_queueKey.emplace_back("2222222222");
+    params.d_queueKey.emplace_back("3333333333");
 
     // Prepare file manager
     bslma::ManagedPtr<FileManager> fileManager(
@@ -1575,8 +1575,8 @@ static void test8_searchRecordsBySeqNumberTest()
         bmqtst::TestHelperUtil::allocator());
     params.d_cslMode                          = true;
     params.d_processCslRecordTypes.d_snapshot = true;
-    params.d_seqNum.push_back(CompositeSequenceNumber(1U, 2U));
-    params.d_seqNum.push_back(CompositeSequenceNumber(2U, 2U));
+    params.d_seqNum.emplace_back(1U, 2U);
+    params.d_seqNum.emplace_back(2U, 2U);
 
     // Prepare file manager
     bslma::ManagedPtr<FileManager> fileManager(

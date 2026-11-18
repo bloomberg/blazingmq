@@ -105,11 +105,10 @@ void MessageDetails::addConfirmRecord(const mqbs::ConfirmRecord& record,
                                       bsls::Types::Uint64        recordIndex,
                                       bsls::Types::Uint64        recordOffset)
 {
-    d_confirmRecords.push_back(
-        RecordDetails<mqbs::ConfirmRecord>(record,
-                                           recordIndex,
-                                           recordOffset,
-                                           d_allocator_p));
+    d_confirmRecords.emplace_back(record,
+                                  recordIndex,
+                                  recordOffset,
+                                  d_allocator_p);
     if (d_queueInfo.has_value()) {
         RecordDetails<mqbs::ConfirmRecord>& details =
             *d_confirmRecords.rbegin();

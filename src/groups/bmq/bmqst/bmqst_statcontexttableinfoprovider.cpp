@@ -316,7 +316,7 @@ void StatContextTableInfoProvider::setTitle(const bslstl::StringRef& title)
 void StatContextTableInfoProvider::setColumnGroup(
     const bslstl::StringRef& name)
 {
-    d_columnGroups.push_back(name);
+    d_columnGroups.emplace_back(name);
 }
 
 void StatContextTableInfoProvider::addDefaultIdColumn(
@@ -336,8 +336,9 @@ void StatContextTableInfoProvider::addColumn(const bslstl::StringRef& name,
                                              const CustomColumn*      column)
 {
     BSLS_ASSERT(!d_columnGroups.empty());
-    d_columns.push_back(
-        ColumnInfo(static_cast<int>(d_columnGroups.size()) - 1, name, column));
+    d_columns.emplace_back(static_cast<int>(d_columnGroups.size()) - 1,
+                           name,
+                           column);
 }
 
 void StatContextTableInfoProvider::addColumn(const bslstl::StringRef& name,
@@ -346,11 +347,11 @@ void StatContextTableInfoProvider::addColumn(const bslstl::StringRef& name,
                                              const IntValueFunctor& func)
 {
     BSLS_ASSERT(!d_columnGroups.empty());
-    d_columns.push_back(ColumnInfo(static_cast<int>(d_columnGroups.size()) - 1,
-                                   name,
-                                   statValueIndex,
-                                   printType,
-                                   func));
+    d_columns.emplace_back(static_cast<int>(d_columnGroups.size()) - 1,
+                           name,
+                           statValueIndex,
+                           printType,
+                           func);
 }
 
 void StatContextTableInfoProvider::addColumn(const bslstl::StringRef& name,
@@ -359,11 +360,11 @@ void StatContextTableInfoProvider::addColumn(const bslstl::StringRef& name,
                                              const DoubleValueFunctor& func)
 {
     BSLS_ASSERT(!d_columnGroups.empty());
-    d_columns.push_back(ColumnInfo(static_cast<int>(d_columnGroups.size()) - 1,
-                                   name,
-                                   statValueIndex,
-                                   printType,
-                                   func));
+    d_columns.emplace_back(static_cast<int>(d_columnGroups.size()) - 1,
+                           name,
+                           statValueIndex,
+                           printType,
+                           func);
 }
 
 void StatContextTableInfoProvider::addColumn(const bslstl::StringRef& name,

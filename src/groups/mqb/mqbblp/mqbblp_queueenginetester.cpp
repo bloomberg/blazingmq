@@ -145,9 +145,7 @@ static void dummyHandleConfiguredCallback(
 /// specified `allocator` when creating new string out of a token.
 ///
 /// The behavior is undefined unless `in` is formatted as above.
-static void parseList(bsl::vector<bsl::string>* out,
-                      const bsl::string         in,
-                      bslma::Allocator*         allocator)
+static void parseList(bsl::vector<bsl::string>* out, const bsl::string in)
 {
     // PRECONDITIONS
     BSLS_ASSERT_OPT(out);
@@ -159,7 +157,7 @@ static void parseList(bsl::vector<bsl::string>* out,
     BSLS_ASSERT_OPT(tokenizer.isValid() && "Format error in 'messages'");
 
     while (tokenizer.isValid()) {
-        out->push_back(bsl::string(tokenizer.token(), allocator));
+        out->emplace_back(tokenizer.token());
         ++tokenizer;
     }
 }
@@ -945,7 +943,7 @@ void QueueEngineTester::post(const bslstl::StringRef& messages,
                     "'createQueueEngine()' was not called");
 
     bsl::vector<bsl::string> msgs(d_allocator_p);
-    parseList(&msgs, messages, d_allocator_p);
+    parseList(&msgs, messages);
 
     for (unsigned int i = 0; i < msgs.size(); ++i) {
         // Each message must have its own 'subscriptions'.
@@ -1081,7 +1079,7 @@ void QueueEngineTester::confirm(const bsl::string&       clientText,
 
     mqbmock::QueueHandle*    mockHandle = client(clientKey);
     bsl::vector<bsl::string> msgs(d_allocator_p);
-    parseList(&msgs, messages, d_allocator_p);
+    parseList(&msgs, messages);
     for (bsl::vector<bsl::string>::size_type i = 0; i < msgs.size(); ++i) {
         MessagesMap::iterator it = d_postedMessages.find(msgs[i]);
 
@@ -1143,7 +1141,7 @@ void QueueEngineTester::reject(const bsl::string&       clientText,
 
     mqbmock::QueueHandle*    mockHandle = client(clientKey);
     bsl::vector<bsl::string> msgs(d_allocator_p);
-    parseList(&msgs, messages, d_allocator_p);
+    parseList(&msgs, messages);
     for (bsl::vector<bsl::string>::size_type i = 0; i < msgs.size(); ++i) {
         MessagesMap::iterator it = d_postedMessages.find(msgs[i]);
 
@@ -1483,10 +1481,10 @@ void QueueEngineTester::push(RelayQueueEngine*        downstream,
                     "'createQueueEngine()' was not called");
 
     bsl::vector<bsl::string> apps(d_allocator_p);
-    parseList(&apps, listApps, d_allocator_p);
+    parseList(&apps, listApps);
 
     bsl::vector<bsl::string> msgs(d_allocator_p);
-    parseList(&msgs, listMessages, d_allocator_p);
+    parseList(&msgs, listMessages);
 
     bmqp::Protocol::SubQueueInfosArray subscriptions(d_allocator_p);
 
@@ -1546,7 +1544,7 @@ bsl::string QueueEngineTester::getMessages(bsl::string messages,
     bsl::string              result("", d_allocator_p);
     bsl::vector<int>         idxs(d_allocator_p);
     bsl::vector<bsl::string> msgs(d_allocator_p);
-    parseList(&msgs, messages, d_allocator_p);
+    parseList(&msgs, messages);
 
     // Parse indices
     bdlb::Tokenizer tokenizer(indices, " ", ",");

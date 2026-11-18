@@ -195,7 +195,7 @@ generateSubQueueInfos(bsl::vector<bmqp::SubQueueInfo>* subQueueInfos,
 
         const unsigned int rdaCounter = static_cast<unsigned int>(
             generateRandomInteger(0, bmqp::RdaInfo::k_MAX_COUNTER_VALUE));
-        subQueueInfos->push_back(bmqp::SubQueueInfo(currId));
+        subQueueInfos->emplace_back(currId);
         subQueueInfos->back().rdaInfo().setCounter(rdaCounter);
     }
 

@@ -281,8 +281,7 @@ void Tester::setResolverResults(const char** endpoints, size_t count)
     d_resolverResults.clear();
 
     while (count--) {
-        d_resolverResults.emplace_back(
-            bsl::string(*endpoints++, bmqtst::TestHelperUtil::allocator()));
+        d_resolverResults.emplace_back(*endpoints++);
     }
 }
 
