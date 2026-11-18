@@ -4480,6 +4480,7 @@ inline AckMessage::AckMessage(int                      status,
                               const bmqt::MessageGUID& guid,
                               int                      queueId)
 {
+    // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer)
     d_statusAndCorrelationId = 0;
     // NOTE: status and correlationId are stored on the same field, so
     //       'setStatus' would be reading an 'uninitialized'

@@ -66,7 +66,10 @@ struct TestKeyType {
     size_t d_a;
 
     // CREATORS
-    TestKeyType(size_t a) { d_a = a; }
+    TestKeyType(size_t a)
+    : d_a(a)
+    {
+    }
 
     ~TestKeyType() { s_numDeletions += 1; }
 };
@@ -94,7 +97,10 @@ struct TestValueType {
     size_t d_b;
 
     // CREATORS
-    TestValueType(size_t b) { d_b = b; }
+    TestValueType(size_t b)
+    : d_b(b)
+    {
+    }
 
     ~TestValueType() { s_numDeletions += 1; }
 };
