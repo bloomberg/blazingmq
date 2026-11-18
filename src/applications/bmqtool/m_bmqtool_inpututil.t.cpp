@@ -274,8 +274,8 @@ static void test2_loadMessageFromFileTest()
         const Test& test = k_DATA[idx];
 
         // Create temp file and write content
-        bmqtst::TempFile  tempFile(bmqtst::TestHelperUtil::allocator());
-        const bsl::string filePath = tempFile.path();
+        bmqtst::TempFile   tempFile(bmqtst::TestHelperUtil::allocator());
+        const bsl::string& filePath = tempFile.path();
         {
             bsl::ofstream ofs(filePath.c_str());
             BMQTST_ASSERT_EQ(ofs.is_open(), true);

@@ -210,7 +210,7 @@ void Util::printCommandResponses(const mqbcmd::RouteResponseList& responseList,
     typedef bsl::vector<BloombergLP::mqbcmd::RouteResponse>
         RouteResponseVector;
 
-    RouteResponseVector responses = responseList.responses();
+    const RouteResponseVector& responses = responseList.responses();
 
     // When there is only 1 response (as in single route or self exec.)
     // then just display that result. It should already be formatted properly.

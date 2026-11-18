@@ -275,7 +275,7 @@ void JournalFile::addJournalRecordsWithOutstandingAndConfirmedMessages(
         }
         else if (2 == remainder) {
             // ConfRec
-            bmqt::MessageGUID        guid = lastMessageGUID;
+            const bmqt::MessageGUID& guid = lastMessageGUID;
             OffsetPtr<ConfirmRecord> rec(d_block, d_currPos);
             new (rec.get()) ConfirmRecord();
             rec->header()
@@ -380,7 +380,7 @@ void JournalFile::addJournalRecordsWithPartiallyConfirmedMessages(
         }
         else if (2 == remainder) {
             // ConfRec
-            bmqt::MessageGUID        guid = lastMessageGUID;
+            const bmqt::MessageGUID& guid = lastMessageGUID;
             OffsetPtr<ConfirmRecord> rec(d_block, d_currPos);
             new (rec.get()) ConfirmRecord();
             rec->header()
@@ -484,7 +484,7 @@ void JournalFile::addJournalRecordsWithTwoQueueKeys(
         }
         else if (2 == remainder) {
             // ConfRec
-            bmqt::MessageGUID        guid = lastMessageGUID;
+            const bmqt::MessageGUID& guid = lastMessageGUID;
             OffsetPtr<ConfirmRecord> rec(d_block, d_currPos);
             new (rec.get()) ConfirmRecord();
             rec->header()
@@ -509,7 +509,7 @@ void JournalFile::addJournalRecordsWithTwoQueueKeys(
         }
         else {
             // DelRec
-            bmqt::MessageGUID         guid = lastMessageGUID;
+            const bmqt::MessageGUID&  guid = lastMessageGUID;
             OffsetPtr<DeletionRecord> rec(d_block, d_currPos);
             new (rec.get()) DeletionRecord();
             rec->header()

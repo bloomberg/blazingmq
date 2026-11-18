@@ -1433,7 +1433,7 @@ HumanPrinter::printResponses(bsl::ostream&            os,
     typedef bsl::vector<BloombergLP::mqbcmd::RouteResponse>
         RouteResponseVector;
 
-    RouteResponseVector responses = responseList.responses();
+    const RouteResponseVector& responses = responseList.responses();
 
     for (RouteResponseVector::const_iterator respIt = responses.begin();
          respIt != responses.end();

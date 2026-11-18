@@ -74,6 +74,7 @@ static void test1_breathingTest()
     BMQTST_ASSERT_EQ(numeric, numericId.theNumeric());
 
     PV("Test copy constructor");
+    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
     bmqt::CorrelationId newNumericId(numericId);
     BMQTST_ASSERT_EQ(newNumericId.isPointer(), false);
     BMQTST_ASSERT_EQ(numeric, newNumericId.theNumeric());
@@ -89,6 +90,7 @@ static void test1_breathingTest()
     BMQTST_ASSERT_EQ(fooPtr, ptrId.thePointer());
 
     PV("Test copy constructor");
+    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
     bmqt::CorrelationId newPtrId(ptrId);
     BMQTST_ASSERT_EQ(newPtrId.isPointer(), true);
     BMQTST_ASSERT_EQ(fooPtr, newPtrId.thePointer());
@@ -152,10 +154,12 @@ static void test2_copyAndAssign()
 
     PV("Test copy constructor")
     {
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
         bmqt::CorrelationId numericIdCopy(numericId);
         BMQTST_ASSERT_EQ(numericIdCopy.isPointer(), false);
         BMQTST_ASSERT_EQ(numericIdCopy.theNumeric(), numeric);
 
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
         bmqt::CorrelationId ptrIdCopy(ptrId);
         BMQTST_ASSERT_EQ(ptrIdCopy.isPointer(), true);
         BMQTST_ASSERT_EQ(ptrIdCopy.thePointer(), ptr);
@@ -163,10 +167,12 @@ static void test2_copyAndAssign()
 
     PV("Test assignment operator");
     {
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
         bmqt::CorrelationId numericIdCopy = numericId;
         BMQTST_ASSERT_EQ(numericIdCopy.isPointer(), false);
         BMQTST_ASSERT_EQ(numericIdCopy.theNumeric(), numeric);
 
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
         bmqt::CorrelationId ptrIdCopy = ptrId;
         BMQTST_ASSERT_EQ(ptrIdCopy.isPointer(), true);
         BMQTST_ASSERT_EQ(ptrIdCopy.thePointer(), ptr);

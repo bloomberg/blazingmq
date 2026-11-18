@@ -277,6 +277,7 @@ static void test1_creators()
         bmqex::Executor ex3(largeEx, &alloc);  // contains large target
 
         // copy an empty executor
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
         bmqex::Executor ex1Copy(ex1);
 
         // check postconditions

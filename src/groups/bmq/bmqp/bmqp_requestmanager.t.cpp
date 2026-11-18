@@ -930,7 +930,7 @@ static void test6_cancelAllRequestsTest()
         context.manager().cancelAllRequests(reason);
 
         for (bsl::size_t i = 0; i < numRequests; ++i) {
-            ReqSp request = requests[i];
+            const ReqSp& request = requests[i];
             BMQTST_ASSERT_EQ(request->result(),
                              bmqt::GenericResult::e_CANCELED);
             BMQTST_ASSERT_EQ(request->response().choice().status(),
@@ -959,7 +959,7 @@ static void test6_cancelAllRequestsTest()
         context.manager().cancelGroupRequests(reason, 1);
 
         for (bsl::size_t i = 0; i < numRequests; ++i) {
-            ReqSp request = requests[i];
+            const ReqSp& request = requests[i];
             if (request->groupId() == 1) {
                 BMQTST_ASSERT_EQ(request->result(),
                                  bmqt::GenericResult::e_CANCELED);
@@ -1003,7 +1003,7 @@ static void test6_cancelAllRequestsTest()
             bmqp::RequestManagerComponentId::k_CLUSTER_FSM);
 
         for (bsl::size_t i = 0; i < numRequests; ++i) {
-            ReqSp request = requests[i];
+            const ReqSp& request = requests[i];
             if (request->componentId() ==
                 bmqp::RequestManagerComponentId::k_CLUSTER_FSM) {
                 BMQTST_ASSERT_EQ(request->result(),

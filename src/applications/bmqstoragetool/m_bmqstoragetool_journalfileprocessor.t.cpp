@@ -1355,8 +1355,8 @@ static void test13_searchMessagesWithPayloadDumpTest()
     // Check that substrings are present in resultStream in correct order
     for (unsigned int i = 0; i < k_NUM_MSGS; i++) {
         // Check GUID
-        bmqt::MessageGUID  guid = confirmedGUIDS.at(i);
-        bmqu::MemOutStream ss(bmqtst::TestHelperUtil::allocator());
+        const bmqt::MessageGUID& guid = confirmedGUIDS.at(i);
+        bmqu::MemOutStream       ss(bmqtst::TestHelperUtil::allocator());
         outputGuidString(ss, guid);
         bsl::string guidStr(ss.str(), bmqtst::TestHelperUtil::allocator());
         size_t      foundIdx = resultString.find(guidStr, startIdx);
@@ -1367,8 +1367,8 @@ static void test13_searchMessagesWithPayloadDumpTest()
         startIdx = foundIdx + guidStr.length();
 
         // Check payload dump substring
-        bsl::string dumpStr = expectedPayloadSubstring[i];
-        foundIdx            = resultString.find(dumpStr, startIdx);
+        const bsl::string& dumpStr = expectedPayloadSubstring[i];
+        foundIdx                   = resultString.find(dumpStr, startIdx);
 
         BMQTST_ASSERT_D(dumpStr, (foundIdx != bsl::string::npos));
         BMQTST_ASSERT_D(guidStr, (foundIdx >= startIdx));
