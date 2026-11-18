@@ -161,14 +161,14 @@ struct ThrottledActionParams {
         const bsls::Types::Int64 _now =                                       \
             BloombergLP::bsls::TimeUtil::getTimer();                          \
                                                                               \
-        if ((_now - P.d_lastResetTime) >= P.d_intervalNano) {                 \
-            int                _numSkipped = P.d_countSinceLastReset;         \
-            bsls::Types::Int64 _resetTime  = P.d_lastResetTime;               \
-            if (P.d_lastResetTime.testAndSwap(_resetTime, _now) ==            \
+        if ((_now - (P).d_lastResetTime) >= (P).d_intervalNano) {             \
+            int                _numSkipped = (P).d_countSinceLastReset;       \
+            bsls::Types::Int64 _resetTime  = (P).d_lastResetTime;             \
+            if ((P).d_lastResetTime.testAndSwap(_resetTime, _now) ==          \
                 _resetTime) {                                                 \
-                P.d_countSinceLastReset -= _numSkipped;                       \
-                if (_numSkipped > P.d_maxCountPerInterval) {                  \
-                    _numSkipped -= P.d_maxCountPerInterval;                   \
+                (P).d_countSinceLastReset -= _numSkipped;                     \
+                if (_numSkipped > (P).d_maxCountPerInterval) {                \
+                    _numSkipped -= (P).d_maxCountPerInterval;                 \
                     {                                                         \
                         RESET;                                                \
                     }                                                         \
@@ -176,7 +176,7 @@ struct ThrottledActionParams {
             }                                                                 \
         }                                                                     \
                                                                               \
-        if (++P.d_countSinceLastReset <= P.d_maxCountPerInterval) {           \
+        if (++(P).d_countSinceLastReset <= (P).d_maxCountPerInterval) {       \
             ACTION;                                                           \
         }                                                                     \
         else {                                                                \

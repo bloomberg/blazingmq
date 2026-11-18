@@ -416,26 +416,26 @@ static void test4_snapshot()
 // ------------------------------------------------------------------------
 {
     // MACROS
-#define PVV_CPU_USER_N(ID) PVV("cpuUser(" << ID << "): " << obj.cpuUser(ID));
+#define PVV_CPU_USER_N(ID) PVV("cpuUser(" << (ID) << "): " << obj.cpuUser(ID));
 #define PVV_CPU_USER(HEADER)                                                  \
     PVV(HEADER);                                                              \
     PVV_CPU_USER_N(0);                                                        \
     BSLS_MACROREPEAT(3, PVV_CPU_USER_N);
 #define PVV_CPU_SYSTEM_N(ID)                                                  \
-    PVV("cpuSystem(" << ID << "): " << obj.cpuSystem(ID));
+    PVV("cpuSystem(" << (ID) << "): " << obj.cpuSystem(ID));
 #define PVV_CPU_SYSTEM(HEADER)                                                \
     PVV(HEADER);                                                              \
     PVV_CPU_SYSTEM_N(0);                                                      \
     BSLS_MACROREPEAT(3, PVV_CPU_SYSTEM_N);
 #define PVV_MEM_VIRTUAL_N(ID)                                                 \
-    PVV("memVirtual(" << ID << "): " << obj.memVirtual(ID));
+    PVV("memVirtual(" << (ID) << "): " << obj.memVirtual(ID));
 #define PVV_MEM_VIRTUAL(HEADER)                                               \
     PVV(HEADER);                                                              \
     PVV_MEM_VIRTUAL_N(0);                                                     \
     BSLS_MACROREPEAT(3, PVV_MEM_VIRTUAL_N);
 #define PVV_INV_CONTEXT_SWITCHES_N(ID)                                        \
     PVV("involuntaryContextSwitches("                                         \
-        << ID << "): " << obj.involuntaryContextSwitches(ID));
+        << (ID) << "): " << obj.involuntaryContextSwitches(ID));
 #define PVV_INV_CONTEXT_SWITCHES(HEADER)                                      \
     PVV(HEADER);                                                              \
     PVV_INV_CONTEXT_SWITCHES_N(0);                                            \

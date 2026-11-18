@@ -4755,7 +4755,7 @@ void ClusterQueueHelper::openQueue(
             << d_cluster_p->description()                                     \
             << ": Received an openQueue request from a cluster peer "         \
             << "node for '" << uri << "' that I can not process "             \
-            << "[reason: '" << REASON << "']";                                \
+            << "[reason: '" << (REASON) << "']";                              \
         bmqp_ctrlmsg::Status failure;                                         \
         failure.category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;         \
         failure.code()     = CODE;                                            \

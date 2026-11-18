@@ -98,7 +98,7 @@ static void aSsErT(int c, const char* s, int i)
 
 #define PV(X)                                                                 \
     if (verbose)                                                              \
-        cout << endl << X << endl;
+        cout << endl << (X) << endl;
 
 //=============================================================================
 //               GLOBAL HELPER CLASSES AND FUNCTIONS FOR TESTING
