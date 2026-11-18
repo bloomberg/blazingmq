@@ -1052,7 +1052,7 @@ void QueueEngineTester::confirm(const bsl::string&       clientText,
     // BSLS_ASSERT_OPT(client(clientKey) && "Unknown client 'clientKey'");
 
     // 1. Parse 'clientText'
-    bsl::string::size_type appIdStartPosition = clientText.find_first_of("@");
+    bsl::string::size_type appIdStartPosition = clientText.find_first_of('@');
     BSLS_ASSERT_OPT(clientText.find_first_of(' ', appIdStartPosition) ==
                     bsl::string::npos);
 
@@ -1114,7 +1114,7 @@ void QueueEngineTester::reject(const bsl::string&       clientText,
                     "'createQueueEngine()' was not called");
 
     // 1. Parse 'clientText'
-    bsl::string::size_type appIdStartPosition = clientText.find_first_of("@");
+    bsl::string::size_type appIdStartPosition = clientText.find_first_of('@');
     BSLS_ASSERT_OPT(clientText.find_first_of(' ', appIdStartPosition) ==
                     bsl::string::npos);
 
