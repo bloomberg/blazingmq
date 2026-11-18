@@ -372,8 +372,8 @@ static void test3_reverseIteration()
     while (it.nextRecord() == 1) {
         BMQTST_ASSERT_EQ_D(i, k_NUM_MSGS - i - 2, it.recordIndex());
 
-        const char*  data;
-        unsigned int length;
+        const char*  data   = NULL;
+        unsigned int length = 0;
         it.loadApplicationData(&data, &length);
 
         int rc = bsl::memcmp(data,

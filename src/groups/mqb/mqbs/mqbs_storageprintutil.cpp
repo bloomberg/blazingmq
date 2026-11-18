@@ -119,7 +119,7 @@ int StoragePrintUtil::listMessages(mqbcmd::QueueContents* queueContents,
 
     queueContents->offset()             = offset;
     queueContents->totalQueueMessages() = numMessages;
-    bsls::Types::Int64 i;
+    bsls::Types::Int64 i                = 0;
 
     for (i = 0; i < offset && !it->atEnd(); ++i, it->advance()) {
         // NOTHING

@@ -252,8 +252,8 @@ int ZLib::writeOutput(bdlbb::Blob*              output,
 
     bdlbb::BlobBuffer inBuffer;
     bdlbb::BlobBuffer outBuffer;
-    int               index = -1;
-    int               result;
+    int               index  = -1;
+    int               result = 0;
 
     // Process input data until all input buffers have been read.
     while (true) {
@@ -305,7 +305,7 @@ int ZLib::writeOutput(bdlbb::Blob*              output,
     // operation fails.  As an extra sanity check to avoid spinning, we stash
     // the value of 'avail_out' and only continue iterating while bytes are
     // being written to the output.
-    unsigned int lastSize;
+    unsigned int lastSize = 0;
     do {
         advanceOutput(output, &outBuffer, factory, stream);
         lastSize = stream->avail_out;

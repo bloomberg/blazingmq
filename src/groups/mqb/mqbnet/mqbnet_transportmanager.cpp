@@ -307,8 +307,9 @@ int TransportManager::selfNodeIdLocked(
     // PRECONDITIONS
     BSLMT_MUTEXASSERT_IS_LOCKED_SAFE(&d_mutex);  // mutex was LOCKED
 
-    bsl::vector<mqbcfg::ClusterNode>::const_iterator it;
-    for (it = nodes.begin(); it != nodes.end(); ++it) {
+    for (bsl::vector<mqbcfg::ClusterNode>::const_iterator it = nodes.cbegin();
+         it != nodes.cend();
+         ++it) {
         if (it->transport().isTcpValue() &&
             isEndpointLoopback(it->transport().tcp().endpoint())) {
             return it->id();  // RETURN
@@ -515,8 +516,8 @@ int TransportManager::createCluster(
         alloc);
 
     // At the moment, only TCP is supported, validate that
-    bsl::vector<mqbcfg::ClusterNode>::const_iterator nodeIt;
-    for (nodeIt = nodes.begin(); nodeIt != nodes.end(); ++nodeIt) {
+    bsl::vector<mqbcfg::ClusterNode>::const_iterator nodeIt = nodes.cbegin();
+    for (; nodeIt != nodes.cend(); ++nodeIt) {
         if (!nodeIt->transport().isTcpValue()) {
             errorDescription << "Unsupported Cluster Node transport: "
                              << *nodeIt;
@@ -525,7 +526,7 @@ int TransportManager::createCluster(
     }
 
     // Now create the connections
-    for (nodeIt = nodes.begin(); nodeIt != nodes.end(); ++nodeIt) {
+    for (nodeIt = nodes.cbegin(); nodeIt != nodes.cend(); ++nodeIt) {
         const mqbcfg::TcpClusterNodeConnection& tcpConfig =
             nodeIt->transport().tcp();
 

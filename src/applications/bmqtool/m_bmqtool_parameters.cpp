@@ -353,7 +353,7 @@ bool Parameters::from(bsl::ostream&                stream,
     ParametersLatency::fromAscii(&paramLatency, params.latency());
 
     // Convert queueFlags string to int, and validate it
-    bsls::Types::Uint64 flags;
+    bsls::Types::Uint64 flags = 0;
     bmqu::MemOutStream  errStream;
     if (bmqt::QueueFlagsUtil::fromString(errStream,
                                          &flags,
@@ -377,7 +377,7 @@ bool Parameters::from(bsl::ostream&                stream,
 
     // Calculate eventsCount based on eventsCountStr
     bsl::istringstream is(params.eventsCount());
-    int                eventsCount;
+    int                eventsCount = 0;
     is >> eventsCount;
     if (is.fail()) {
         stream << "Invalid eventsCount parameter "
@@ -387,7 +387,7 @@ bool Parameters::from(bsl::ostream&                stream,
         return false;  // RETURN
     }
     if (!is.eof()) {
-        char unit;
+        char unit = 0;
         is >> unit;
         is.get();
         if (!is.eof() || tolower(unit) != 's') {

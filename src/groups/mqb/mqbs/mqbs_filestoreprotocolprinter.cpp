@@ -134,8 +134,8 @@ bsl::ostream& operator<<(bsl::ostream&                     stream,
 bsl::ostream& operator<<(bsl::ostream&                 stream,
                          const mqbs::DataFileIterator& it)
 {
-    const char*  data;
-    unsigned int length;
+    const char*  data   = NULL;
+    unsigned int length = 0;
     it.loadApplicationData(&data, &length);
     stream << '\n'
            << "Record Index: " << it.recordIndex() << ", Size: " << length

@@ -167,7 +167,7 @@ void Interactive::printHelp()
 void Interactive::processCommand(const StartCommand& command)
 {
     BALL_LOG_INFO << "--> Starting session: " << command;
-    int rc;
+    int rc = 0;
     if (command.async()) {
         rc = d_session_p->startAsync(bsls::TimeInterval(5.0));
     }
@@ -184,8 +184,8 @@ void Interactive::processCommand(const StartCommand& command)
     if (d_parameters.noSessionEventHandler()) {
         BALL_LOG_INFO << "Creating processing threads";
         for (int i = 0; i < d_parameters.numProcessingThreads(); ++i) {
-            bslmt::ThreadUtil::Handle threadHandle;
-            rc = bslmt::ThreadUtil::create(
+            bslmt::ThreadUtil::Handle threadHandle = 0;
+            rc                                     = bslmt::ThreadUtil::create(
                 &threadHandle,
                 bdlf::MemFnUtil::memFn(&Interactive::eventHandlerThread,
                                        this));
@@ -444,7 +444,7 @@ void Interactive::processCommand(const PostCommand& command, bool hasMPs)
 
     BALL_LOG_INFO << "--> Posting message: " << command;
 
-    int rc;
+    int rc = 0;
     // Build the messageEvent
     bmqa::MessageEventBuilder eventBuilder;
     d_session_p->loadMessageEventBuilder(&eventBuilder);
@@ -552,7 +552,7 @@ void Interactive::processCommand(const ConfirmCommand& command)
     }
     else if (command.guid()[0] == '+' || command.guid()[0] == '-') {
         bsl::istringstream is(command.guid());
-        int                value;
+        int                value = 0;
         is >> value;
         if (is.fail()) {
             BALL_LOG_ERROR << "'" << command.guid() << "' is not a valid GUID";

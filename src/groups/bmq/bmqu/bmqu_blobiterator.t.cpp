@@ -269,7 +269,7 @@ static void test3_forwardIterator()
         for (int i = 0; i < data.d_length; ++i) {
             BMQTST_ASSERT_NE_D("line " << data.d_line, iter, end);
             const bmqu::BlobPosition p(iter.position());
-            char                     c;
+            char                     c = 0;
             const int rc = bmqu::BlobUtil::readNBytes(&c, blob, p, 1);
             BMQTST_ASSERT_EQ_D("line " << data.d_line, 0, rc);
             BMQTST_ASSERT_EQ_D("line " << data.d_line, c, *iter);
@@ -283,7 +283,7 @@ static void test3_forwardIterator()
             const bmqu::BlobPosition p(iter2.position());
             const bmqu::BlobIterator it(iter2++);
             bsl::iterator_traits<bmqu::BlobIterator>::reference r(*it);
-            char                                                c;
+            char                                                c = 0;
             bmqu::BlobUtil::readNBytes(&c, blob, p, 1);
             BMQTST_ASSERT_EQ_D("line " << data.d_line, c, r);
         }

@@ -550,7 +550,7 @@ BMQTST_TEST_F(Test, getMessageSize)
     mqbs::ReplicatedStorage& storage = d_tester.storage();
 
     // Check getMessageSize
-    int msgSize;
+    int msgSize = 0;
     for (int i = 0; i < k_MSG_COUNT; i++) {
         BMQTST_ASSERT_EQ(storage.getMessageSize(&msgSize, guids[i]),
                          mqbi::StorageResult::e_SUCCESS);
@@ -603,9 +603,9 @@ BMQTST_TEST_F(Test, get_noVirtualStorages)
         }
 
         {
-            mqbi::StorageMessageAttributes attributes;
+            mqbi::StorageMessageAttributes     attributes;
             bsl::shared_ptr<const bdlbb::Blob> appData;
-            bsl::shared_ptr<bdlbb::Blob>   options;
+            bsl::shared_ptr<bdlbb::Blob>       options;
             BMQTST_ASSERT_EQ(
                 storage.get(&appData, &options, &attributes, guids[i]),
                 mqbi::StorageResult::e_SUCCESS);
@@ -623,9 +623,9 @@ BMQTST_TEST_F(Test, get_noVirtualStorages)
     }
 
     // Check 'get' with a non-existent GUID
-    mqbi::StorageMessageAttributes attributes;
+    mqbi::StorageMessageAttributes     attributes;
     bsl::shared_ptr<const bdlbb::Blob> appData;
-    bsl::shared_ptr<bdlbb::Blob>   options;
+    bsl::shared_ptr<bdlbb::Blob>       options;
     BMQTST_ASSERT_EQ(storage.get(&attributes, generateUniqueGUID(guids)),
                      mqbi::StorageResult::e_GUID_NOT_FOUND);
     BMQTST_ASSERT_EQ(storage.get(&appData,
@@ -1018,9 +1018,9 @@ BMQTST_TEST(get_withVirtualStorages)
                      mqbi::StorageResult::e_SUCCESS);
 
     // Verify 'get' operation
-    mqbi::StorageMessageAttributes attributes;
+    mqbi::StorageMessageAttributes     attributes;
     bsl::shared_ptr<const bdlbb::Blob> appData;
-    bsl::shared_ptr<bdlbb::Blob>   options;
+    bsl::shared_ptr<bdlbb::Blob>       options;
 
     // 'get' messageAttributes: Should reflect correct number of references and
     // verify data
@@ -1418,7 +1418,7 @@ BMQTST_TEST(garbageCollect)
                      mqbi::StorageResult::e_SUCCESS);
 
     const bdlt::Datetime currentTimeUtc;
-    bsls::Types::Uint64 secondsFromEpoch = 5;
+    bsls::Types::Uint64  secondsFromEpoch = 5;
 
     mqbs::ReplicatedStorage& storage = tester.storage();
 

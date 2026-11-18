@@ -257,7 +257,7 @@ static void test1_breathingTest()
 
     bmqu::BlobPosition position;
     BMQTST_ASSERT_EQ(0, storageIter.loadDataPosition(&position));
-    int res, compareResult;
+    int res = 0, compareResult = 0;
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          eventBlob,
                                          position,
@@ -351,7 +351,7 @@ static void test2_storageEventHavingMultipleMessages()
                            0,
                            iter.loadDataPosition(&recordPosition));
 
-        int res, compareResult;
+        int res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              eventBlob,
                                              recordPosition,
@@ -489,7 +489,7 @@ static void test3_packMessage_payloadTooBig()
 
     bmqu::BlobPosition position;
     BMQTST_ASSERT_EQ(storageIter.loadDataPosition(&position), 0);
-    int res, compareResult;
+    int res = 0, compareResult = 0;
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          eventBlob,
                                          position,
@@ -628,7 +628,7 @@ static void test4_packMessageRaw()
                            0,
                            iterB.loadDataPosition(&recordPosition));
 
-        int res, compareResult;
+        int res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              eventB,
                                              recordPosition,

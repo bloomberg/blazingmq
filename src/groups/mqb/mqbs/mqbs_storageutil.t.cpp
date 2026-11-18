@@ -248,7 +248,7 @@ static void test4_loadArrivalTime()
             .setArrivalTimepoint(arrivalTimepointNs);
 
         // 1. bsls::Types::Int64 variant
-        bsls::Types::Int64 arrivalTimeNs;
+        bsls::Types::Int64 arrivalTimeNs = 0;
         mqbs::StorageUtil::loadArrivalTime(&arrivalTimeNs, attributes);
 
         // Expect less than 1 millisecond of time elapsed between the
@@ -286,7 +286,7 @@ static void test4_loadArrivalTime()
         attributes.setArrivalTimestamp(arrivalTimeSec);
 
         // 1. bsls::Types::Int64 variant
-        bsls::Types::Int64 arrivalTimeNs;
+        bsls::Types::Int64 arrivalTimeNs = 0;
         mqbs::StorageUtil::loadArrivalTime(&arrivalTimeNs, attributes);
 
         const bsls::Types::Int64 expectedArrivalTimeNs =
@@ -329,7 +329,7 @@ static void test5_loadArrivalTimeDelta()
             .setArrivalTimestamp(12345678)  // Ignored
             .setArrivalTimepoint(arrivalTimepointNs);
 
-        bsls::Types::Int64 arrivalTimeDeltaNs;
+        bsls::Types::Int64 arrivalTimeDeltaNs = 0;
         mqbs::StorageUtil::loadArrivalTimeDelta(&arrivalTimeDeltaNs,
                                                 attributes);
 
@@ -351,7 +351,7 @@ static void test5_loadArrivalTimeDelta()
         mqbi::StorageMessageAttributes attributes;
         attributes.setArrivalTimestamp(arrivalTimeSec);
 
-        bsls::Types::Int64 arrivalTimeDeltaNs;
+        bsls::Types::Int64 arrivalTimeDeltaNs = 0;
         mqbs::StorageUtil::loadArrivalTimeDelta(&arrivalTimeDeltaNs,
                                                 attributes);
 

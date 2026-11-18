@@ -1353,7 +1353,7 @@ static void test7_extractOptions()
     bdlbb::Blob eventBlob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data1> data(bmqtst::TestHelperUtil::allocator());
     bmqp::EventHeader  eventHeader;
-    int                qid;
+    int                qid               = 0;
     bool               hasSubQueueInfo   = false;
     bool               useOldSubQueueIds = false;
     int                payloadLength     = 0;
@@ -1460,7 +1460,7 @@ static void test7_extractOptions()
         BSLS_ASSERT_OPT(D.d_qid != -1);
         int           queueId(-1);
         bmqp::RdaInfo rdaInfo;
-        unsigned int  subscriptionId;
+        unsigned int  subscriptionId = 0;
 
         iter.extractQueueInfo(&queueId, &subscriptionId, &rdaInfo);
         if (D.d_subQueueInfos.size() == 0) {

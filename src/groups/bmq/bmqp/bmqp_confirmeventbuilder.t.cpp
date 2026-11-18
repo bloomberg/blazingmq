@@ -227,7 +227,7 @@ static void test4_capacity()
     bmqtst::TestHelper::printTestName("CAPACITY");
     // Verify that once the event is full, AppendMessage returns error.
 
-    int                            rc;
+    int                            rc = 0;
     bdlbb::PooledBlobBufferFactory bufferFactory(
         256,
         bmqtst::TestHelperUtil::allocator());

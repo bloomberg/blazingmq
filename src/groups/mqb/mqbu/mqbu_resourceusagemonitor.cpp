@@ -21,6 +21,7 @@
 
 // BDE
 #include <bdlb_print.h>
+#include <bsl_cmath.h>
 #include <bsl_iostream.h>
 #include <bsls_performancehint.h>
 
@@ -313,10 +314,10 @@ void ResourceUsageMonitor::reset(bsls::Types::Int64 byteCapacity,
                      messageLowWatermark <= messageHighWatermark &&
                      messageHighWatermark <= messageCapacity);
 
-    double byteLowWatermarkRatio;
-    double byteHighWatermarkRatio;
-    double messageLowWatermarkRatio;
-    double messageHighWatermarkRatio;
+    double byteLowWatermarkRatio     = NAN;
+    double byteHighWatermarkRatio    = NAN;
+    double messageLowWatermarkRatio  = NAN;
+    double messageHighWatermarkRatio = NAN;
 
     computeWatermarkRatio(&byteLowWatermarkRatio,
                           byteCapacity,
@@ -382,10 +383,10 @@ void ResourceUsageMonitor::reconfigure(bsls::Types::Int64 byteCapacity,
                      messageLowWatermark <= messageHighWatermark &&
                      messageHighWatermark <= messageCapacity);
 
-    double byteLowWatermarkRatio;
-    double byteHighWatermarkRatio;
-    double messageLowWatermarkRatio;
-    double messageHighWatermarkRatio;
+    double byteLowWatermarkRatio     = NAN;
+    double byteHighWatermarkRatio    = NAN;
+    double messageLowWatermarkRatio  = NAN;
+    double messageHighWatermarkRatio = NAN;
 
     computeWatermarkRatio(&byteLowWatermarkRatio,
                           byteCapacity,

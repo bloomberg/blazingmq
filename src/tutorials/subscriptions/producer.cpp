@@ -668,7 +668,7 @@ static bool postEvent(const bsl::string&   text,
     const FirmPricePair& data =
         propertiesCycle[numMessagesPosted % propertiesCycle.size()];
 
-    int rc;
+    int rc = 0;
 
     rc = properties.setPropertyAsString("firmId", data.first);
     if (rc != 0) {

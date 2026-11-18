@@ -250,7 +250,7 @@ void loadSessionDescription(bsl::string*                        out,
     }
 
     // Host
-    int peerAddress;
+    int peerAddress = 0;
     peerChannel.properties().load(
         &peerAddress,
         mqbnet::TCPSessionFactory::k_CHANNEL_PROPERTY_PEER_IP);

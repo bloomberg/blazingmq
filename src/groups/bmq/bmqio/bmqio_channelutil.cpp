@@ -269,8 +269,9 @@ bool ChannelUtil::isLocalHost(const ntsa::IpAddress& ip)
         s_localAddresses_p = &s_localAddresses;
     }
 
-    bsl::vector<ntsa::IpAddress>::const_iterator it;
-    for (it = s_localAddresses_p->begin(); it != s_localAddresses_p->end();
+    for (bsl::vector<ntsa::IpAddress>::const_iterator it =
+             s_localAddresses_p->cbegin();
+         it != s_localAddresses_p->cend();
          ++it) {
         if (it->equals(ip)) {
             return true;  // RETURN

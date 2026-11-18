@@ -185,7 +185,7 @@ static void test1_breathingTest()
 
     bmqu::BlobPosition position;
     BMQTST_ASSERT_EQ(recoveryIter.loadChunkPosition(&position), 0);
-    int res, compareResult;
+    int res = 0, compareResult = 0;
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          *reb.blob(),
                                          position,
@@ -273,7 +273,7 @@ static void test2_multipleMessagesTest()
                            0,
                            iter.loadChunkPosition(&chunkPosition));
 
-        int res, compareResult;
+        int res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              *reb.blob(),
                                              chunkPosition,
@@ -375,7 +375,7 @@ static void test3_eventTooBigTest()
 
     bmqu::BlobPosition position;
     BMQTST_ASSERT_EQ(recoveryIter.loadChunkPosition(&position), 0);
-    int res, compareResult;
+    int res = 0, compareResult = 0;
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          *reb.blob(),
                                          position,

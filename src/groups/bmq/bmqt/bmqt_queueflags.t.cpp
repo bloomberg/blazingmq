@@ -60,7 +60,7 @@ static void test1_breathingTest()
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
     bmqu::MemOutStream  errorOs(bmqtst::TestHelperUtil::allocator());
-    int                 rc;
+    int                 rc     = 0;
     bsls::Types::Uint64 flags1 = 0;
     bsls::Types::Uint64 flags2 = 0;
 

@@ -3083,20 +3083,19 @@ static void test30_releaseHandle_isDeletedFlag()
 
     mqbblp::QueueEngineTesterGuard<mqbblp::RootQueueEngine> guard(&tester);
 
-    mqbmock::QueueHandle *C1, *C2, *C3, *C4;
     // 1. Bring up consumers:
     //    - C1 with writeCount=1 having appId 'a' (with readCount=1)
     //    - C2 with writeCount=1 having appId 'b' (with readCount=1)
     //    - C3 with writeCount=1 having appId 'c' (with readCount=1)
-    C1 = tester.getHandle("C1 writeCount=1");
-    C1 = tester.getHandle("C1@a readCount=1");
+    mqbmock::QueueHandle *C1  = tester.getHandle("C1 writeCount=1"),
+                         *C1a = tester.getHandle("C1@a readCount=1"),
 
-    C2 = tester.getHandle("C2 writeCount=1");
-    C2 = tester.getHandle("C2@b readCount=1");
+                         *C2  = tester.getHandle("C2 writeCount=1"),
+                         *C2b = tester.getHandle("C2@b readCount=1"),
 
-    C3 = tester.getHandle("C3@c readCount=1");
+                         *C3 = tester.getHandle("C3@c readCount=1"),
 
-    C4 = tester.getHandle("C4@d readCount=1");
+                         *C4 = tester.getHandle("C4@d readCount=1");
 
     // TEST PRECONDITIONS
     BSLS_ASSERT_OPT(C1->_numActiveSubstreams() == 2U);

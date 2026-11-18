@@ -5983,7 +5983,7 @@ int BrokerSession::startAsync()
     // The FSM may return an error code that startAsync will use as its return
     // value.
     bslmt::Semaphore fsmAcceptedSemaphore;
-    int              startStatus;
+    int              startStatus = 0;
 
     // Add to the FSM event queue
     bsl::shared_ptr<Event> queueEvent = createEvent();
@@ -6107,7 +6107,7 @@ void BrokerSession::onOpenQueueResponse(const RequestSp&              context,
     else if (!context->isLateResponse()) {
         // Temporary; shall remove after 2nd roll out of "new style" brokers.
         BSLS_ASSERT_SAFE(d_channel_sp);  // just got the response
-        int isMPsEx;
+        int isMPsEx = 0;
 
         if (d_channel_sp->properties().load(
                 &isMPsEx,

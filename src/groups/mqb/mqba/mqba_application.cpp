@@ -804,7 +804,7 @@ void Application::executeCommand(const mqbcmd::Command&  command,
 
     const mqbcmd::CommandChoice& commandChoice = command.choice();
 
-    int rc;
+    int rc = 0;
     if (commandChoice.isHelpValue()) {
         const bool isPlumbing = commandChoice.help().plumbing();
 

@@ -262,8 +262,7 @@ static void testN1_performance()
 
     PV("Function pointer");
     {
-        bsls::TimeInterval (*fn)();
-        fn = &bsls::SystemTime::nowMonotonicClock;
+        bsls::TimeInterval (*fn)() = &bsls::SystemTime::nowMonotonicClock;
 
         bsls::Types::Int64 start = bsls::TimeUtil::getTimer();
         for (bsls::Types::Int64 i = 0; i < k_NUM_CALLS; ++i) {
@@ -335,8 +334,7 @@ static void testN1_funcptrPerformance_GoogleBenchmark(benchmark::State& state)
     // Function pointer
     bmqtst::TestHelper::printTestName("PERFORMANCE GOOGLE BENCHMARK");
 
-    bsls::TimeInterval (*fn)();
-    fn = &bsls::SystemTime::nowMonotonicClock;
+    bsls::TimeInterval (*fn)() = &bsls::SystemTime::nowMonotonicClock;
 
     for (auto _ : state) {
         for (bsls::Types::Int64 i = 0; i < state.range(0); ++i) {

@@ -717,7 +717,7 @@ QueueEngineTester::getHandle(const bsl::string& clientText)
         if (appId != bmqp::ProtocolUtil::k_DEFAULT_APP_ID) {
             // use the same (unique per appId) id as both downstream and
             // upstream subQueueId.
-            unsigned int subQueueId;
+            unsigned int subQueueId = 0;
             if (subIdCiter != d_subIds.end()) {
                 subQueueId = subIdCiter->second;
             }

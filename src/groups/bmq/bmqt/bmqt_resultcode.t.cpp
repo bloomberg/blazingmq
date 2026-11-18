@@ -58,8 +58,8 @@ static void test1_breathingTest()
 
     PV("Testing GenericResult");
     bmqt::GenericResult::Enum obj;
-    const char*               str;
-    bool                      res;
+    const char*               str = NULL;
+    bool                      res = false;
 
     PV("Testing toAscii");
     str = bmqt::GenericResult::toAscii(bmqt::GenericResult::e_TIMEOUT);
@@ -327,9 +327,9 @@ static void idempotenceHelper(typename RESULT_TYPE::Enum enumVal,
                               const bslstl::StringRef&   enumValName)
 {
     typename RESULT_TYPE::Enum obj;
-    const char*                str;
-    bool                       res;
-    res = RESULT_TYPE::fromAscii(&obj, enumValName);
+    const char*                str = NULL;
+    bool                       res = false;
+    res                            = RESULT_TYPE::fromAscii(&obj, enumValName);
     BMQTST_ASSERT_EQ(res, true);
     BMQTST_ASSERT_EQ(obj, enumVal);
     str = RESULT_TYPE::toAscii(obj);
@@ -412,7 +412,7 @@ template <typename RESULT_TYPE>
 static void invalidValueFromAsciiHelper()
 {
     typename RESULT_TYPE::Enum obj;
-    bool                       res;
+    bool                       res = false;
     PVV("Invalid enum value for fromAscii method")
     res = RESULT_TYPE::fromAscii(&obj, "IMPOSSIBLE_RETURN_CODE");
     BMQTST_ASSERT_EQ(res, false);

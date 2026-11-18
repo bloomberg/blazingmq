@@ -404,7 +404,7 @@ void Queue::convertToLocalDispatched()
                   << ", stream parameters: " << d_state.subQueuesParameters()
                   << "]";
 
-    int                                   rc;
+    int                                   rc = 0;
     bdlma::LocalSequentialAllocator<1024> localAllocator(d_allocator_p);
     bmqu::MemOutStream                    errorDescription(&localAllocator);
 

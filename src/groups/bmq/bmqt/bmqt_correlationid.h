@@ -541,7 +541,7 @@ inline bool CorrelationIdLess::operator()(const CorrelationId& lhs,
     // If 'lhs' and 'rhs' have different types, they are compared by their
     // corresponding type indices.  Otherwise, they are compared by value.
 
-    bool result;
+    bool result = false;
     if (lhs.d_variant.typeIndex() != rhs.d_variant.typeIndex()) {
         result = lhs.d_variant.typeIndex() < rhs.d_variant.typeIndex();
     }

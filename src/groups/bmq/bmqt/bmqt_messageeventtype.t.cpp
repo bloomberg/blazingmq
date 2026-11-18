@@ -39,7 +39,7 @@ static void test1_breathingTest()
 
     bmqt::MessageEventType::Enum obj;
     bsl::string                  str;
-    bool                         res;
+    bool                         res = false;
 
     PV("Testing toAscii");
     str = bmqt::MessageEventType::toAscii(bmqt::MessageEventType::e_PUSH);

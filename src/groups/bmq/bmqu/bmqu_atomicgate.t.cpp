@@ -153,7 +153,7 @@ static void test3_atomicGate_closeAndDrain()
     bmqu::AtomicGate          gate(true);  // open
     bslmt::Semaphore          startSemaphore;
     bslmt::Semaphore          doneSemaphore;
-    bslmt::ThreadUtil::Handle threadHandle;
+    bslmt::ThreadUtil::Handle threadHandle = 0;
 
     // Enter the gate
     BMQTST_ASSERT_EQ(gate.tryEnter(), true);
@@ -260,7 +260,7 @@ static void test6_gateKeeper_threadSafety()
     bmqu::GateKeeper          gateKeeper;
     bslmt::Semaphore          startSemaphore;
     bslmt::Semaphore          doneSemaphore;
-    bslmt::ThreadUtil::Handle threadHandle;
+    bslmt::ThreadUtil::Handle threadHandle = 0;
 
     gateKeeper.open();
 

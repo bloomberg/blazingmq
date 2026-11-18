@@ -105,7 +105,7 @@ void releaseHandleAndInvoke(bdlmt::EventSchedulerEventHandle* handle,
 bsls::Types::Int64
 getMessageQueueTime(const mqbi::StorageMessageAttributes& attributes)
 {
-    bsls::Types::Int64 timeDelta;
+    bsls::Types::Int64 timeDelta = 0;
     mqbs::StorageUtil::loadArrivalTimeDelta(&timeDelta, attributes);
     return timeDelta;
 }
@@ -326,8 +326,8 @@ int QueueEngineUtil::validateUri(
     mqbi::QueueHandle*                         handle,
     const mqbi::QueueHandleRequesterContext*   clientContext)
 {
-    bmqt::Uri       uri;
-    bsl::string     error;
+    bmqt::Uri             uri;
+    bsl::string           error;
     BSLA_MAYBE_UNUSED int rc = bmqt::UriParser::parse(&uri,
                                                       &error,
                                                       handleParameters.uri());
@@ -751,7 +751,7 @@ bool QueueEngineUtil_AppsDeliveryContext::reset(
 
     if (haveProgress() && currentMessage && currentMessage->hasReceipt()) {
         d_currentMessage_p = currentMessage;
-        result           = true;
+        result             = true;
     }
     else {
         d_currentMessage_p = 0;

@@ -409,9 +409,9 @@ static void test2_backwardIteration()
 
         BMQTST_ASSERT_EQ_D(i, offset, it.recordOffset());
 
-        const char*  uri;
-        unsigned int uriLen;
-        const char*  uriHash;
+        const char*  uri     = NULL;
+        unsigned int uriLen  = 0;
+        const char*  uriHash = NULL;
 
         it.loadQueueUri(&uri, &uriLen);
         it.loadQueueUriHash(&uriHash);
@@ -625,9 +625,9 @@ static void test4_iteratorAppKeys()
         const QueueRecordHeader* qrh = it.queueRecordHeader();
         BMQTST_ASSERT_EQ_D(i, false, qrh == 0);
 
-        const char*  uri;
-        unsigned int uriLen;
-        const char*  uriHash;
+        const char*  uri     = nullptr;
+        unsigned int uriLen  = 0;
+        const char*  uriHash = nullptr;
 
         it.loadQueueUri(&uri, &uriLen);
         it.loadQueueUriHash(&uriHash);

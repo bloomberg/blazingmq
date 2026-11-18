@@ -187,8 +187,10 @@ static int transitionCb(
                              << " (tableSize:" << transitionTable->size()
                              << ")");
 
-    bsl::vector<bmqimp::BrokerSession::StateTransition>::iterator it;
-    for (it = transitionTable->begin(); it != transitionTable->end(); ++it) {
+    for (bsl::vector<bmqimp::BrokerSession::StateTransition>::iterator it =
+             transitionTable->begin();
+         it != transitionTable->end();
+         ++it) {
         if (it->d_currentState == oldState && it->d_newState == newState) {
             transitionTable->erase(it);
             break;
@@ -3392,7 +3394,7 @@ static void queueOpenCloseAsync(bsls::Types::Uint64 queueFlags)
     BMQTST_ASSERT_EQ(pQueue->state(), bmqimp::QueueState::e_CLOSED);
     BMQTST_ASSERT_EQ(pQueue->isValid(), false);
 
-    int rc;
+    int rc = 0;
 
     PVV_SAFE("Close unopened queue async");
     rc = obj.session().closeQueueAsync(pQueue, timeout);
@@ -6901,7 +6903,7 @@ static void test_syncOpenConfigureClose(bool withHandler)
         static_cast<bmqimp::BrokerSession*>(0),
         bdlf::PlaceHolders::_1);  // event
 
-    bslmt::ThreadUtil::Handle threadHandle;
+    bslmt::ThreadUtil::Handle threadHandle  = 0;
     TestSession::RequestType  requestType[] = {TestSession::e_REQ_OPEN_QUEUE,
                                                TestSession::e_REQ_CONFIG_QUEUE,
                                                TestSession::e_REQ_CONFIG_QUEUE,

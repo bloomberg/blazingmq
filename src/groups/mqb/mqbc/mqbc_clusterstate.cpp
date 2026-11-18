@@ -871,7 +871,7 @@ ClusterState::PartitionIdExtractor::PartitionIdExtractor(
 
     const char                  pattern[] = "^\\S+\\.([0-9]+)\\.\\S+\\.\\S+$";
     bsl::string                 error(d_allocator_p);
-    size_t                      errorOffset;
+    size_t                      errorOffset = 0;
     BSLA_MAYBE_UNUSED const int rc =
         d_regex.prepare(&error, &errorOffset, pattern, regexOptions);
     BSLS_ASSERT_SAFE(rc == 0);

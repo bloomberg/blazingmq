@@ -591,7 +591,7 @@ static void test6_writeFileHeader()
 
     // 2. Read file header from the ledger to verify it
     mqbsi::LedgerRecordId         recordId(logId, 0);
-    mqbc::ClusterStateFileHeader* header;
+    mqbc::ClusterStateFileHeader* header = nullptr;
 
     BSLS_ASSERT_OPT(ledger->supportsAliasing());
     rc = ledger->aliasRecord(reinterpret_cast<void**>(&header),

@@ -206,8 +206,9 @@ ClusterImp::ClusterImp(bsl::string_view                        name,
 , d_isReadEnabled(false)
 {
     // Create the nodes
-    bsl::vector<mqbcfg::ClusterNode>::const_iterator nodeIt;
-    for (nodeIt = d_nodesConfig.begin(); nodeIt != d_nodesConfig.end();
+    for (bsl::vector<mqbcfg::ClusterNode>::const_iterator nodeIt =
+             d_nodesConfig.cbegin();
+         nodeIt != d_nodesConfig.cend();
          ++nodeIt) {
         d_nodes.emplace_back(this, *nodeIt, blobBufferFactory);
         d_nodesList.emplace_back(&d_nodes.back());

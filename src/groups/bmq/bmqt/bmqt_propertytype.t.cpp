@@ -35,7 +35,7 @@ static void test1_breathingTest()
     PV("Testing PropertyType");
     bmqt::PropertyType::Enum obj;
     bsl::string              str;
-    bool                     res;
+    bool                     res = false;
 
     PV("Testing toAscii");
     str = bmqt::PropertyType::toAscii(bmqt::PropertyType::e_BINARY);

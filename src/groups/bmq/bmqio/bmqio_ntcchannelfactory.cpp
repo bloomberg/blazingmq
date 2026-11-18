@@ -262,7 +262,7 @@ void NtcChannelFactory::listen(Status*                      status,
                                const ResultCallback&        cb)
 {
     ntsa::Error error;
-    int         rc;
+    int         rc = 0;
 
     if (status) {
         status->reset();
@@ -329,7 +329,7 @@ void NtcChannelFactory::connect(Status*                      status,
                                 const ResultCallback&        cb)
 {
     ntsa::Error error;
-    int         rc;
+    int         rc = 0;
 
     if (status) {
         status->reset();

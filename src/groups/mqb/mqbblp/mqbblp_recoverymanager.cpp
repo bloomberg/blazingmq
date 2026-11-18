@@ -3055,9 +3055,9 @@ void RecoveryManager::startRecovery(
     const int           k_MAX_NUM_FILE_SETS_TO_CHECK = 2;
     int                 rc                           = 0;
     bmqu::MemOutStream  errorDesc;
-    bsls::Types::Uint64 journalFilePos;
-    bsls::Types::Uint64 dataFilePos;
-    bsls::Types::Uint64 qlistFilePos;
+    bsls::Types::Uint64 journalFilePos = 0;
+    bsls::Types::Uint64 dataFilePos    = 0;
+    bsls::Types::Uint64 qlistFilePos   = 0;
 
     rc = mqbs::FileStoreUtil::openRecoveryFileSet(errorDesc,
                                                   &recoveryCtx.journalFd(),

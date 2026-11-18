@@ -548,7 +548,7 @@ int ProtocolUtil::parse(bdlbb::Blob*              messagePropertiesOutput,
         return rc_INVALID_COMPRESSION_ALGORITHM_TYPE;  // RETURN
     }
 
-    int offset;
+    int offset   = 0;
     int rc = bmqu::BlobUtil::positionToOffsetSafe(&offset, input, position);
     int copyFrom = offset;
     int copyLen  = length;
@@ -600,7 +600,7 @@ int ProtocolUtil::parse(bdlbb::Blob*              messagePropertiesOutput,
     bdlbb::Blob        bufferCompressed(blobBufferFactory, allocator);
     bmqu::MemOutStream error(allocator);
     bdlbb::Blob        bufferDecompressed(blobBufferFactory, allocator);
-    bdlbb::Blob*       decompressedBlob;
+    bdlbb::Blob*       decompressedBlob = NULL;
 
     if (0 == messagePropertiesOutput) {
         if (haveNewMessageProperties) {

@@ -38,7 +38,7 @@ static void test1_breathingTest()
 
     bmqt::HostHealthState::Enum obj;
     bsl::string                 str;
-    bool                        res;
+    bool                        res = false;
 
     PV("Testing toAscii");
     str = bmqt::HostHealthState::toAscii(bmqt::HostHealthState::e_HEALTHY);

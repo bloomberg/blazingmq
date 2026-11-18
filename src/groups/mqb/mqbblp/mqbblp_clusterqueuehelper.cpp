@@ -1050,7 +1050,7 @@ void ClusterQueueHelper::assignUpstreamSubqueueId(
     // If needed, generate upstream subQueueId
     if (context->d_upstreamSubQueueId ==
         bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID) {
-        unsigned int upstreamSubId;
+        unsigned int upstreamSubId = 0;
 
         if (it == info.d_subQueueIds.end()) {
             bdlb::NullableValue<bmqp_ctrlmsg::SubQueueIdInfo> subQueueIdInfo =
@@ -2526,7 +2526,7 @@ void ClusterQueueHelper::onHandleConfigured(
     else {
         // Populate the ConfigureQueueStreamResponse's original 'request' with
         // the queueId and the configured stream parameters
-        unsigned int qId;
+        unsigned int qId = 0;
 
         if (request.choice().isConfigureQueueStreamValue()) {
             bmqp_ctrlmsg::ConfigureQueueStream& configureQueueStream =

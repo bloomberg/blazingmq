@@ -543,7 +543,7 @@ static void test9_destructorCancelsReauthTimer()
     bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
     TestBench         tb(alloc);
 
-    size_t writeCountAfterAuth;
+    size_t writeCountAfterAuth = 0;
 
     {
         bslma::ManagedPtr<mqba::AuthenticationClient> client = tb.createClient(

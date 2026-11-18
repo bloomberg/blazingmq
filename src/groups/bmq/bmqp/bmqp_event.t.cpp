@@ -473,7 +473,7 @@ static void test4_eventLoading()
     // baljsn::Encoder constructor does not pass the allocator to the
     // formatter.
 
-    int                            rc;
+    int                            rc = 0;
     bdlbb::PooledBlobBufferFactory bufferFactory(
         1024,
         bmqtst::TestHelperUtil::allocator());

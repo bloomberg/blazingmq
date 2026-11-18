@@ -302,8 +302,8 @@ void ClusterStateMonitor::verifyAllStatesDispatched()
 
     bmqu::MemOutStream alarmOs;
 
-    bool            status;
-    State*          state;
+    bool            status = false;
+    State*          state  = NULL;
     StateTransition stateTransition;
 
     // partitions primary state

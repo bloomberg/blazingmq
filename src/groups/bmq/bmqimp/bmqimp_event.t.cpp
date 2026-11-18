@@ -1235,7 +1235,7 @@ static void test8_putEventBuilder()
         BMQTST_ASSERT(putIter.loadMessagePayload(&payloadBlob) == 0);
         BMQTST_ASSERT(putIter.messagePayloadSize() == k_PAYLOAD_LEN);
 
-        int res, compareResult;
+        int res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),

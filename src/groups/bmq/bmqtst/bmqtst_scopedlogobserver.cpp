@@ -139,7 +139,7 @@ bool ScopedLogObserverUtil::recordMessageMatch(const ball::Record& record,
     BSLS_ASSERT(allocator);
 
     bsl::string    error(allocator);
-    size_t         errorOffset;
+    size_t         errorOffset = 0;
     bdlpcre::RegEx regex(allocator);
 
     int rc = regex.prepare(&error,

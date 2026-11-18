@@ -223,7 +223,7 @@ class MessageProperties {
     // _before_ any property can change to
     // use when reading incrementally.
 
-    mutable BlobObjectBuffer d_blob;  // Wire representation.
+    mutable BlobObjectBuffer   d_blob;    // Wire representation.
     mutable const bdlbb::Blob* d_blob_p;  // Wire representation.
 
     int d_mphSize;
@@ -704,7 +704,7 @@ bmqt::GenericResult::Enum MessageProperties::setProperty(bsl::string_view name,
         bsl::make_pair(name, Property()));
     Property& p = insertRc.first->second;
 
-    p.d_length  = newPropValueLen;
+    p.d_length = newPropValueLen;
     assignTo(&p, value);
 
     // This cannot have `bsl::string_view` type.
@@ -816,7 +816,7 @@ MessageProperties::findProperty(bsl::string_view name) const
         return d_properties.end();  // RETURN
     }
 
-    int index;
+    int index = 0;
     if (d_schema->loadIndex(&index, name)) {
         // Starts with '0'
 

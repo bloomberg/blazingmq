@@ -560,7 +560,7 @@ int VirtualStorageCatalog::addVirtualStorage(bsl::ostream& errorDescription,
         return -1;  // RETURN
     }
 
-    Ordinal appOrdinal;
+    Ordinal appOrdinal = 0;
 
     // Grow ordinals
     appOrdinal = d_ordinals.size();

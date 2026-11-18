@@ -320,9 +320,9 @@ bsl::ostream& MessageGUIDGenerator::print(bsl::ostream&            stream,
 
     bdlma::LocalSequentialAllocator<k_CLIENT_ID_LEN_HEX> localAlloc(0);
 
-    int                version;
-    unsigned int       counter;
-    bsls::Types::Int64 timerTick;
+    int                version   = 0;
+    unsigned int       counter   = 0;
+    bsls::Types::Int64 timerTick = 0;
     bsl::string        clientId(&localAlloc);
 
     int rc = extractFields(&version, &counter, &timerTick, &clientId, guid);

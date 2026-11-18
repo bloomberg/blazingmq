@@ -408,8 +408,10 @@ static void test3_isLocalHost()
             bmqio::ResolveUtil::getLocalIpAddress(&localIPs).code(),
             ntsa::Error::e_OK);
 
-        bsl::vector<ntsa::IpAddress>::const_iterator it;
-        for (it = localIPs.begin(); it != localIPs.end(); ++it) {
+        for (bsl::vector<ntsa::IpAddress>::const_iterator it =
+                 localIPs.cbegin();
+             it != localIPs.cend();
+             ++it) {
             PVV(*it);
             BMQTST_ASSERT(bmqio::ChannelUtil::isLocalHost(*it));
         }

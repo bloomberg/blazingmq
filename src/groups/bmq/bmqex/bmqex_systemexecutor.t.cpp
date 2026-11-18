@@ -110,8 +110,8 @@ static void test1_context_creators()
     bslma::TestAllocator alloc;
 
     // create a thread-local storage associated with a thread-exit handler
-    bslmt::ThreadUtil::Key tlsKey;
-    int                    rc = 0;
+    bslmt::ThreadUtil::Key tlsKey = 0;
+    int                    rc     = 0;
     rc = bslmt::ThreadUtil::createKey(&tlsKey, onThreadExit);
     BSLS_ASSERT_OPT(rc == 0);
 
@@ -243,8 +243,8 @@ static void test4_executor_dispatch()
 
     bmqex::SystemExecutor ex(&alloc);
 
-    int                   jobNo = 0;
-    bslmt::ThreadUtil::Id threadId;
+    int                   jobNo    = 0;
+    bslmt::ThreadUtil::Id threadId = 0;
 
     for (int i = 0; i < k_NUM_JOBS; ++i) {
         // execute function object

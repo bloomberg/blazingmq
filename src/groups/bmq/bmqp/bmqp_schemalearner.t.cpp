@@ -150,7 +150,7 @@ static void test2_readingTest()
     BMQTST_ASSERT(schema1);
     BMQTST_ASSERT(schema2);
 
-    int index;
+    int index = 0;
 
     for (int i = 0; i < num; ++i) {
         bsl::string name = bsl::to_string(i);

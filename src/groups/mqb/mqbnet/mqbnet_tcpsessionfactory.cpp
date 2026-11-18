@@ -385,7 +385,7 @@ TCPSessionFactory::channelStatContextCreator(
     const bsl::shared_ptr<bmqio::Channel>&                  channel,
     const bsl::shared_ptr<bmqio::StatChannelFactoryHandle>& handle)
 {
-    int peerAddress;
+    int peerAddress = 0;
     channel->properties().load(&peerAddress, k_CHANNEL_PROPERTY_PEER_IP);
 
     ntsa::Ipv4Address   ipv4Address(static_cast<bsl::uint32_t>(peerAddress));
@@ -401,7 +401,7 @@ TCPSessionFactory::channelStatContextCreator(
             ? handle->options().the<bmqio::ConnectOptions>().endpoint()
             : channel->peerUri();
 
-    int localPort;
+    int localPort = 0;
     channel->properties().load(
         &localPort,
         TCPSessionFactory::k_CHANNEL_PROPERTY_LOCAL_PORT);
@@ -894,7 +894,7 @@ void TCPSessionFactory::onClose(const bsl::shared_ptr<bmqio::Channel>& channel,
                   << channel.get() << "', " << d_nbActiveChannels
                   << " active channels";
 
-    int port;
+    int port = 0;
     channel->properties().load(
         &port,
         TCPSessionFactory::k_CHANNEL_PROPERTY_LOCAL_PORT);
@@ -1454,7 +1454,7 @@ void TCPSessionFactory::closeClients()
         BALL_LOG_INFO << d_name << ": closing " << d_nbOpenClients
                       << " open client(s)";
 
-        bmqio::Status status(bmqio::StatusCategory::e_SUCCESS,
+        bmqio::Status     status(bmqio::StatusCategory::e_SUCCESS,
                              k_CHANNEL_STATUS_CLOSE_REASON,
                              true,
                              d_allocator_p);

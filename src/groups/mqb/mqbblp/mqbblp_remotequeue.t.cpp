@@ -647,8 +647,8 @@ static void test2_broadcastBasic()
 
     TestQueueHandle z(theQueue.d_queue_sp, theBench, clientContext_sp);
 
-    size_t pendingBroadcastPuts;
-    size_t pendingBroadcastPutsWithData;
+    size_t pendingBroadcastPuts         = 0;
+    size_t pendingBroadcastPutsWithData = 0;
 
     ++ackWindowSize;  // extra PUT will request an ACK
 

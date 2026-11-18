@@ -719,7 +719,7 @@ static void test10_aliasRaw()
     }
 
     // 2. Alias each entry in the list of entries
-    char* entry;
+    char* entry = NULL;
     for (int i = 0; i < k_NUM_ENTRIES; ++i) {
         BMQTST_ASSERT_EQ(log.alias(reinterpret_cast<void**>(&entry),
                                    k_ENTRY_LENGTH,

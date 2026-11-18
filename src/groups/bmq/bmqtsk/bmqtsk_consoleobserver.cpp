@@ -206,8 +206,8 @@ ConsoleObserver::setCategoryColor(const bslstl::StringRef& category,
 
     if (color.length() == 0) {
         // Clear category color entry, if found
-        CategoryColorVec::iterator it;
-        for (it = d_categoryColorVec.begin(); it != d_categoryColorVec.end();
+        for (CategoryColorVec::iterator it = d_categoryColorVec.begin();
+             it != d_categoryColorVec.end();
              ++it) {
             if (it->first == category) {
                 d_categoryColorVec.erase(it);
@@ -238,10 +238,8 @@ ConsoleObserver::setCategoryColor(const bslstl::StringRef& category,
 
     // Insert the new color registration entry for that category, or replace an
     // existing one if that same category is already registered.
-    CategoryColorVec::iterator categoryIt;
-    for (categoryIt = d_categoryColorVec.begin();
-         categoryIt != d_categoryColorVec.end();
-         ++categoryIt) {
+    CategoryColorVec::iterator categoryIt = d_categoryColorVec.begin();
+    for (; categoryIt != d_categoryColorVec.end(); ++categoryIt) {
         if (categoryIt->first == category) {
             // Replace color information
             categoryIt->second = colorIt->second.c_str();

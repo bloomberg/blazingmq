@@ -72,7 +72,7 @@ int CommandRouter::AllPartitionPrimariesRoutingMode::getRouteTargets(
     BSLS_ASSERT_SAFE(routeTargets);
     BSLS_ASSERT_SAFE(cluster);
 
-    int rc;
+    int rc = 0;
 
     cluster->dispatcher()->execute(
         bdlf::BindUtil::bind(&mqbi::Cluster::getPrimaryNodes,
@@ -105,7 +105,7 @@ int CommandRouter::SinglePartitionPrimaryRoutingMode::getRouteTargets(
 
     mqbnet::ClusterNode* node = NULL;
 
-    int rc;
+    int rc = 0;
 
     cluster->dispatcher()->execute(
         bdlf::BindUtil::bind(&mqbi::Cluster::getPartitionPrimaryNode,

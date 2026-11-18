@@ -167,7 +167,7 @@ void StorageUtil::loadArrivalTime(
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(out);
 
-    bsls::Types::Int64 arrivalTimeNs;
+    bsls::Types::Int64 arrivalTimeNs = 0;
     bsls::TimeInterval arrivalTimeInterval;
     loadArrivalTime(&arrivalTimeNs, attributes);
     arrivalTimeInterval.addNanoseconds(arrivalTimeNs);
