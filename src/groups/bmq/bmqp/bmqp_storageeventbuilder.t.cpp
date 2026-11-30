@@ -23,6 +23,7 @@
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
+#include <bdlbb_simpleblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bdlmt_threadpool.h>
 #include <bsl_cstring.h>  // for bsl::strlen
@@ -30,6 +31,7 @@
 #include <bsl_limits.h>
 #include <bsl_memory.h>
 #include <bslma_newdeleteallocator.h>
+#include <bslma_testallocator.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
 #include <bslmt_barrier.h>
@@ -887,6 +889,106 @@ static void test6_packMessageRaw_invalidPosition()
                      static_cast<int>(sizeof(bmqp::EventHeader)));
 }
 
+static void test7_buildEventMemoryUsage()
+// ------------------------------------------------------------------------
+// BUILD EVENT MEMORY USAGE
+//
+// Concerns:
+//   The memory held by a built event stays close to the event length,
+//   even with many small messages.
+//
+// Plan:
+//   1. Build an event with many small journal records, using one
+//      allocator for all the blob buffers.
+//   2. Release everything except the event, and check that the memory
+//      still in use is not much bigger than the event length.
+//   3. Iterate the event and verify every message.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("BUILD EVENT MEMORY USAGE");
+
+    const int k_BUFFER_SIZE = 1024;
+    const int k_NUM_MSGS    = 100;
+    const int k_SPV         = 2;  // Storage protocol version
+    const int k_PID         = 3;
+
+    bsl::vector<char>     record(k_RECORD_SIZE,
+                             'x',
+                             bmqtst::TestHelperUtil::allocator());
+    bsl::shared_ptr<char> recordSp(record.data(),
+                                   bslstl::SharedPtrNilDeleter(),
+                                   bmqtst::TestHelperUtil::allocator());
+    bdlbb::BlobBuffer     recordBuffer(recordSp, k_RECORD_SIZE);
+
+    bslma::TestAllocator             bufferAllocator("buffers");
+    bdlbb::SimpleBlobBufferFactory   bufferFactory(k_BUFFER_SIZE,
+                                                 &bufferAllocator);
+    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
+        bmqp::BlobPoolUtil::createBlobPool(
+            &bufferFactory,
+            bmqtst::TestHelperUtil::allocator()));
+
+    bsl::shared_ptr<bdlbb::Blob> event;
+    {
+        bmqp::StorageEventBuilder seb(k_SPV,
+                                      bmqp::EventType::e_STORAGE,
+                                      blobSpPool.get(),
+                                      bmqtst::TestHelperUtil::allocator());
+
+        for (int i = 0; i < k_NUM_MSGS; ++i) {
+            BMQTST_ASSERT_EQ_D(
+                i,
+                bmqt::EventBuilderResult::e_SUCCESS,
+                seb.packMessage(bmqp::StorageMessageType::e_CONFIRM,
+                                k_PID,
+                                0,  // flags
+                                i + 1,
+                                recordBuffer));
+        }
+
+        event = seb.blob();
+    }
+
+    // All the buffer memory still in use is held by the event.
+    const bsls::Types::Int64 k_MSG_SIZE = sizeof(bmqp::StorageHeader) +
+                                          k_RECORD_SIZE;
+    const bsls::Types::Int64 k_REASONABLE_SIZE = k_MSG_SIZE * 2 * k_NUM_MSGS;
+    BMQTST_ASSERT_LE(bufferAllocator.numBytesInUse(), k_REASONABLE_SIZE);
+
+    bmqp::Event rawEvent(event.get(), bmqtst::TestHelperUtil::allocator());
+    BMQTST_ASSERT(rawEvent.isStorageEvent());
+
+    bmqp::StorageMessageIterator iter;
+    rawEvent.loadStorageMessageIterator(&iter);
+    BMQTST_ASSERT(iter.isValid());
+
+    int numMsgs = 0;
+    while (iter.next() == 1) {
+        BMQTST_ASSERT_EQ_D(numMsgs,
+                           static_cast<unsigned int>(k_PID),
+                           iter.header().partitionId());
+        BMQTST_ASSERT_EQ_D(numMsgs,
+                           static_cast<unsigned int>(numMsgs + 1),
+                           iter.header().journalOffsetWords());
+
+        bmqu::BlobPosition recordPosition;
+        BMQTST_ASSERT_EQ_D(numMsgs, 0, iter.loadDataPosition(&recordPosition));
+
+        int compareResult = 0;
+        BMQTST_ASSERT_EQ_D(numMsgs,
+                           0,
+                           bmqu::BlobUtil::compareSection(&compareResult,
+                                                          *event,
+                                                          recordPosition,
+                                                          record.data(),
+                                                          k_RECORD_SIZE));
+        BMQTST_ASSERT_EQ_D(numMsgs, 0, compareResult);
+        ++numMsgs;
+    }
+
+    BMQTST_ASSERT_EQ(k_NUM_MSGS, numMsgs);
+}
+
 static void testN1_multithreadBuildBenchmark()
 // --------------------------------------------------------------------
 // MULTITHREAD BUILD BENCHMARK
@@ -936,6 +1038,7 @@ int main(int argc, char* argv[])
 
     switch (guard.testCase()) {
     case 0:
+    case 7: test7_buildEventMemoryUsage(); break;
     case 6: test6_packMessageRaw_invalidPosition(); break;
     case 5: test5_packMessageRaw_emptyMessage(); break;
     case 4: test4_packMessageRaw(); break;
