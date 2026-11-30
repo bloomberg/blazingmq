@@ -3764,12 +3764,13 @@ void BrokerSession::processAckEvent(const bmqp::Event& event)
 
     if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(rc < 0)) {
         BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
-        BALL_LOG_ERROR_BLOCK
-        {
-            BALL_LOG_OUTPUT_STREAM << id() << "Dropping invalid ACK event "
-                                   << "[rc: " << rc << "]\n";
-            it.dumpBlob(BALL_LOG_OUTPUT_STREAM);
-        }
+        BMQU_THROTTLEDACTION_THROTTLE(
+            d_throttledInvalidAckEvents,
+            BALL_LOG_ERROR_BLOCK {
+                BALL_LOG_OUTPUT_STREAM << id() << "Dropping invalid ACK event "
+                                       << "[rc: " << rc << "]\n";
+                it.dumpBlob(BALL_LOG_OUTPUT_STREAM);
+            });
         return;  // RETURN
     }
 
@@ -5782,6 +5783,7 @@ BrokerSession::BrokerSession(
 , d_numPendingHostHealthRequests(0)
 , d_throttledFailedPostMessage(5000, 1)  // 1 log per 5s interval
 , d_throttledFailedAckMessages(3000, 1)  // 1 log per 3s interval
+, d_throttledInvalidAckEvents(3000, 1)   // 1 log per 3s interval
 , d_messageDumper(&d_queueManager,
                   &d_messageCorrelationIdContainer,
                   bufferFactory,
