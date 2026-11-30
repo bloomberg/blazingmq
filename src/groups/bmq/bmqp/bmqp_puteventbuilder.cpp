@@ -35,6 +35,7 @@
 #include <bsla_annotations.h>
 #include <bslma_allocator.h>
 #include <bslma_managedptr.h>
+#include <bslmf_movableref.h>
 #include <bsls_performancehint.h>
 
 namespace BloombergLP {
@@ -103,6 +104,11 @@ PutEventBuilder::packMessageInternal(const bdlbb::Blob& appData, int queueId)
         return Result::e_EVENT_TOO_BIG;  // RETURN
     }
 
+    if (0 < d_leftover.size()) {
+        d_blob_sp->appendBuffer(bslmf::MovableRefUtil::move(d_leftover));
+        d_leftover.reset();
+    }
+
     // Add the PutHeader
     bmqu::BlobPosition offset;
     bmqu::BlobUtil::reserve(&offset, d_blob_sp.get(), sizeof(PutHeader));
@@ -142,6 +148,11 @@ PutEventBuilder::packMessageInternal(const bdlbb::Blob& appData, int queueId)
     // Just a sanity test.  Should still be word aligned.
     BSLS_ASSERT_SAFE(isWordAligned(*d_blob_sp));
 
+    // `append` trims the last buffer and drops its unused end, so trim it
+    // here and keep that end for the next `PutHeader`.
+    if (0 < appDataLength) {
+        d_leftover = d_blob_sp->trimLastDataBuffer();
+    }
     bdlbb::BlobUtil::append(d_blob_sp.get(), appData);
 
     // Add padding
@@ -179,6 +190,7 @@ PutEventBuilder::PutEventBuilder(BlobSpPool*       blobSpPool_p,
 int PutEventBuilder::reset()
 {
     d_blob_sp = d_blobSpPool_p->getObject();
+    d_leftover.reset();
 
     // The following prerequisite is necessary since we do `Blob::setLength`:
     BSLS_ASSERT_SAFE(
