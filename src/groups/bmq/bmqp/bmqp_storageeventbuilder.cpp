@@ -26,6 +26,7 @@
 #include <bsl_cstring.h>
 #include <bsl_memory.h>
 #include <bslma_allocator.h>
+#include <bslmf_movableref.h>
 #include <bsls_assert.h>
 #include <bsls_performancehint.h>
 
@@ -66,6 +67,11 @@ bmqt::EventBuilderResult::Enum StorageEventBuilder::packMessageImp(
         return bmqt::EventBuilderResult::e_EVENT_TOO_BIG;  // RETURN
     }
 
+    if (0 < d_leftover.size()) {
+        d_blob_sp->appendBuffer(bslmf::MovableRefUtil::move(d_leftover));
+        d_leftover.reset();
+    }
+
     // Add the StorageHeader
     bmqu::BlobPosition offset;
     bmqu::BlobUtil::reserve(&offset, d_blob_sp.get(), sizeof(StorageHeader));
@@ -91,6 +97,9 @@ bmqt::EventBuilderResult::Enum StorageEventBuilder::packMessageImp(
 
     storageHeader.reset();  // i.e., flush writing to blob..
 
+    // `appendDataBuffer` trims the last buffer and drops its unused end, so
+    // trim it here and keep that end for the next `StorageHeader`.
+    d_leftover = d_blob_sp->trimLastDataBuffer();
     d_blob_sp->appendDataBuffer(journalRecordBuffer);
 
     if (StorageMessageType::e_DATA == messageType ||
@@ -135,6 +144,7 @@ StorageEventBuilder::StorageEventBuilder(int storageProtocolVersion,
 void StorageEventBuilder::reset()
 {
     d_blob_sp  = d_blobSpPool_p->getObject();
+    d_leftover.reset();
     d_msgCount = 0;
 
     // NOTE: Since StorageEventBuilder owns the blob and we just reset it, we

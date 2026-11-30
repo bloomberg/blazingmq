@@ -115,6 +115,10 @@ class StorageEventBuilder BSLS_CPP11_FINAL {
     int d_msgCount;
     // number of messages currently in the event
 
+    /// Unused end of the buffer holding the last `StorageHeader`, kept to
+    /// write the next `StorageHeader`.
+    bdlbb::BlobBuffer d_leftover;
+
   private:
     // NOT IMPLEMENTED
     StorageEventBuilder(const StorageEventBuilder&) BSLS_CPP11_DELETED;
