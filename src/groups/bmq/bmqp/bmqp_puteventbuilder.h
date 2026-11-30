@@ -175,6 +175,10 @@ class PutEventBuilder {
     /// write the next `PutHeader`.
     bdlbb::BlobBuffer d_leftover;
 
+    /// Temporary blob holding a copy of the raw payload of the current
+    /// message.
+    bsl::shared_ptr<bdlbb::Blob> d_localRawPayloadBlob_sp;
+
   private:
     // NOT IMPLEMENTED
     PutEventBuilder(const PutEventBuilder&) BSLS_CPP11_DELETED;

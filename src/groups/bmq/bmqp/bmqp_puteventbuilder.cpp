@@ -48,6 +48,26 @@ bool isWordAligned(const bdlbb::Blob& blob)
     return (blob.length() % Protocol::k_WORD_SIZE) == 0;
 }
 #endif
+
+/// @brief Remove all buffers from a blob when going out of scope.
+struct BlobRemoveAllGuard {
+    // DATA
+    bdlbb::Blob* d_blob_p;
+
+    // CREATORS
+
+    /// @brief Create a guard for the specified `blob`.
+    ///
+    /// @param blob The blob to clear on destruction.
+    explicit BlobRemoveAllGuard(bdlbb::Blob* blob)
+    : d_blob_p(blob)
+    {
+        BSLS_ASSERT_SAFE(d_blob_p);
+    }
+
+    /// @brief Remove all buffers from the guarded blob.
+    ~BlobRemoveAllGuard() { d_blob_p->removeAll(); }
+};
 }  // close unnamed namespace
 
 // ---------------------------------
@@ -180,10 +200,13 @@ PutEventBuilder::PutEventBuilder(BlobSpPool*       blobSpPool_p,
 , d_compressionAlgorithmType(bmqt::CompressionAlgorithmType::e_NONE)
 , d_lastPackedMessageCompressionRatio(-1)
 , d_messagePropertiesInfo()
+, d_leftover()
+, d_localRawPayloadBlob_sp(0, allocator)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(blobSpPool_p);
 
+    d_localRawPayloadBlob_sp = d_blobSpPool_p->getObject();
     reset();
 }
 
@@ -324,9 +347,10 @@ bmqt::EventBuilderResult::Enum PutEventBuilder::packMessage(int queueId)
     // success or failure).  Create a proctor to auto reset them.
     const ResetGuard guard(*this);
 
+    const BlobRemoveAllGuard rawPayloadGuard(d_localRawPayloadBlob_sp.get());
+
     // Calculate length of entire application data (includes payload, message
     // properties and padding, if any).
-    bsl::shared_ptr<bdlbb::Blob> bufferBlob_sp = d_blobSpPool_p->getObject();
     bsl::shared_ptr<bdlbb::Blob> resultBlob_sp = d_blobSpPool_p->getObject();
     const bdlbb::Blob*           payloadBlob   = d_blobPayload_p;
 
@@ -354,10 +378,10 @@ bmqt::EventBuilderResult::Enum PutEventBuilder::packMessage(int queueId)
 
     // Add the payload
     if (d_rawPayload_p) {
-        bdlbb::BlobUtil::append(bufferBlob_sp.get(),
+        bdlbb::BlobUtil::append(d_localRawPayloadBlob_sp.get(),
                                 d_rawPayload_p,
                                 d_rawPayloadLength);
-        payloadBlob = bufferBlob_sp.get();
+        payloadBlob = d_localRawPayloadBlob_sp.get();
     }
     else {
         payloadBlob = d_blobPayload_p;
