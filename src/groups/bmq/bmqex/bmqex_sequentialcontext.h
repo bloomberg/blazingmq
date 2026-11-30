@@ -140,14 +140,14 @@ class SequentialContext {
   private:
     // PRIVATE DATA
 
+    // Used to notify the working thread about new jobs, or that it's time
+    // to stop.
+    bslmt::Condition d_condition;
+
     // Used for general thread safety, and in conjunction with
     // `d_condition` to synchronize with the completion of the working
     // thread.
     mutable bslmt::Mutex d_mutex;
-
-    // Used to notify the working thread about new jobs, or that it's time
-    // to stop.
-    bslmt::Condition d_condition;
 
     // Working thread handle, or an invalid handle, if the thread is not
     // running.

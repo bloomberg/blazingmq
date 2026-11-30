@@ -132,10 +132,11 @@ class Strand {
 
   private:
     // PRIVATE DATA
-    mutable bslmt::Mutex d_mutex;
 
     // Used to signal that `run` has completed.
     bslmt::Condition d_condition;
+
+    mutable bslmt::Mutex d_mutex;
 
     // Underlying executor used to submit work.
     EXECUTOR d_innerExecutor;
@@ -390,8 +391,8 @@ inline void Strand<EXECUTOR>::run() BSLS_NOTHROW_SPEC
 // CREATORS
 template <class EXECUTOR>
 inline Strand<EXECUTOR>::Strand(bslma::Allocator* basicAllocator)
-: d_mutex()
-, d_condition()
+: d_condition()
+, d_mutex()
 , d_innerExecutor()
 , d_workingThreadId(Strand_ThreadUtil::invalidThreadId())
 , d_isStarted(false)
@@ -404,8 +405,8 @@ inline Strand<EXECUTOR>::Strand(bslma::Allocator* basicAllocator)
 template <class EXECUTOR>
 inline Strand<EXECUTOR>::Strand(EXECUTOR          executor,
                                 bslma::Allocator* basicAllocator)
-: d_mutex()
-, d_condition()
+: d_condition()
+, d_mutex()
 , d_innerExecutor(bslmf::MovableRefUtil::move(executor))
 , d_workingThreadId(Strand_ThreadUtil::invalidThreadId())
 , d_isStarted(false)

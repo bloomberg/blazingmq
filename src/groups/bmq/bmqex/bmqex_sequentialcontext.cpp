@@ -85,8 +85,8 @@ void SequentialContext::run() BSLS_NOTHROW_SPEC
 
 // CREATORS
 SequentialContext::SequentialContext(bslma::Allocator* basicAllocator)
-: d_mutex()
-, d_condition()
+: d_condition()
+, d_mutex()
 , d_workingThread(bslmt::ThreadUtil::invalidHandle())
 , d_workingThreadId(SequentialContext_ThreadUtil::invalidThreadId())
 , d_isExecuting(false)
