@@ -179,6 +179,10 @@ class PutEventBuilder {
     /// message.
     bsl::shared_ptr<bdlbb::Blob> d_localRawPayloadBlob_sp;
 
+    /// Temporary blob holding the application data of the current
+    /// message.
+    bsl::shared_ptr<bdlbb::Blob> d_localResultBlob_sp;
+
   private:
     // NOT IMPLEMENTED
     PutEventBuilder(const PutEventBuilder&) BSLS_CPP11_DELETED;
