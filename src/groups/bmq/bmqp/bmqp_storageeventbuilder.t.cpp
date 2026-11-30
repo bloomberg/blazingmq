@@ -23,14 +23,23 @@
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
+#include <bdlf_bind.h>
+#include <bdlmt_threadpool.h>
 #include <bsl_cstring.h>  // for bsl::strlen
 #include <bsl_iostream.h>
 #include <bsl_limits.h>
 #include <bsl_memory.h>
+#include <bslma_newdeleteallocator.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
+#include <bslmt_barrier.h>
+#include <bslmt_latch.h>
+#include <bslmt_threadattributes.h>
+#include <bsls_timeutil.h>
+#include <bsls_types.h>
 
 // TEST DRIVER
+#include <bmqtst_table.h>
 #include <bmqtst_testhelper.h>
 #include <bsl_vector.h>
 
@@ -161,6 +170,124 @@ bmqt::EventBuilderResult::Enum appendMessage(unsigned int               index,
                             D.d_flags,
                             D.d_journalOffsetWords,
                             journalRecordBlobBuffer);
+}
+
+/// @brief Build storage events after all threads are ready.
+///
+/// @param blobSpPool   Pool of blobs shared between the threads.
+/// @param numEvents    Number of events to build.
+/// @param numMsgs      Number of messages packed in each event.
+/// @param startBarrier Barrier to wait on before building.
+/// @param doneLatch    Latch to arrive at when done.
+static void buildStorageEvents(bmqp::BlobPoolUtil::BlobSpPool* blobSpPool,
+                               int                             numEvents,
+                               int                             numMsgs,
+                               bslmt::Barrier*                 startBarrier,
+                               bslmt::Latch*                   doneLatch)
+{
+    BSLS_ASSERT_OPT(blobSpPool);
+    BSLS_ASSERT_OPT(startBarrier);
+    BSLS_ASSERT_OPT(doneLatch);
+
+    bslma::Allocator* alloc = &bslma::NewDeleteAllocator::singleton();
+
+    bsl::vector<char>     record(k_RECORD_SIZE, 'x', alloc);
+    bsl::shared_ptr<char> recordSp(record.data(),
+                                   bslstl::SharedPtrNilDeleter(),
+                                   alloc);
+    bdlbb::BlobBuffer     recordBuffer(recordSp, k_RECORD_SIZE);
+
+    bmqp::StorageEventBuilder seb(1,  // storage protocol version
+                                  bmqp::EventType::e_STORAGE,
+                                  blobSpPool,
+                                  alloc);
+
+    startBarrier->wait();
+
+    for (int i = 0; i < numEvents; ++i) {
+        for (int j = 0; j < numMsgs; ++j) {
+            const bmqt::EventBuilderResult::Enum rc = seb.packMessage(
+                bmqp::StorageMessageType::e_CONFIRM,
+                1,  // partitionId
+                0,  // flags
+                1,  // journalOffsetWords
+                recordBuffer);
+            BSLS_ASSERT_OPT(rc == bmqt::EventBuilderResult::e_SUCCESS);
+        }
+        BSLS_ASSERT_OPT(seb.blob()->length() > 0);
+        seb.reset();
+    }
+
+    doneLatch->arrive();
+}
+
+/// @brief Measure how fast storage events are built from many threads.
+///
+/// @param table      Table to add the result row to.
+/// @param numThreads Number of threads building events.
+/// @param numEvents  Total number of events, split between the threads.
+/// @param numMsgs    Number of messages packed in each event.
+static void runStorageEventBenchmark(bmqtst::Table* table,
+                                     int            numThreads,
+                                     int            numEvents,
+                                     int            numMsgs)
+{
+    BSLS_ASSERT_OPT(table);
+
+    bslma::Allocator* alloc = &bslma::NewDeleteAllocator::singleton();
+
+    bdlbb::PooledBlobBufferFactory   bufferFactory(4096, alloc);
+    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
+        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+
+    bdlmt::ThreadPool threadPool(bslmt::ThreadAttributes(),
+                                 numThreads,
+                                 numThreads,
+                                 bsl::numeric_limits<int>::max(),
+                                 bmqtst::TestHelperUtil::allocator());
+    const int         rc = threadPool.start();
+    BSLS_ASSERT_OPT(rc == 0);
+    (void)rc;
+
+    const int eventsPerThread = numEvents / numThreads;
+
+    bslmt::Barrier startBarrier(numThreads + 1);
+    bslmt::Latch   doneLatch(numThreads);
+
+    for (int i = 0; i < numThreads; ++i) {
+        threadPool.enqueueJob(
+            bdlf::BindUtil::bindS(bmqtst::TestHelperUtil::allocator(),
+                                  &buildStorageEvents,
+                                  blobSpPool.get(),
+                                  eventsPerThread,
+                                  numMsgs,
+                                  &startBarrier,
+                                  &doneLatch));
+    }
+
+    startBarrier.wait();
+    const bsls::Types::Int64 startTime = bsls::TimeUtil::getTimer();
+    doneLatch.wait();
+    const bsls::Types::Int64 elapsed = bsls::TimeUtil::getTimer() - startTime;
+
+    threadPool.stop();
+
+    const bsls::Types::Uint64 totalMsgs = static_cast<bsls::Types::Uint64>(
+                                              eventsPerThread) *
+                                          numThreads * numMsgs;
+    const double numSeconds = static_cast<double>(elapsed) / 1000000000LL;
+
+    table->column("Threads").insertValue(
+        static_cast<bsls::Types::Uint64>(numThreads));
+    table->column("Msgs/event")
+        .insertValue(static_cast<bsls::Types::Uint64>(numMsgs));
+    table->column("Messages").insertValue(totalMsgs);
+    table->column("Time (ns)")
+        .insertValue(static_cast<bsls::Types::Uint64>(elapsed));
+    table->column("Per msg (ns)")
+        .insertValue(static_cast<bsls::Types::Uint64>(elapsed / totalMsgs));
+    table->column("Msgs/s").insertValue(
+        static_cast<bsls::Types::Uint64>(totalMsgs / numSeconds));
 }
 
 }  // close unnamed namespace
@@ -760,6 +887,36 @@ static void test6_packMessageRaw_invalidPosition()
                      static_cast<int>(sizeof(bmqp::EventHeader)));
 }
 
+static void testN1_multithreadBuildBenchmark()
+// --------------------------------------------------------------------
+// MULTITHREAD BUILD BENCHMARK
+//
+// Concerns:
+//   Check how fast storage events are built from many threads that
+//   share one blob buffer factory and one blob pool.
+//
+// Plan:
+//   1. For each number of threads, build a fixed total number of events
+//      split between the threads, each thread with its own builder.
+//   2. Measure the elapsed time and print the results table.
+// --------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("MULTITHREAD BUILD BENCHMARK");
+
+    const int k_NUM_EVENTS = 200 * 1000;
+
+    bmqtst::Table table(bmqtst::TestHelperUtil::allocator());
+    runStorageEventBenchmark(&table, 1, k_NUM_EVENTS, 1);
+    runStorageEventBenchmark(&table, 2, k_NUM_EVENTS, 1);
+    runStorageEventBenchmark(&table, 4, k_NUM_EVENTS, 1);
+    runStorageEventBenchmark(&table, 8, k_NUM_EVENTS, 1);
+    runStorageEventBenchmark(&table, 1, k_NUM_EVENTS, 32);
+    runStorageEventBenchmark(&table, 2, k_NUM_EVENTS, 32);
+    runStorageEventBenchmark(&table, 4, k_NUM_EVENTS, 32);
+    runStorageEventBenchmark(&table, 8, k_NUM_EVENTS, 32);
+    table.print(bsl::cout);
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -785,6 +942,7 @@ int main(int argc, char* argv[])
     case 3: test3_packMessage_payloadTooBig(); break;
     case 2: test2_storageEventHavingMultipleMessages(); break;
     case 1: test1_breathingTest(); break;
+    case -1: testN1_multithreadBuildBenchmark(); break;
     default: guard.caseNotFound(); break;
     }
 
