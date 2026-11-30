@@ -36,6 +36,7 @@
 #include <bdlb_scopeexit.h>
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
+#include <bdlbb_simpleblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bdlmt_threadpool.h>
 #include <bsl_algorithm.h>
@@ -48,6 +49,7 @@
 #include <bsl_string_view.h>
 #include <bslma_default.h>
 #include <bslma_newdeleteallocator.h>
+#include <bslma_testallocator.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_assert.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -2615,6 +2617,103 @@ static void test8_compressionRatioAccessor()
     BMQTST_ASSERT_GT(ratio, 1.0);
 }
 
+static void test9_buildEventMemoryUsage()
+// ------------------------------------------------------------------------
+// BUILD EVENT MEMORY USAGE
+//
+// Concerns:
+//   The memory held by a built event stays close to the event length,
+//   even with many small messages.
+//
+// Plan:
+//   1. Build an event with many messages with small payloads, using one
+//      allocator for all the blob buffers.
+//   2. Release everything except the event, and check that the memory
+//      still in use is not much bigger than the event length.
+//   3. Iterate the event and verify every message.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("BUILD EVENT MEMORY USAGE");
+
+    const int               k_BUFFER_SIZE = 1024;
+    const int               k_NUM_MSGS    = 100;
+    const int               k_QID         = 5;
+    const bsl::string_view  k_PAYLOAD     = "abcdefghij";
+    const bmqt::MessageGUID k_GUID = bmqp::MessageGUIDGenerator::testGUID();
+
+    bslma::TestAllocator             bufferAllocator("buffers");
+    bdlbb::SimpleBlobBufferFactory   bufferFactory(k_BUFFER_SIZE,
+                                                 &bufferAllocator);
+    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
+        bmqp::BlobPoolUtil::createBlobPool(
+            &bufferFactory,
+            bmqtst::TestHelperUtil::allocator()));
+
+    bsl::shared_ptr<bdlbb::Blob> event;
+    {
+        bmqp::PutEventBuilder obj(blobSpPool.get(),
+                                  bmqtst::TestHelperUtil::allocator());
+
+        bdlbb::Blob payload(&bufferFactory,
+                            bmqtst::TestHelperUtil::allocator());
+        bdlbb::BlobUtil::append(&payload,
+                                k_PAYLOAD.data(),
+                                static_cast<int>(k_PAYLOAD.length()));
+
+        obj.startMessage();
+        for (int i = 0; i < k_NUM_MSGS; ++i) {
+            obj.setMessageGUID(k_GUID);
+            obj.setMessagePayload(&payload);
+            BMQTST_ASSERT_EQ_D(i,
+                               bmqt::EventBuilderResult::e_SUCCESS,
+                               obj.packMessage(k_QID));
+        }
+
+        event = obj.blob();
+    }
+
+    // All the buffer memory still in use is held by the event.
+    const bsls::Types::Int64 k_REASONABLE_SIZE = 2 * k_NUM_MSGS *
+                                                 (sizeof(bmqp::PutHeader) +
+                                                  k_PAYLOAD.length());
+    BMQTST_ASSERT_LE(bufferAllocator.numBytesInUse(), k_REASONABLE_SIZE);
+
+    bdlbb::PooledBlobBufferFactory otherFactory(
+        k_BUFFER_SIZE,
+        bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob expectedPayload(&otherFactory,
+                                bmqtst::TestHelperUtil::allocator());
+    bdlbb::BlobUtil::append(&expectedPayload,
+                            k_PAYLOAD.data(),
+                            static_cast<int>(k_PAYLOAD.length()));
+
+    bmqp::Event rawEvent(event.get(), bmqtst::TestHelperUtil::allocator());
+    BMQTST_ASSERT(rawEvent.isPutEvent());
+
+    bmqp::PutMessageIterator putIter(&otherFactory,
+                                     bmqtst::TestHelperUtil::allocator());
+    rawEvent.loadPutMessageIterator(&putIter, true);
+    BMQTST_ASSERT(putIter.isValid());
+
+    int numMsgs = 0;
+    while (putIter.next() == 1) {
+        BMQTST_ASSERT_EQ_D(numMsgs, k_QID, putIter.header().queueId());
+        BMQTST_ASSERT_EQ_D(numMsgs, k_GUID, putIter.header().messageGUID());
+
+        bdlbb::Blob msgPayload(bmqtst::TestHelperUtil::allocator());
+        BMQTST_ASSERT_EQ_D(numMsgs,
+                           0,
+                           putIter.loadMessagePayload(&msgPayload));
+        BMQTST_ASSERT_EQ_D(numMsgs,
+                           0,
+                           bdlbb::BlobUtil::compare(msgPayload,
+                                                    expectedPayload));
+        ++numMsgs;
+    }
+
+    BMQTST_ASSERT_EQ(k_NUM_MSGS, numMsgs);
+}
+
 static void testN2_multithreadBuildBenchmark()
 // --------------------------------------------------------------------
 // MULTITHREAD BUILD BENCHMARK
@@ -2671,6 +2770,7 @@ int main(int argc, char* argv[])
 
     switch (guard.testCase()) {
     case 0:
+    case 9: test9_buildEventMemoryUsage(); break;
     case 8: test8_compressionRatioAccessor(); break;
     case 7: test7_multiplePackMessage(); break;
     case 6: test6_emptyBuilder(); break;
