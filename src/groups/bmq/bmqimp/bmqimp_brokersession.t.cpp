@@ -9803,7 +9803,7 @@ static void test67_malformedAckEvent()
 
     bmqimp::MessageCorrelationIdContainer* idsContainer =
         putEvent->messageCorrelationIdContainer();
-    BMQTST_ASSERT(idsContainer);
+    BSLS_ASSERT_OPT(idsContainer);
     const bmqp::QueueId qid(pQueue->id(), pQueue->subQueueId());
     idsContainer->add(guidFirst, corrIdFirst, qid);
     idsContainer->add(guidSecond, corrIdSecond, qid);
@@ -9819,7 +9819,7 @@ static void test67_malformedAckEvent()
         .setFlags(phFlags);
     bmqt::EventBuilderResult::Enum rc = putEventBuilder.packMessage(
         pQueue->id());
-    BMQTST_ASSERT_EQ(rc, bmqt::EventBuilderResult::e_SUCCESS);
+    BSLS_ASSERT_OPT(rc == bmqt::EventBuilderResult::e_SUCCESS);
 
     putEventBuilder.startMessage();
     putEventBuilder.setMessageGUID(guidSecond)
@@ -9827,14 +9827,14 @@ static void test67_malformedAckEvent()
                            static_cast<int>(k_PAYLOAD.length()))
         .setFlags(phFlags);
     rc = putEventBuilder.packMessage(pQueue->id());
-    BMQTST_ASSERT_EQ(rc, bmqt::EventBuilderResult::e_SUCCESS);
+    BSLS_ASSERT_OPT(rc == bmqt::EventBuilderResult::e_SUCCESS);
 
     const int res = obj.session().post(putEventBuilder.blob());
-    BMQTST_ASSERT_EQ(res, bmqt::PostResult::e_SUCCESS);
+    BSLS_ASSERT_OPT(res == bmqt::PostResult::e_SUCCESS);
 
     bmqp::Event rawEvent(bmqtst::TestHelperUtil::allocator());
     obj.getOutboundEvent(&rawEvent);
-    BMQTST_ASSERT(rawEvent.isPutEvent());
+    BSLS_ASSERT_OPT(rawEvent.isPutEvent());
 
     PVV_SAFE("Step 3. Inject ACK event with zero per-message words");
     {
@@ -9897,16 +9897,18 @@ static void test67_malformedAckEvent()
     // Events are delivered in order, so a delivered malformed event would
     // surface here first.
     bsl::shared_ptr<bmqimp::Event> ackEvent = obj.waitAckEvent();
-    BMQTST_ASSERT(ackEvent);
+    BSLS_ASSERT_OPT(ackEvent);
 
     bmqp::AckMessageIterator* ackIter = ackEvent->ackMessageIterator();
-    BMQTST_ASSERT(ackIter);
-    BMQTST_ASSERT_EQ(1, ackIter->next());
+    BSLS_ASSERT_OPT(ackIter);
+    int nextRc = ackIter->next();
+    BSLS_ASSERT_OPT(nextRc == 1);
     BMQTST_ASSERT_EQ(guidFirst, ackIter->message().messageGUID());
-    BMQTST_ASSERT_EQ(1, ackIter->next());
+    nextRc = ackIter->next();
+    BSLS_ASSERT_OPT(nextRc == 1);
     BMQTST_ASSERT_EQ(guidSecond, ackIter->message().messageGUID());
     BMQTST_ASSERT_EQ(0, ackIter->next());
-    BMQTST_ASSERT_EQ(2, ackEvent->numCorrrelationIds());
+    BSLS_ASSERT_OPT(2 == ackEvent->numCorrrelationIds());
     BMQTST_ASSERT_EQ(corrIdFirst, ackEvent->context(0).d_correlationId);
     BMQTST_ASSERT_EQ(corrIdSecond, ackEvent->context(1).d_correlationId);
     BMQTST_ASSERT(obj.checkNoEvent());
