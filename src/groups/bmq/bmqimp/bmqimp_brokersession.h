@@ -837,6 +837,10 @@ class BrokerSession BSLS_CPP11_FINAL {
     // State for bmqu::ThrottledAction,
     // across all queues.
 
+    /// State for bmqu::ThrottledAction, for when an invalid ACK event is
+    /// dropped.
+    bmqu::ThrottledActionParams d_throttledInvalidAckEvents;
+
     bmqimp::MessageDumper d_messageDumper;
     // Message dumper
 
