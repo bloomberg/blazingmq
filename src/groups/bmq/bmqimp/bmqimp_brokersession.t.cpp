@@ -9759,8 +9759,7 @@ static void test67_malformedAckEvent()
 {
     bmqtst::TestHelper::printTestName("MALFORMED ACK EVENT TEST");
 
-    const char* k_PAYLOAD     = "abcdefghijklmnopqrstuvwxyz";
-    const int   k_PAYLOAD_LEN = bsl::strlen(k_PAYLOAD);
+    const bsl::string_view k_PAYLOAD("abcdefghijklmnopqrstuvwxyz");
 
     const int k_ACK_STATUS_SUCCESS = bmqp::ProtocolUtil::ackResultToCode(
         bmqt::AckResult::e_SUCCESS);
@@ -9804,6 +9803,7 @@ static void test67_malformedAckEvent()
 
     bmqimp::MessageCorrelationIdContainer* idsContainer =
         putEvent->messageCorrelationIdContainer();
+    BMQTST_ASSERT(idsContainer);
     const bmqp::QueueId qid(pQueue->id(), pQueue->subQueueId());
     idsContainer->add(guidFirst, corrIdFirst, qid);
     idsContainer->add(guidSecond, corrIdSecond, qid);
@@ -9814,7 +9814,8 @@ static void test67_malformedAckEvent()
 
     putEventBuilder.startMessage();
     putEventBuilder.setMessageGUID(guidFirst)
-        .setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+        .setMessagePayload(k_PAYLOAD.data(),
+                           static_cast<int>(k_PAYLOAD.length()))
         .setFlags(phFlags);
     bmqt::EventBuilderResult::Enum rc = putEventBuilder.packMessage(
         pQueue->id());
@@ -9822,7 +9823,8 @@ static void test67_malformedAckEvent()
 
     putEventBuilder.startMessage();
     putEventBuilder.setMessageGUID(guidSecond)
-        .setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+        .setMessagePayload(k_PAYLOAD.data(),
+                           static_cast<int>(k_PAYLOAD.length()))
         .setFlags(phFlags);
     rc = putEventBuilder.packMessage(pQueue->id());
     BMQTST_ASSERT_EQ(rc, bmqt::EventBuilderResult::e_SUCCESS);
@@ -9898,6 +9900,7 @@ static void test67_malformedAckEvent()
     BMQTST_ASSERT(ackEvent);
 
     bmqp::AckMessageIterator* ackIter = ackEvent->ackMessageIterator();
+    BMQTST_ASSERT(ackIter);
     BMQTST_ASSERT_EQ(1, ackIter->next());
     BMQTST_ASSERT_EQ(guidFirst, ackIter->message().messageGUID());
     BMQTST_ASSERT_EQ(1, ackIter->next());
