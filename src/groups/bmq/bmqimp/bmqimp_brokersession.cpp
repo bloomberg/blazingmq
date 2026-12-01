@@ -3626,7 +3626,6 @@ void BrokerSession::processPushEvent(const bmqp::Event& event)
     }
 
     int  eventMessageCount                 = 0;
-    int  eventByteCount                    = 0;
     bool hasMessageWithMultipleSubQueueIds = false;
 
     bdlma::LocalSequentialAllocator<16 * sizeof(bmqp::EventUtilEventInfo)>
@@ -3700,9 +3699,6 @@ void BrokerSession::processPushEvent(const bmqp::Event& event)
             d_queueManager.observePushEvent(queueEvent.get(), *citer);
         }
 
-        // Update event bytes
-        eventByteCount += queueEvent->rawEvent().blob()->length();
-
         ++i;
 
         if (hasMessageWithMultipleSubQueueIds || i == eventInfos.size()) {
@@ -3725,7 +3721,7 @@ void BrokerSession::processPushEvent(const bmqp::Event& event)
 
     // Update event stats
     d_eventsStats.onEvent(EventsStatsEventType::e_PUSH,
-                          eventByteCount,
+                          event.blob()->length(),
                           eventMessageCount);
 }
 
