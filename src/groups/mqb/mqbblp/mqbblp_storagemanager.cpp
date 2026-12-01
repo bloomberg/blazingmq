@@ -424,6 +424,25 @@ void StorageManager::onPartitionPrimarySync(int partitionId, int status)
     BSLS_ASSERT_SAFE(partitionId <
                      static_cast<int>(d_partitionInfoVec.size()));
 
+    const mqbs::FileStore* fs    = d_fileStores[partitionId].get();
+    const PartitionInfo&   pinfo = d_partitionInfoVec[partitionId];
+
+    if (0 == status &&
+        pinfo.primary() == d_clusterData_p->membership().selfNode() &&
+        fs->writeHeadLeaseId() > pinfo.primaryLeaseId()) {
+        // Primary sync pulled records with a leaseId above the leaseId
+        // assigned to self.  Report a failed sync, which stops this node.
+        // This is to avoid writing under a leaseId below records in the
+        // journal ('FileStore::setActivePrimary' refuses the leaseId).
+        BMQTSK_ALARMLOG_ALARM("STORAGE")
+            << d_clusterData_p->identity().description() << " Partition ["
+            << partitionId << "]: primary sync pulled records with leaseId "
+            << fs->writeHeadLeaseId() << ", above the assigned leaseId "
+            << pinfo.primaryLeaseId() << "." << BMQTSK_ALARMLOG_END;
+
+        status = -1;
+    }
+
     mqbc::StorageUtil::onPartitionPrimarySync(d_fileStores[partitionId].get(),
                                               &d_partitionInfoVec[partitionId],
                                               d_clusterData_p,

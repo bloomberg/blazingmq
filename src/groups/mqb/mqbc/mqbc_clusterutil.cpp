@@ -54,6 +54,7 @@
 #include <bdlde_md5.h>
 #include <bdlf_bind.h>
 #include <bdlma_localsequentialallocator.h>
+#include <bsl_algorithm.h>
 #include <bsl_iostream.h>
 #include <bsl_limits.h>
 #include <bsl_unordered_set.h>
@@ -660,7 +661,13 @@ void ClusterUtil::assignPartitions(
             bmqp_ctrlmsg::PartitionPrimaryInfo info;
             info.partitionId()    = pinfo.partitionId();
             info.primaryNodeId()  = primary->nodeId();
-            info.primaryLeaseId() = pinfo.primaryLeaseId() + 1;
+
+            // The leaseId is also above the leaseId of the last record in
+            // self's journal after recovery.  This is to avoid assigning a
+            // leaseId that the journal already holds.
+            info.primaryLeaseId() = bsl::max(pinfo.primaryLeaseId(),
+                                             pinfo.recoveredPrimaryLeaseId()) +
+                                    1;
 
             partitions->push_back(info);
 
@@ -1916,7 +1923,14 @@ int ClusterUtil::validateState(bsl::ostream&       errorDescription,
         const ClusterStatePartitionInfo& referenceInfo =
             reference.partitions()[i];
         BSLS_ASSERT_SAFE(referenceInfo.partitionId() == pid);
-        if (stateInfo.primaryLeaseId() != referenceInfo.primaryLeaseId()) {
+
+        // Until a leader assigns a primary, compare with the leaseId of the
+        // last record in the journal after recovery.
+        const unsigned int referenceLeaseId =
+            0 != referenceInfo.primaryLeaseId()
+                ? referenceInfo.primaryLeaseId()
+                : referenceInfo.recoveredPrimaryLeaseId();
+        if (stateInfo.primaryLeaseId() != referenceLeaseId) {
             // Partition information mismatch.  Note that we don't compare
             // primaryNodeIds here because 'state' is initialized with cluster
             // state ledger's contents and will likely have a valid

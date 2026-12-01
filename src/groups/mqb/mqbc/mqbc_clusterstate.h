@@ -86,6 +86,11 @@ class ClusterStatePartitionInfo {
     /// LeaseId (generation count) of the primary; zero is invalid/null.
     unsigned int d_primaryLeaseId;
 
+    /// LeaseId of the last record in self's journal after recovery; zero if
+    /// none.  Self, as leader, assigns a higher leaseId
+    /// (`ClusterUtil::assignPartitions`).
+    unsigned int d_recoveredPrimaryLeaseId;
+
     /// Node id of the primary.
     int d_primaryNodeId;
 
@@ -118,6 +123,7 @@ class ClusterStatePartitionInfo {
     // MANIPULATORS
     ClusterStatePartitionInfo& setPartitionId(int value);
     ClusterStatePartitionInfo& setPrimaryLeaseId(unsigned int value);
+    ClusterStatePartitionInfo& setRecoveredPrimaryLeaseId(unsigned int value);
     ClusterStatePartitionInfo& setPrimaryNodeId(int value);
     ClusterStatePartitionInfo& setNumQueuesMapped(int value);
     ClusterStatePartitionInfo& setNumActiveQueues(int value);
@@ -132,6 +138,7 @@ class ClusterStatePartitionInfo {
     // ACCESSORS
     int                  partitionId() const;
     unsigned int         primaryLeaseId() const;
+    unsigned int         recoveredPrimaryLeaseId() const;
     int                  primaryNodeId() const;
     int                  numQueuesMapped() const;
     int                  numActiveQueues() const;
@@ -655,6 +662,13 @@ class ClusterState {
     setPartitionPrimaryStatus(int                                partitionId,
                               bmqp_ctrlmsg::PrimaryStatus::Value value);
 
+    /// Set the leaseId of the last record in self's journal of the specified
+    /// `partitionId` after recovery to the specified `leaseId`.  Observers
+    /// are not notified.  The behavior is undefined unless `partitionId >= 0`
+    /// and `partitionId < partitionsCount`.
+    ClusterState& setPartitionRecoveredPrimaryLeaseId(int          partitionId,
+                                                      unsigned int leaseId);
+
     /// Update the number of queues mapped to the specified `partitionId` by
     /// adjusting the current value with the specified `delta`.  The
     /// bahavior is undefined unless `partitionId >= 0` and 'partitionId <
@@ -790,6 +804,7 @@ class ClusterState {
 inline ClusterStatePartitionInfo::ClusterStatePartitionInfo()
 : d_partitionId(mqbi::Storage::k_INVALID_PARTITION_ID)
 , d_primaryLeaseId(0)
+, d_recoveredPrimaryLeaseId(0)
 , d_primaryNodeId(mqbnet::Cluster::k_INVALID_NODE_ID)
 , d_numQueuesMapped(0)
 , d_numActiveQueues(0)
@@ -811,6 +826,13 @@ inline ClusterStatePartitionInfo&
 ClusterStatePartitionInfo::setPrimaryLeaseId(unsigned int value)
 {
     d_primaryLeaseId = value;
+    return *this;
+}
+
+inline ClusterStatePartitionInfo&
+ClusterStatePartitionInfo::setRecoveredPrimaryLeaseId(unsigned int value)
+{
+    d_recoveredPrimaryLeaseId = value;
     return *this;
 }
 
@@ -858,6 +880,11 @@ inline int ClusterStatePartitionInfo::partitionId() const
 inline unsigned int ClusterStatePartitionInfo::primaryLeaseId() const
 {
     return d_primaryLeaseId;
+}
+
+inline unsigned int ClusterStatePartitionInfo::recoveredPrimaryLeaseId() const
+{
+    return d_recoveredPrimaryLeaseId;
 }
 
 inline int ClusterStatePartitionInfo::primaryNodeId() const
