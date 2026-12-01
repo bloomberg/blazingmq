@@ -1784,22 +1784,20 @@ void Cluster::onRecoveryStatusDispatched(
             }
         }
 
-        // Set the current primaryLeaseId with the ones retrieved.  This is
-        // necessary so that in case this node becomes the leader, it can use
-        // appropriate leaseId values.
+        // Record the retrieved leaseIds apart from the primary leaseIds.  If
+        // this node becomes the leader, it assigns higher leaseIds
+        // ('ClusterUtil::assignPartitions').  This is to avoid rejecting a
+        // leader advisory whose leaseId is below the retrieved leaseId
+        // ('IncoreClusterStateLedger' validation), so that the leader can
+        // pull this node's records during primary sync.
 
         for (size_t pid = 0; pid < primaryLeaseIds.size(); ++pid) {
-            if (0 == d_state.partition(pid).primaryLeaseId()) {
-                // This node hasn't heard from the leader yet.  Update
-                // ClusterState partition info with the retrieved
-                // primaryLeaseId.
+            d_state.setPartitionRecoveredPrimaryLeaseId(pid,
+                                                        primaryLeaseIds[pid]);
 
-                d_state.setPartitionPrimary(pid,
-                                            primaryLeaseIds[pid],
-                                            0);  // primaryNode
-            }
-            else if (d_state.partition(pid).primaryLeaseId() <
-                     primaryLeaseIds[pid]) {
+            if (0 != d_state.partition(pid).primaryLeaseId() &&
+                d_state.partition(pid).primaryLeaseId() <
+                    primaryLeaseIds[pid]) {
                 BMQTSK_ALARMLOG_ALARM("CLUSTER")
                     << description() << " Partition [" << pid
                     << "]: self has higher retrieved leaseId ("
