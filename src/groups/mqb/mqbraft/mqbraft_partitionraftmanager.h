@@ -248,7 +248,10 @@ class PartitionRaftManager : public mqbi::StorageProvider,
 
     /// Register a queue with the specified `uri`, `queueKey` and
     /// `partitionId`, having the specified `appIdKeyPairs`, and belonging
-    /// to the specified `domain`.
+    /// to the specified `domain`.  If the storage with `uri` on
+    /// `partitionId` has another queueKey (an earlier queue with this URI),
+    /// return false, and ask for the deletion of that storage if that storage
+    /// is empty.
     ///
     /// THREAD: Executed by the Client's dispatcher thread.
     bool registerQueue(const bmqt::Uri&        uri,
@@ -345,25 +348,16 @@ class PartitionRaftManager : public mqbi::StorageProvider,
     /// partition.
     bool isRaft() const BSLS_KEYWORD_OVERRIDE;
 
-    /// Trigger the specified `partitionId`'s deferred become-leader sync point
-    /// (a no-op unless this node is that partition's leader and deferred one).
-    /// Hops to the partition's dispatcher thread.  Called by the orchestrator
-    /// once the partition is activated (the CSL's artificial partition-primary
-    /// advisory for its leaseId has committed), enforcing that the CSL records
-    /// the leaseId before the partition's first journal record under it.
-    ///
-    /// THREAD: May be called from the cluster dispatcher thread.
-    void proposeDeferredSyncPoint(unsigned int partitionId);
-
     /// Make the journal of the specified `partitionId` say what the cluster
     /// state says: write the creation of a queue the journal does not have,
     /// the addition or deletion of the apps they differ on, and the deletion
     /// of a queue the cluster state no longer has.  The writes are dispatched
-    /// to the partition's thread.  Call this on the leader once the leader
-    /// has applied its become-leader sync point, which applies the records
-    /// inherited from earlier terms.  This is to avoid missing a queue those
-    /// records create.  A queue that still holds messages is left for a later
-    /// leadership, once TTL has emptied the queue.
+    /// to the partition's thread.  Call this on the leader once the CSL state
+    /// is caught up and the leader has applied its become-leader sync point,
+    /// which applies the records inherited from earlier terms.  This is to
+    /// avoid missing a queue those records create.  A queue that still holds
+    /// messages is left for a later leadership, once TTL has emptied the
+    /// queue.
     ///
     /// THREAD: Executed by the *CLUSTER DISPATCHER* thread.
     void conformToClusterState(unsigned int partitionId);

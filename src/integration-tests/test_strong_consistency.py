@@ -252,14 +252,14 @@ class TestStrongConsistency:
                 for node in suspended_nodes[1:]:
                     stack.enter_context(Suspender(node))
 
-                # Verify that a message can be sent to non-SC queue.  It is not
-                # delivered while the suspended nodes hold up the quorum.
+                # Verify that a message can be sent to non-SC queue.
                 self.producer.post(
                     ec_domain_urls.uri_priority,
                     payload=["msg-without-receipt"],
                     succeed=True,
                     wait_ack=True,
                 )
+                assert self.consumer.wait_push_event()
 
                 multi_node.config.domains[
                     tc.DOMAIN_PRIORITY

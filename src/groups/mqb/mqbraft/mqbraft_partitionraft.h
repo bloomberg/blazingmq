@@ -162,10 +162,6 @@ class PartitionRaft : public mqbs::RecordStore,
     /// the first sync point committed under each term is reported.
     bsls::Types::Uint64 d_reportedSyncPointTerm;
 
-    /// `true` from becoming leader until this term's become-leader sync
-    /// point is proposed.
-    bool d_needsBecomeLeaderSyncPoint;
-
     /// Signals the cluster (see `PartitionLeadershipCb`).
     PartitionLeadershipCb d_leadershipCb;
 
@@ -286,12 +282,16 @@ class PartitionRaft : public mqbs::RecordStore,
     void flush();
 
     /// Propose a sync-point log entry under the current term.  Called by
-    /// `proposeDeferredSyncPoint`, `proposeShutdownSyncPoint`, and
+    /// `proposeBecomeLeaderSyncPoint`, `proposeShutdownSyncPoint`, and
     /// `onPeerNodeStopping`.  The become-leader sync point is a current-term
     /// entry, so its commit also commits the entries inherited from prior
     /// terms (Raft \S5.4.2).  Legacy recovery uses the last sync point in the
     /// journal as a checkpoint.
     void proposeSyncPoint();
+
+    /// Propose this term's become-leader sync point.  Called on becoming
+    /// leader.
+    void proposeBecomeLeaderSyncPoint();
 
     /// Propose an `e_ROLLOVER` sync-point log entry under the current term.
     /// Called from the write path (`rolloverIfNeeded`) and by the admin
@@ -402,29 +402,19 @@ class PartitionRaft : public mqbs::RecordStore,
     void onNodeStateChange(mqbnet::ClusterNode* node,
                            bool isAvailable) BSLS_KEYWORD_OVERRIDE;
 
-    /// Propose this term's become-leader sync point, if this node is the
-    /// leader and has not proposed it yet (`d_needsBecomeLeaderSyncPoint`).
-    /// Called by the cluster once the CSL has committed this partition's
-    /// leaseId.
-    ///
-    /// THREAD: Executed by this partition's dispatcher thread.
-    void proposeDeferredSyncPoint();
-
-    /// Propose a sync point, if this node is the leader and has proposed this
-    /// term's become-leader sync point.  Called when self is shutting down
-    /// (`PartitionRaftManager::processShutdownEvent`).  This is to avoid
-    /// legacy recovery truncating the journal back to an older sync point on
-    /// a restart into legacy mode.
+    /// Propose a sync point, if this node is the leader.  Called when self is
+    /// shutting down (`PartitionRaftManager::processShutdownEvent`).  This is
+    /// to avoid legacy recovery truncating the journal back to an older sync
+    /// point on a restart into legacy mode.
     ///
     /// THREAD: Executed by this partition's dispatcher thread.
     void proposeShutdownSyncPoint();
 
-    /// Propose a sync point, if this node is the leader and has proposed this
-    /// term's become-leader sync point, for the peer with the specified
-    /// `peerId`, which announced it is stopping.  Hold the specified
-    /// `stopContext` until that peer's `matchIndex` reaches the sync point, or
-    /// until `checkIfCanSendStopResponse` gives up.  The StopResponse goes out
-    /// when the last copy of `stopContext` is destroyed.
+    /// Propose a sync point, if this node is the leader, for the peer with
+    /// the specified `peerId`, which announced it is stopping.  Hold the
+    /// specified `stopContext` until that peer's `matchIndex` reaches the sync
+    /// point, or until `checkIfCanSendStopResponse` gives up.  The
+    /// StopResponse goes out when the last copy of `stopContext` is destroyed.
     ///
     /// THREAD: Executed by this partition's dispatcher thread.
     void onPeerNodeStopping(int peerId, const StopContextHolder& stopContext);
@@ -689,9 +679,8 @@ class PartitionRaft : public mqbs::RecordStore,
     int  partitionId() const BSLS_KEYWORD_OVERRIDE;
     bool isLeader() const BSLS_KEYWORD_OVERRIDE;
 
-    /// Return `false` if this node leads this partition and either a
-    /// leadership transfer is under way or 'd_needsBecomeLeaderSyncPoint' is
-    /// set, and `true` otherwise; see `mqbs::RecordStore`.
+    /// Return `false` if this node leads this partition and a leadership
+    /// transfer is under way, and `true` otherwise; see `mqbs::RecordStore`.
     bool                isLeadershipStable() const BSLS_KEYWORD_OVERRIDE;
     int                 leaderId() const;
     bsls::Types::Uint64 currentTerm() const;

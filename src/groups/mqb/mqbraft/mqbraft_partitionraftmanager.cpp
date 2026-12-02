@@ -491,6 +491,35 @@ bool PartitionRaftManager::registerQueue(const bmqt::Uri&        uri,
                      partitionId < static_cast<int>(d_partitionRafts.size()));
     BSLS_ASSERT_SAFE(domain);
 
+    const StorageSp storage = mqbc::StorageMonitor::find(uri, partitionId);
+    if (storage && storage->queueKey() != queueKey) {
+        // The storage belongs to an earlier queue with this URI, which the
+        // cluster state no longer has.  This is to avoid opening the queue on
+        // that storage (and the deletion of that storage then removing the
+        // storage under the open queue).
+        if (!storage->isEmpty()) {
+            // The deletion would be refused ('unregisterQueueDispatched').
+            BALL_LOG_ERROR << d_clusterData_p->identity().description()
+                           << " Partition [" << partitionId << "]: queue ["
+                           << uri << "], queueKey [" << queueKey
+                           << "] conflicts with the storage with queueKey ["
+                           << storage->queueKey() << "], which holds "
+                           << "messages.";
+            return false;  // RETURN
+        }
+
+        // Ask for the deletion; 'onPropose' refuses a second one while one is
+        // pending.  'onStorageUnregistered' resumes the open once the
+        // deletion is applied.
+        BALL_LOG_WARN << d_clusterData_p->identity().description()
+                      << " Partition [" << partitionId << "]: queue [" << uri
+                      << "], queueKey [" << queueKey
+                      << "] waits for the deletion of the storage with "
+                      << "queueKey [" << storage->queueKey() << "].";
+        unregisterQueue(uri, partitionId);
+        return false;  // RETURN
+    }
+
     const RegistrationState state = mqbc::StorageMonitor::registerQueue(
         uri,
         queueKey,
@@ -635,25 +664,6 @@ bool PartitionRaftManager::isRaft() const
     return true;
 }
 
-void PartitionRaftManager::proposeDeferredSyncPoint(unsigned int partitionId)
-{
-    // executed by the *CLUSTER DISPATCHER* thread
-
-    if (!validate(partitionId)) {
-        return;  // RETURN
-    }
-
-    PartitionRaft* raft = d_partitionRafts[partitionId].get();
-    if (0 == raft) {
-        return;  // RETURN
-    }
-
-    // Hop to the partition's dispatcher thread; the sync-point write is a
-    // no-op there unless this node is the leader and deferred one.
-    raft->execute(
-        bdlf::BindUtil::bind(&PartitionRaft::proposeDeferredSyncPoint, raft));
-}
-
 void PartitionRaftManager::conformToClusterState(unsigned int partitionId)
 {
     // executed by the *CLUSTER DISPATCHER* thread
@@ -661,8 +671,8 @@ void PartitionRaftManager::conformToClusterState(unsigned int partitionId)
     BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
 
     // Self is this partition's primary: the only caller,
-    // 'ClusterOrchestrator::onPartitionRaftLeadershipDispatched', calls this
-    // function only when the partition's leader is this node.  Raft's own
+    // 'ClusterOrchestrator::activatePartition', calls this function only
+    // when the partition's primary is this node.  Raft's own
     // leadership is not read here --
     // it belongs to the partition's thread -- and the writes below are
     // dispatched there, where 'unregisterQueueDispatched' re-checks it.

@@ -16,34 +16,11 @@
 // mqbraft_clusteravailability.cpp -*-C++-*-
 #include <mqbraft_clusteravailability.h>
 
-// MQB
-#include <mqbnet_cluster.h>
-
 // BDE
 #include <bsls_assert.h>
 
 namespace BloombergLP {
 namespace mqbraft {
-
-// -----------------------------------
-// struct ClusterAvailability::Action
-// -----------------------------------
-
-const char* ClusterAvailability::Action::toAscii(Enum value)
-{
-#define CASE(X)                                                               \
-    case e_##X: return #X;
-
-    switch (value) {
-        CASE(NONE)
-        CASE(REQUEST_SYNC_POINT)
-        CASE(ACTIVATE)
-        CASE(ACTIVATE_AND_BECOME_AVAILABLE)
-    default: return "(* UNKNOWN *)";
-    }
-
-#undef CASE
-}
 
 // -------------------------------------------
 // struct ClusterAvailability::PartitionState
@@ -54,48 +31,30 @@ ClusterAvailability::PartitionState::PartitionState()
 , d_hasPrimary(false)
 , d_isSelfPrimary(false)
 , d_isActive(false)
-, d_confirmedLeaseId(0)
-, d_confirmedNodeId(mqbnet::Cluster::k_INVALID_NODE_ID)
-, d_advisoryLeaseId(0)
 , d_syncPointLeaseId(0)
-, d_isSyncPointApplied(false)
-, d_conversionLeaseId(0)
-, d_isConversionDone(false)
+, d_pendingConversionLeaseId(0)
 {
     // NOTHING
 }
 
-ClusterAvailability::Action::Enum
-ClusterAvailability::PartitionState::evaluate(int  partitionId,
-                                              bool isCslCaughtUp,
-                                              bool isSelfCslLeader)
+bool ClusterAvailability::PartitionState::activate(int  partitionId,
+                                                   bool isCslCaughtUp)
 {
     if (d_isActive) {
-        return Action::e_NONE;  // RETURN
+        return false;  // RETURN
     }
 
     const char* waitReason = 0;
     if (!d_hasPrimary || 0 == d_leaseId) {
         waitReason = "no leader";
     }
-    else if (0 != d_conversionLeaseId && !d_isConversionDone) {
+    else if (0 != d_pendingConversionLeaseId) {
         waitReason = "queues not converted to remote";
     }
     else if (!isCslCaughtUp) {
         waitReason = "CSL not caught up";
     }
-    else if (d_leaseId != d_confirmedLeaseId) {
-        // On a node other than the CSL leader, the leaseId from Raft
-        // leadership and the confirmed leaseId arrive in either order.
-        waitReason = "leaseId not confirmed";
-    }
     else if (d_isSelfPrimary && d_syncPointLeaseId != d_leaseId) {
-        d_syncPointLeaseId   = d_leaseId;
-        d_isSyncPointApplied = false;
-        return Action::e_REQUEST_SYNC_POINT;  // RETURN
-    }
-    else if ((d_isSelfPrimary || isSelfCslLeader) &&
-             (d_syncPointLeaseId != d_leaseId || !d_isSyncPointApplied)) {
         waitReason = "sync point not applied";
     }
 
@@ -103,13 +62,13 @@ ClusterAvailability::PartitionState::evaluate(int  partitionId,
         BALL_LOG_INFO << "Partition " << partitionId
                       << " not activated: " << waitReason
                       << " (primaryLeaseId=" << (d_hasPrimary ? d_leaseId : 0)
-                      << ", confirmedLeaseId=" << d_confirmedLeaseId << ")";
-        return Action::e_NONE;  // RETURN
+                      << ", syncPointLeaseId=" << d_syncPointLeaseId << ")";
+        return false;  // RETURN
     }
 
     d_isActive = true;
 
-    return Action::e_ACTIVATE;
+    return true;
 }
 
 // -------------------------
@@ -117,44 +76,57 @@ ClusterAvailability::PartitionState::evaluate(int  partitionId,
 // -------------------------
 
 // PRIVATE MANIPULATORS
-ClusterAvailability::Action::Enum
-ClusterAvailability::maybeBecomeAvailable(Action::Enum action)
+void ClusterAvailability::evaluatePartition(int partitionId)
 {
-    if (Action::e_ACTIVATE != action || !becomeAvailable()) {
-        return action;  // RETURN
+    BSLS_ASSERT_SAFE(0 <= partitionId &&
+                     partitionId < static_cast<int>(d_partitions.size()));
+
+    if (d_partitions[partitionId].activate(partitionId, isCslCaughtUp())) {
+        d_activateCb(partitionId);
     }
 
-    return Action::e_ACTIVATE_AND_BECOME_AVAILABLE;
+    updateAvailability();
+}
+
+void ClusterAvailability::updateAvailability()
+{
+    if (d_isAvailable) {
+        return;  // RETURN
+    }
+
+    for (bsl::size_t pid = 0; pid < d_partitions.size(); ++pid) {
+        if (!d_partitions[pid].d_isActive) {
+            return;  // RETURN
+        }
+    }
+
+    d_isAvailable = true;
+    d_availableCb();
 }
 
 // CREATORS
-ClusterAvailability::ClusterAvailability(int               numPartitions,
-                                         bslma::Allocator* allocator)
+ClusterAvailability::ClusterAvailability(int                numPartitions,
+                                         const ActivateCb&  activateCb,
+                                         const AvailableCb& availableCb,
+                                         bslma::Allocator*  allocator)
 : d_partitions(numPartitions, PartitionState(), allocator)
+, d_activateCb(bsl::allocator_arg, allocator, activateCb)
+, d_availableCb(bsl::allocator_arg, allocator, availableCb)
 , d_hasCslLeader(false)
-, d_isSelfCslLeader(false)
 , d_cslTerm(0)
 , d_activeTerm(0)
 , d_isAvailable(false)
 {
     BSLS_ASSERT_SAFE(0 <= numPartitions);
+    BSLS_ASSERT_SAFE(activateCb);
+    BSLS_ASSERT_SAFE(availableCb);
 }
 
 // MANIPULATORS
-void ClusterAvailability::onCslLeader(bool                hasLeader,
-                                      bool                isSelfLeader,
-                                      bsls::Types::Uint64 term)
+void ClusterAvailability::onCslLeader(bool hasLeader, bsls::Types::Uint64 term)
 {
-    d_hasCslLeader    = hasLeader;
-    d_isSelfCslLeader = isSelfLeader;
-    d_cslTerm         = term;
-
-    if (!isSelfLeader) {
-        // A later leadership of self proposes the advisory again.
-        for (bsl::size_t pid = 0; pid < d_partitions.size(); ++pid) {
-            d_partitions[pid].d_advisoryLeaseId = 0;
-        }
-    }
+    d_hasCslLeader = hasLeader;
+    d_cslTerm      = term;
 }
 
 void ClusterAvailability::onCslLeaderStopping()
@@ -162,36 +134,14 @@ void ClusterAvailability::onCslLeaderStopping()
     d_hasCslLeader = false;
 }
 
-void ClusterAvailability::onLeaseIdsConfirmed(
-    const PartitionPrimaryInfos& partitions,
-    bsls::Types::Uint64          entryTerm,
-    bsls::Types::Uint64          currentTerm)
+void ClusterAvailability::onLeaderAdvisoryApplied()
 {
-    if (entryTerm != currentTerm) {
-        return;  // RETURN
-    }
-
-    d_activeTerm = currentTerm;
-
-    for (PartitionPrimaryInfos::const_iterator it = partitions.cbegin();
-         it != partitions.cend();
-         ++it) {
-        BSLS_ASSERT_SAFE(0 <= it->partitionId() &&
-                         it->partitionId() <
-                             static_cast<int>(d_partitions.size()));
-
-        PartitionState& state = d_partitions[it->partitionId()];
-        if (it->primaryLeaseId() > state.d_confirmedLeaseId) {
-            state.d_confirmedLeaseId = it->primaryLeaseId();
-            state.d_confirmedNodeId  = it->primaryNodeId();
-        }
-    }
+    d_activeTerm = d_cslTerm;
 }
 
-ClusterAvailability::Action::Enum
-ClusterAvailability::onPartitionPrimary(int          partitionId,
-                                        unsigned int leaseId,
-                                        bool         isSelf)
+void ClusterAvailability::onPartitionPrimary(int          partitionId,
+                                             unsigned int leaseId,
+                                             bool         isSelf)
 {
     BSLS_ASSERT_SAFE(0 <= partitionId &&
                      partitionId < static_cast<int>(d_partitions.size()));
@@ -202,8 +152,7 @@ ClusterAvailability::onPartitionPrimary(int          partitionId,
     state.d_isSelfPrimary = isSelf;
     state.d_isActive      = false;
 
-    return maybeBecomeAvailable(
-        state.evaluate(partitionId, isCslCaughtUp(), d_isSelfCslLeader));
+    evaluatePartition(partitionId);
 }
 
 void ClusterAvailability::onPartitionNoPrimary(int partitionId)
@@ -217,18 +166,15 @@ void ClusterAvailability::onPartitionNoPrimary(int partitionId)
     state.d_isActive      = false;
 }
 
-ClusterAvailability::Action::Enum
-ClusterAvailability::onSyncPointApplied(int partitionId, unsigned int leaseId)
+void ClusterAvailability::onSyncPointApplied(int          partitionId,
+                                             unsigned int leaseId)
 {
     BSLS_ASSERT_SAFE(0 <= partitionId &&
                      partitionId < static_cast<int>(d_partitions.size()));
 
-    PartitionState& state      = d_partitions[partitionId];
-    state.d_syncPointLeaseId   = leaseId;
-    state.d_isSyncPointApplied = true;
+    d_partitions[partitionId].d_syncPointLeaseId = leaseId;
 
-    return maybeBecomeAvailable(
-        state.evaluate(partitionId, isCslCaughtUp(), d_isSelfCslLeader));
+    evaluatePartition(partitionId);
 }
 
 void ClusterAvailability::onConversionToRemoteRequested(int partitionId,
@@ -238,126 +184,40 @@ void ClusterAvailability::onConversionToRemoteRequested(int partitionId,
                      partitionId < static_cast<int>(d_partitions.size()));
     BSLS_ASSERT_SAFE(0 != leaseId);
 
-    PartitionState& state     = d_partitions[partitionId];
-    state.d_conversionLeaseId = leaseId;
-    state.d_isConversionDone  = false;
+    d_partitions[partitionId].d_pendingConversionLeaseId = leaseId;
 }
 
-ClusterAvailability::Action::Enum
-ClusterAvailability::onQueuesConvertedToRemote(int          partitionId,
-                                               unsigned int leaseId)
+void ClusterAvailability::onQueuesConvertedToRemote(int          partitionId,
+                                                    unsigned int leaseId)
 {
     BSLS_ASSERT_SAFE(0 <= partitionId &&
                      partitionId < static_cast<int>(d_partitions.size()));
 
     PartitionState& state = d_partitions[partitionId];
-    if (leaseId == state.d_conversionLeaseId) {
-        state.d_isConversionDone = true;
+    if (leaseId == state.d_pendingConversionLeaseId) {
+        state.d_pendingConversionLeaseId = 0;
     }
 
-    return maybeBecomeAvailable(
-        state.evaluate(partitionId, isCslCaughtUp(), d_isSelfCslLeader));
+    evaluatePartition(partitionId);
 }
 
-ClusterAvailability::Action::Enum
-ClusterAvailability::evaluatePartition(int partitionId)
+void ClusterAvailability::evaluate()
 {
-    BSLS_ASSERT_SAFE(0 <= partitionId &&
-                     partitionId < static_cast<int>(d_partitions.size()));
-
-    return d_partitions[partitionId].evaluate(partitionId,
-                                              isCslCaughtUp(),
-                                              d_isSelfCslLeader);
-}
-
-bool ClusterAvailability::becomeAvailable()
-{
-    if (d_isAvailable) {
-        return false;  // RETURN
-    }
-
+    const bool isCaughtUp = isCslCaughtUp();
     for (bsl::size_t pid = 0; pid < d_partitions.size(); ++pid) {
-        if (!d_partitions[pid].d_isActive) {
-            return false;  // RETURN
+        const int partitionId = static_cast<int>(pid);
+        if (d_partitions[pid].activate(partitionId, isCaughtUp)) {
+            d_activateCb(partitionId);
         }
     }
 
-    d_isAvailable = true;
-
-    return true;
-}
-
-bool ClusterAvailability::needsAdvisory()
-{
-    if (!d_isSelfCslLeader) {
-        return false;  // RETURN
-    }
-
-    bool isConfirmed = true;
-    bool isRecorded  = true;
-    for (bsl::size_t pid = 0; pid < d_partitions.size(); ++pid) {
-        const PartitionState& state = d_partitions[pid];
-        if (!state.d_hasPrimary || 0 == state.d_leaseId ||
-            state.d_leaseId < state.d_confirmedLeaseId) {
-            return false;  // RETURN
-        }
-        isConfirmed = isConfirmed &&
-                      state.d_leaseId == state.d_confirmedLeaseId;
-        isRecorded = isRecorded && state.d_leaseId == state.d_advisoryLeaseId;
-    }
-
-    if ((isCslCaughtUp() && isConfirmed) || isRecorded) {
-        return false;  // RETURN
-    }
-
-    for (bsl::size_t pid = 0; pid < d_partitions.size(); ++pid) {
-        d_partitions[pid].d_advisoryLeaseId = d_partitions[pid].d_leaseId;
-    }
-
-    return true;
+    updateAvailability();
 }
 
 // ACCESSORS
 bool ClusterAvailability::isCslCaughtUp() const
 {
     return d_hasCslLeader && 0 != d_activeTerm && d_activeTerm == d_cslTerm;
-}
-
-unsigned int ClusterAvailability::leaseId(int partitionId) const
-{
-    BSLS_ASSERT_SAFE(0 <= partitionId &&
-                     partitionId < static_cast<int>(d_partitions.size()));
-
-    const PartitionState& state = d_partitions[partitionId];
-    return state.d_hasPrimary ? state.d_leaseId : 0;
-}
-
-unsigned int ClusterAvailability::confirmedLeaseId(int partitionId) const
-{
-    BSLS_ASSERT_SAFE(0 <= partitionId &&
-                     partitionId < static_cast<int>(d_partitions.size()));
-
-    return d_partitions[partitionId].d_confirmedLeaseId;
-}
-
-void ClusterAvailability::raiseToConfirmed(
-    PartitionPrimaryInfos* partitions) const
-{
-    BSLS_ASSERT_SAFE(partitions);
-
-    for (PartitionPrimaryInfos::iterator it = partitions->begin();
-         it != partitions->end();
-         ++it) {
-        BSLS_ASSERT_SAFE(0 <= it->partitionId() &&
-                         it->partitionId() <
-                             static_cast<int>(d_partitions.size()));
-
-        const PartitionState& state = d_partitions[it->partitionId()];
-        if (it->primaryLeaseId() < state.d_confirmedLeaseId) {
-            it->primaryLeaseId() = state.d_confirmedLeaseId;
-            it->primaryNodeId()  = state.d_confirmedNodeId;
-        }
-    }
 }
 
 bool ClusterAvailability::isActive(int partitionId) const
