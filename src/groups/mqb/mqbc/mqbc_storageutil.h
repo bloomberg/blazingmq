@@ -901,8 +901,8 @@ class StorageMonitor : public mqbs::StorageMonitor {
         /// On the Raft write path a QueueOp only takes effect when it
         /// commits, so without these a second caller -- a concurrent open, a
         /// parked one replayed by `onQueueStorageReady`, or the next
-        /// `proposeDeferredSyncPoint` re-running the journal-to-cluster
-        /// state comparison -- would look at an unchanged storage and propose
+        /// `conformToClusterState` re-running the journal-to-cluster state
+        /// comparison -- would look at an unchanged storage and propose
         /// the very same record again.
         int d_pending;
 
@@ -1097,6 +1097,11 @@ class StorageMonitor : public mqbs::StorageMonitor {
     int numPartitions() const;
 
     StorageSp find(const bmqt::Uri& uri) BSLS_KEYWORD_OVERRIDE;
+
+    /// Return the storage of the queue having the specified `uri` on the
+    /// specified `partitionId`, or an empty pointer if there is none.  Safe
+    /// to call from any thread.
+    StorageSp find(const bmqt::Uri& uri, int partitionId) const;
 
     void loadAllStorages(bsl::vector<StorageSp>* result,
                          int partitionId) BSLS_KEYWORD_OVERRIDE;

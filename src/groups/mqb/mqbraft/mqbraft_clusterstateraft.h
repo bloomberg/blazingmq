@@ -40,7 +40,6 @@
 #include <mqbcfg_messages.h>
 #include <mqbi_clusterstatemanager.h>
 #include <mqbnet_cluster.h>
-#include <mqbraft_clusteravailability.h>
 #include <mqbraft_cslraftlog.h>
 #include <mqbraft_raftnode.h>
 
@@ -78,10 +77,11 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
 
     /// Callback invoked (on the cluster dispatcher thread) once per
     /// `dispatchOutput` that changes the CSL leader or applies a
-    /// `LeaderAdvisory` or `partitionPrimaryAdvisory`, with the CSL leader
-    /// (`RaftNode::k_INVALID_NODE_ID` if none) and the CSL term, so the
-    /// orchestrator can act on `ClusterAvailability`.
-    typedef bsl::function<void(int leaderId, bsls::Types::Uint64 term)>
+    /// `LeaderAdvisory` of the current CSL term, with the CSL leader
+    /// (`RaftNode::k_INVALID_NODE_ID` if none), the CSL term, and whether a
+    /// `LeaderAdvisory` of that term was applied.
+    typedef bsl::function<
+        void(int leaderId, bsls::Types::Uint64 term, bool haveCommit)>
         AvailabilityCb;
 
     // PUBLIC CONSTANTS
@@ -89,10 +89,6 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
     /// `transferLeadership` return codes.
     static const int k_TRANSFER_NOT_LEADER     = -1;
     static const int k_TRANSFER_UNKNOWN_TARGET = -2;
-
-    /// `unassignQueue` return code: the advisory's `primaryLeaseId` differs
-    /// from the confirmed leaseId of the partition.
-    static const int k_UNCONFIRMED_LEASE_ID = -3;
 
   private:
     // CLASS-SCOPE CATEGORY
@@ -106,11 +102,6 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
     mqbc::ClusterState*                         d_clusterState_p;
     bdlmt::EventScheduler::RecurringEventHandle d_tickHandle;
     AvailabilityCb                              d_availabilityCb;
-
-    /// Receives the CSL leader and term (`updateElectorInfo`), and the
-    /// leaseIds of each applied `LeaderAdvisory` and
-    /// `partitionPrimaryAdvisory`.  Held, not owned.
-    ClusterAvailability* d_availability_p;
 
     bool              d_isStarted;
     bslma::Allocator* d_allocator_p;
@@ -190,8 +181,8 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
                                  bsls::Types::Uint64  term);
 
     /// Apply a single committed CSL entry to ClusterState.  Return true if
-    /// the entry is a `LeaderAdvisory` or a `partitionPrimaryAdvisory`, whose
-    /// leaseIds are reported to `d_availability_p`.
+    /// the entry is a `LeaderAdvisory` of the current CSL term, which is
+    /// reported through `d_availabilityCb`.
     bool applyCommittedEntry(const LogEntry& entry);
 
     /// Roll over the CSL log: snapshot the committed cluster state into a
@@ -209,29 +200,13 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
     int installLeaderSnapshot();
 
     /// Load into the specified `record` an `e_SNAPSHOT` record holding, as a
-    /// `LeaderAdvisory`, the queues of the specified `state` and the
-    /// specified `partitions`, stamped with the specified `index` and
-    /// `term`.  Return 0 on success and a non-zero value otherwise.
-    int buildSnapshotRecord(
-        bdlbb::Blob*                                           record,
-        const mqbc::ClusterState&                              state,
-        const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions,
-        bsls::Types::Uint64                                    index,
-        bsls::Types::Uint64                                    term);
-
-    /// Load into the specified `partitions` the primary node and leaseId of
-    /// every partition, as data-partition Raft reports them to the cluster
-    /// state, raised to the confirmed primary node and leaseId
-    /// (`ClusterAvailability::raiseToConfirmed`).
-    void loadSnapshotPartitions(
-        bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>* partitions) const;
-
-    /// Report the leaseIds of the specified `partitions` of an applied CSL
-    /// advisory, whose entry has the specified `entryTerm`, to
-    /// `d_availability_p`.
-    void confirmLeaseIds(
-        const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions,
-        bsls::Types::Uint64                                    entryTerm);
+    /// `LeaderAdvisory`, the queues of the specified `state`, stamped with
+    /// the specified `index` and `term`.  The record has no partitions.
+    /// Return 0 on success and a non-zero value otherwise.
+    int buildSnapshotRecord(bdlbb::Blob*              record,
+                            const mqbc::ClusterState& state,
+                            bsls::Types::Uint64       index,
+                            bsls::Types::Uint64       term);
 
     /// Apply the specified `message` to the specified `state`.  A
     /// `LeaderAdvisory` replaces the queues in `state`; `ClusterUtil::apply`
@@ -283,7 +258,6 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
                      mqbc::ClusterState*            clusterState,
                      const mqbcfg::PartitionConfig& partitionConfig,
                      const AvailabilityCb&          availabilityCb,
-                     ClusterAvailability*           availability,
                      bslma::Allocator*              allocator = 0);
 
     ~ClusterStateRaft() BSLS_KEYWORD_OVERRIDE;
@@ -346,22 +320,6 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
     /// THREAD: This method is invoked in the associated cluster's dispatcher
     ///         thread.
     int transferLeadership(int targetNodeId);
-
-    /// If self is the CSL Raft leader and every partition's (primaryNodeId,
-    /// leaseId) is known (per `ClusterState::partitions()`), propose a
-    /// combined `partitionPrimaryAdvisory` capturing every partition's
-    /// (primaryNodeId, leaseId==Raft term) to the CSL Raft.  This is the
-    /// "artificial" advisory that keeps the CSL's recorded leaseId in step
-    /// with the journal (== term) for legacy-broker interoperability, and
-    /// whose commit fires the availability callback with true.  Idempotent:
-    /// re-proposes only when the set of leaseIds has changed since the last
-    /// successful proposal.  A no-op on non-leaders or before the
-    /// preconditions hold.  Called by the orchestrator only after it has
-    /// verified every partition has a locally-known leader.
-    ///
-    /// THREAD: This method is invoked in the associated cluster's
-    ///         dispatcher thread.
-    void maybeIssuePartitionPrimaryAdvisory();
 
     /// Process the queue-assignment `request` received from the specified
     /// `requester` node.  Reply with a failure status if self is not the
