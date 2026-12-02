@@ -647,7 +647,12 @@ ClusterOrchestrator::ClusterOrchestrator(
 , d_clusterState_p(clusterState)
 , d_storageManager_p(0)
 , d_bufferedPrimaryStatusAdvisoryInfosVec(allocator)
-, d_availability(clusterConfig.partitionConfig().numPartitions(), allocator)
+, d_availability(clusterConfig.partitionConfig().numPartitions(),
+                 bdlf::BindUtil::bind(&ClusterOrchestrator::activatePartition,
+                                      this,
+                                      bdlf::PlaceHolders::_1),  // partitionId
+                 bdlf::BindUtil::bind(&ClusterOrchestrator::onAvailable, this),
+                 allocator)
 {
     // executed by *ANY* thread
 
@@ -684,14 +689,14 @@ void ClusterOrchestrator::init(mqbc::ClusterState* clusterState)
                 clusterState,
                 d_clusterConfig.partitionConfig(),
                 // 'ClusterStateRaft' calls this when the CSL leader changes
-                // and when a 'LeaderAdvisory' or 'partitionPrimaryAdvisory'
+                // and when a 'LeaderAdvisory' of the current CSL term
                 // commits.  It calls this on the cluster dispatcher thread.
                 bdlf::BindUtil::bind(
                     &ClusterOrchestrator::onClusterRaftLeadership,
                     this,
                     bdlf::PlaceHolders::_1,   // leaderId
-                    bdlf::PlaceHolders::_2),  // term
-                &d_availability,
+                    bdlf::PlaceHolders::_2,   // term
+                    bdlf::PlaceHolders::_3),  // haveCommit
                 d_allocator_p),
             d_allocator_p);
 
@@ -2176,17 +2181,18 @@ void ClusterOrchestrator::onPartitionPrimaryStatus(int          partitionId,
 }
 
 void ClusterOrchestrator::onClusterRaftLeadership(int                 leaderId,
-                                                  bsls::Types::Uint64 term)
+                                                  bsls::Types::Uint64 term,
+                                                  bool haveCommit)
 {
     BALL_LOG_INFO << d_clusterData_p->identity().description()
                   << ": onClusterRaftLeadership fired, leaderId: " << leaderId
-                  << ", term: " << term;
+                  << ", term: " << term << ", haveCommit: " << haveCommit;
 
     // Called by 'ClusterStateRaft' while it processes its output.  A propose
     // from 'onClusterRaftLeadershipDispatched' does not call this function
     // again in the same stack: 'ClusterStateRaft::dispatchOutput' processes
     // the output of that propose after the output in progress.
-    onClusterRaftLeadershipDispatched(leaderId, term);
+    onClusterRaftLeadershipDispatched(leaderId, term, haveCommit);
 }
 
 void ClusterOrchestrator::onPartitionRaftLeadership(int partitionId,
@@ -2333,46 +2339,25 @@ void ClusterOrchestrator::onPartitionRaftLeadershipDispatched(
         d_clusterData_p->membership().getClusterNodeSession(leaderNode);
     BSLS_ASSERT_SAFE(ns);
 
-    // The primary stays E_PASSIVE until 'd_availability' returns an
-    // 'e_ACTIVATE' action.  This is to make the CSL record the leaseId (the
-    // Raft term) before the partition writes any sync point under that
-    // leaseId (a restart into a legacy broker then never finds the CSL
-    // behind the journal).
+    // The primary stays E_PASSIVE until 'd_availability' activates the
+    // partition ('mqbraft::ClusterAvailability::evaluate').
     d_clusterState_p->setPartitionPrimary(partitionId, leaseId, ns);
 
     if (haveCommit) {
         // Not a leadership change: the primary, leaseId, and status are
         // already recorded, and this node has applied the first sync point
         // under this leaseId.
-        if (leaderNode == selfNode) {
-            // 1. After this sync point commits, which applies the records
-            //    inherited from earlier terms.  This is to avoid
-            //    'conformToClusterState' missing a queue those records create
-            //    (the queue has no storage until the records are applied).
-            // 2. Before 'performPartitionAction' activates the partition, so
-            //    the corrections reach the partition's thread ahead of any
-            //    open request served after the activation.
-            d_partitionRaftManager_mp->conformToClusterState(partitionId);
-        }
-        performPartitionAction(partitionId,
-                               d_availability.onSyncPointApplied(partitionId,
-                                                                 leaseId));
-        return;  // RETURN
+        d_availability.onSyncPointApplied(partitionId, leaseId);
     }
+    else {
+        d_clusterState_p->setPartitionPrimaryStatus(
+            partitionId,
+            bmqp_ctrlmsg::PrimaryStatus::E_PASSIVE);
 
-    d_clusterState_p->setPartitionPrimaryStatus(
-        partitionId,
-        bmqp_ctrlmsg::PrimaryStatus::E_PASSIVE);
-
-    const mqbraft::ClusterAvailability::Action::Enum action =
         d_availability.onPartitionPrimary(partitionId,
                                           leaseId,
                                           leaderNode == selfNode);
-
-    if (d_availability.needsAdvisory()) {
-        proposePartitionPrimaryAdvisory();
     }
-    performPartitionAction(partitionId, action);
 }
 
 void ClusterOrchestrator::onQueuesConvertedToRemote(int          partitionId,
@@ -2398,51 +2383,7 @@ void ClusterOrchestrator::onQueuesConvertedToRemoteDispatched(
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
 
-    performPartitionAction(
-        partitionId,
-        d_availability.onQueuesConvertedToRemote(partitionId, leaseId));
-}
-
-void ClusterOrchestrator::proposePartitionPrimaryAdvisory()
-{
-    // executed by the cluster *DISPATCHER* thread
-
-    BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
-    BSLS_ASSERT_SAFE(d_clusterStateRaft_mp);
-
-    const mqbc::ClusterState::PartitionsInfo& partitions =
-        d_clusterState_p->partitions();
-
-    // Each partition's leaseId is its Raft term.
-    bmqp_ctrlmsg::ClusterMessage            clusterMessage(d_allocator_p);
-    bmqp_ctrlmsg::PartitionPrimaryAdvisory& adv =
-        clusterMessage.choice().makePartitionPrimaryAdvisory();
-    adv.sequenceNumber().electorTerm() = d_clusterStateRaft_mp->currentTerm();
-    adv.sequenceNumber().sequenceNumber() = 0;
-    adv.partitions().reserve(partitions.size());
-    for (size_t pid = 0; pid < partitions.size(); ++pid) {
-        bmqp_ctrlmsg::PartitionPrimaryInfo pmi;
-        pmi.partitionId()    = static_cast<int>(pid);
-        pmi.primaryNodeId()  = partitions[pid].primaryNodeId();
-        pmi.primaryLeaseId() = partitions[pid].primaryLeaseId();
-        adv.partitions().push_back(pmi);
-    }
-
-    BALL_LOG_INFO
-        << d_clusterData_p->identity().description()
-        << ": CSL leader publishing artificial partitionPrimaryAdvisory "
-        << "for " << adv.partitions().size()
-        << " partition(s) to keep the CSL leaseIds in step with the "
-        << "journal (term) for legacy interoperability: " << adv;
-
-    int rc = d_clusterStateRaft_mp->propose(clusterMessage);
-    if (0 != rc) {
-        BALL_LOG_WARN
-            << d_clusterData_p->identity().description()
-            << ": failed to propose artificial partitionPrimaryAdvisory"
-            << ", rc: " << rc << ". Will retry when a partition leaseId "
-            << "changes or this node becomes the CSL leader again.";
-    }
+    d_availability.onQueuesConvertedToRemote(partitionId, leaseId);
 }
 
 void ClusterOrchestrator::onQueueStorageReady(int              partitionId,
@@ -2457,7 +2398,8 @@ void ClusterOrchestrator::onQueueStorageReady(int              partitionId,
 
 void ClusterOrchestrator::onClusterRaftLeadershipDispatched(
     int                 leaderId,
-    bsls::Types::Uint64 term)
+    bsls::Types::Uint64 term,
+    bool                haveCommit)
 {
     // executed by the cluster *DISPATCHER* thread
 
@@ -2466,6 +2408,17 @@ void ClusterOrchestrator::onClusterRaftLeadershipDispatched(
     BSLS_ASSERT_SAFE(d_clusterStateRaft_mp);
 
     mqbc::ElectorInfo& electorInfo = d_clusterData_p->electorInfo();
+
+    // Take the CSL leader from 'ElectorInfo'
+    // ('ClusterStateRaft::updateElectorInfo').  This is to avoid recording a
+    // leader whose node 'updateElectorInfo' could not resolve.
+    d_availability.onCslLeader(electorInfo.leaderNode() &&
+                                   electorInfo.electorTerm() == term,
+                               term);
+    if (haveCommit) {
+        d_availability.onLeaderAdvisoryApplied();
+    }
+
     if (d_availability.isCslCaughtUp() && electorInfo.leaderNode() &&
         electorInfo.leaderNodeId() == leaderId &&
         electorInfo.electorTerm() == term &&
@@ -2479,13 +2432,7 @@ void ClusterOrchestrator::onClusterRaftLeadershipDispatched(
 
     if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
         d_clusterData_p->membership().selfNodeStatus()) {
-        return;  // RETURN (shutting down; do not propose new CSL entries)
-    }
-
-    if (d_availability.needsAdvisory()) {
-        // The advisory's commit confirms each partition's leaseId
-        // ('mqbraft::ClusterAvailability::onLeaseIdsConfirmed').
-        proposePartitionPrimaryAdvisory();
+        return;  // RETURN (shutting down; do not activate partitions)
     }
 
     if (!d_availability.isCslCaughtUp()) {
@@ -2493,26 +2440,12 @@ void ClusterOrchestrator::onClusterRaftLeadershipDispatched(
         return;  // RETURN
     }
 
-    // A CSL event changes facts every partition depends on: whether the CSL
-    // state is caught up, and the confirmed leaseIds.
-    for (size_t pid = 0; pid < d_clusterState_p->partitions().size(); ++pid) {
-        const int partitionId = static_cast<int>(pid);
-        performPartitionAction(partitionId,
-                               d_availability.evaluatePartition(partitionId));
-    }
-
-    if (d_availability.becomeAvailable()) {
-        BALL_LOG_INFO << d_clusterData_p->identity().description()
-                      << ": all partitions confirmed via the CSL advisory. "
-                      << "Transitioning to AVAILABLE.";
-
-        transitionToAvailable();
-    }
+    // A CSL event changes a fact every partition depends on: whether the CSL
+    // state is caught up.
+    d_availability.evaluate();
 }
 
-void ClusterOrchestrator::performPartitionAction(
-    int                                        partitionId,
-    mqbraft::ClusterAvailability::Action::Enum action)
+void ClusterOrchestrator::activatePartition(int partitionId)
 {
     // executed by the cluster *DISPATCHER* thread
 
@@ -2520,42 +2453,43 @@ void ClusterOrchestrator::performPartitionAction(
     BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
     BSLS_ASSERT_SAFE(d_partitionRaftManager_mp);
 
-    typedef mqbraft::ClusterAvailability::Action Action;
-
-    switch (action) {
-    case Action::e_NONE: break;
-    case Action::e_REQUEST_SYNC_POINT: {
-        // The CSL has committed the leaseId, so this node, as the primary,
-        // proposes the deferred sync point: the first journal record under
-        // the leaseId.
-        d_partitionRaftManager_mp->proposeDeferredSyncPoint(partitionId);
-    } break;
-    case Action::e_ACTIVATE:
-    case Action::e_ACTIVATE_AND_BECOME_AVAILABLE: {
-        d_clusterState_p->setPartitionPrimaryStatus(
-            partitionId,
-            bmqp_ctrlmsg::PrimaryStatus::E_ACTIVE);
-
-        // Retries open and reopen requests buffered while this partition had
-        // no E_ACTIVE primary, and points this partition's queues at the new
-        // primary.  In legacy and FSM mode, 'd_stateManager_mp' makes this
-        // call (see 'setAfterPartitionPrimaryAssignmentCb' in 'init').  Raft
-        // mode has no 'd_stateManager_mp'.
-        d_queueHelper.afterPartitionPrimaryAssignment(
-            partitionId,
-            d_clusterState_p->partition(partitionId).primaryNode(),
-            bmqp_ctrlmsg::PrimaryStatus::E_ACTIVE);
-
-        if (Action::e_ACTIVATE_AND_BECOME_AVAILABLE == action) {
-            BALL_LOG_INFO << d_clusterData_p->identity().description()
-                          << ": all partitions confirmed via the CSL "
-                          << "advisory. Transitioning to AVAILABLE.";
-
-            transitionToAvailable();
-        }
-    } break;
-    default: BSLS_ASSERT_SAFE(false && "Unknown action");
+    if (d_clusterState_p->isSelfPrimary(partitionId)) {
+        // 1. After the CSL state and the partition are caught up.  This is to
+        //    avoid 'conformToClusterState' missing a queue that the records
+        //    inherited from earlier terms create (the queue has no storage
+        //    until the records are applied).
+        // 2. Before 'afterPartitionPrimaryAssignment', so the corrections
+        //    reach the partition's thread ahead of any open request served
+        //    after the activation.
+        d_partitionRaftManager_mp->conformToClusterState(partitionId);
     }
+
+    d_clusterState_p->setPartitionPrimaryStatus(
+        partitionId,
+        bmqp_ctrlmsg::PrimaryStatus::E_ACTIVE);
+
+    // Retries open and reopen requests buffered while this partition had no
+    // E_ACTIVE primary, and points this partition's queues at the new
+    // primary.  In legacy and FSM mode, 'd_stateManager_mp' makes this call
+    // (see 'setAfterPartitionPrimaryAssignmentCb' in 'init').  Raft mode has
+    // no 'd_stateManager_mp'.
+    d_queueHelper.afterPartitionPrimaryAssignment(
+        partitionId,
+        d_clusterState_p->partition(partitionId).primaryNode(),
+        bmqp_ctrlmsg::PrimaryStatus::E_ACTIVE);
+}
+
+void ClusterOrchestrator::onAvailable()
+{
+    // executed by the cluster *DISPATCHER* thread
+
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
+
+    BALL_LOG_INFO << d_clusterData_p->identity().description()
+                  << ": all partitions active. Transitioning to AVAILABLE.";
+
+    transitionToAvailable();
 }
 
 void ClusterOrchestrator::processBufferedPrimaryStatusAdvisories(

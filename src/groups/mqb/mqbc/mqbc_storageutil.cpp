@@ -4405,6 +4405,23 @@ StorageMonitor::StorageSp StorageMonitor::find(const bmqt::Uri& uri)
     return StorageSp();
 }
 
+StorageMonitor::StorageSp StorageMonitor::find(const bmqt::Uri& uri,
+                                               int partitionId) const
+{
+    BSLS_ASSERT_SAFE(0 <= partitionId &&
+                     partitionId < static_cast<int>(d_storages.size()));
+
+    bslmt::LockGuard<bslmt::Mutex> guard(
+        d_storageLockVec[partitionId].get());  // LOCK
+
+    StorageSpMap::const_iterator cit = d_storages[partitionId].find(uri);
+    if (cit == d_storages[partitionId].end()) {
+        return StorageSp();  // RETURN
+    }
+
+    return cit->second.d_storage_sp;
+}
+
 void StorageMonitor::loadAllStorages(bsl::vector<StorageSp>* result,
                                      int                     partitionId)
 {

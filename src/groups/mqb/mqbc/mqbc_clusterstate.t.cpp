@@ -164,7 +164,13 @@ int main(int argc, char* argv[])
 
     switch (guard.testCase()) {
     case 0:
-    case 2: test2_clearQueues(); break;
+    case 2:
+        // 'bmqu::TempDirectory' copies a 'bsl::string' with the default
+        // allocator inside 'bdls::FilesystemUtil::createTemporaryDirectory'
+        // ('bdls_filesystemutil.cpp', 'u_createTemporaryDirectory').
+        guard.disableDefaultAllocatorCheck();
+        test2_clearQueues();
+        break;
     case 1: test1_partitionIdExtractor(); break;
     default: guard.caseNotFound(); break;
     }

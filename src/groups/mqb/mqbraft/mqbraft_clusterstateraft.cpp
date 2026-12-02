@@ -83,29 +83,6 @@ RaftNodeConfig makeRaftConfig(const mqbc::ClusterData& clusterData,
     return config;
 }
 
-/// Replace the primary node and leaseId of each of the specified
-/// `partitions` with those in the specified `from` when the leaseId in
-/// `from` is higher.
-void raiseLeaseIds(bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>* partitions,
-                   const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& from)
-{
-    for (bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>::const_iterator it =
-             from.cbegin();
-         it != from.cend();
-         ++it) {
-        const int pid = it->partitionId();
-        if (pid < 0 || pid >= static_cast<int>(partitions->size())) {
-            continue;  // CONTINUE
-        }
-
-        bmqp_ctrlmsg::PartitionPrimaryInfo& info = (*partitions)[pid];
-        if (it->primaryLeaseId() > info.primaryLeaseId()) {
-            info.primaryLeaseId() = it->primaryLeaseId();
-            info.primaryNodeId()  = it->primaryNodeId();
-        }
-    }
-}
-
 }  // close unnamed namespace
 
 // ======================
@@ -118,7 +95,6 @@ ClusterStateRaft::ClusterStateRaft(
     mqbc::ClusterState*            clusterState,
     const mqbcfg::PartitionConfig& partitionConfig,
     const AvailabilityCb&          availabilityCb,
-    ClusterAvailability*           availability,
     bslma::Allocator*              allocator)
 : d_partitionConfig(partitionConfig, allocator)
 , d_cslLog_mp()
@@ -127,7 +103,6 @@ ClusterStateRaft::ClusterStateRaft(
 , d_clusterState_p(clusterState)
 , d_tickHandle()
 , d_availabilityCb(bsl::allocator_arg, allocator, availabilityCb)
-, d_availability_p(availability)
 , d_isStarted(false)
 , d_allocator_p(bslma::Default::allocator(allocator))
 , d_persistentStatePath(d_allocator_p)
@@ -136,7 +111,6 @@ ClusterStateRaft::ClusterStateRaft(
     BSLS_ASSERT_SAFE(clusterData);
     BSLS_ASSERT_SAFE(clusterState);
     BSLS_ASSERT_SAFE(availabilityCb);
-    BSLS_ASSERT_SAFE(availability);
 }
 
 ClusterStateRaft::~ClusterStateRaft()
@@ -280,25 +254,28 @@ void ClusterStateRaft::dispatchOutput(RaftNodeOutput* output)
         updateElectorInfo();
     }
 
-    bool hasAdvisory = false;
+    bool haveCommit = false;
     for (bsl::vector<LogEntry>::size_type i = 0;
          i < output->d_committed.size();
          ++i) {
-        hasAdvisory |= applyCommittedEntry(output->d_committed[i]);
+        haveCommit |= applyCommittedEntry(output->d_committed[i]);
     }
 
     // The CSL leader's first current-term entry is its snapshot
     // ('installLeaderSnapshot', above); applying the snapshot applies the
     // inherited backlog (Raft 5.4.2), which makes the CSL state caught up.
-    // The orchestrator's 'partitionPrimaryAdvisory' records partition
-    // leaseIds that change after the snapshot.
     //
     // Notify the orchestrator once, after both the leadership change and the
-    // advisories applied.  Other entry commits (queue assignments, app
-    // updates, ...) do not notify.
-    if (output->d_leaderChanged || hasAdvisory) {
+    // 'LeaderAdvisory' applied, in the same call as 'updateElectorInfo'.
+    // This is to avoid an event dispatched to the cluster thread in between
+    // reading, from 'ClusterAvailability', the CSL leader and term of the
+    // previous term (marking a partition active while 'ElectorInfo' has no
+    // active leader).  Other entry commits (queue assignments, app updates,
+    // ...) do not notify.
+    if (output->d_leaderChanged || haveCommit) {
         d_availabilityCb(d_raftNode_mp->leaderId(),
-                         d_raftNode_mp->currentTerm());
+                         d_raftNode_mp->currentTerm(),
+                         haveCommit);
     }
 }
 
@@ -509,31 +486,22 @@ bool ClusterStateRaft::applyCommittedEntry(const LogEntry& entry)
         return isAdvisory;  // RETURN
     }
 
-    if (clusterMessage.choice().selectionId() ==
-        bmqp_ctrlmsg::ClusterMessageChoice::
-            SELECTION_ID_PARTITION_PRIMARY_ADVISORY) {
-        // Don't apply to ClusterState: 'ClusterUtil::apply' ->
-        // 'applyPartitionPrimary' is a no-op under Raft ('isRaftEnabled()'
-        // early-return).  'ClusterAvailability::evaluatePartition' waits
-        // until these leaseIds are confirmed.
-        confirmLeaseIds(
-            clusterMessage.choice().partitionPrimaryAdvisory().partitions(),
-            entry.d_term);
-        isAdvisory = true;
+    if (clusterMessage.choice().isPartitionPrimaryAdvisoryValue()) {
+        // A record legacy wrote.  Data-partition Raft, not the CSL, owns the
+        // partition primaries and leaseIds, so there is nothing to apply.
+        return isAdvisory;  // RETURN
     }
-    else {
-        applyToState(d_clusterState_p, clusterMessage);
 
-        // A current-term 'LeaderAdvisory' is the leader's snapshot
-        // ('installLeaderSnapshot'), its first entry in the term: committing
-        // the snapshot applies every entry before the snapshot (Raft 5.4.2).
-        // Its partitions are the leaseIds the leader knew then.
-        if (clusterMessage.choice().isLeaderAdvisoryValue()) {
-            confirmLeaseIds(
-                clusterMessage.choice().leaderAdvisory().partitions(),
-                entry.d_term);
-            isAdvisory = true;
-        }
+    applyToState(d_clusterState_p, clusterMessage);
+
+    // A current-term 'LeaderAdvisory' is the leader's snapshot
+    // ('installLeaderSnapshot'), its first entry in the term: committing the
+    // snapshot applies every entry before the snapshot (Raft 5.4.2).  An
+    // entry of an earlier term is not reported: applying it does not apply
+    // every entry of the current term.
+    if (clusterMessage.choice().isLeaderAdvisoryValue() &&
+        entry.d_term == d_raftNode_mp->currentTerm()) {
+        isAdvisory = true;
     }
 
     BALL_LOG_INFO << "Applied committed CSL entry at term " << entry.d_term
@@ -689,9 +657,6 @@ void ClusterStateRaft::updateElectorInfo()
             d_raftNode_mp->currentTerm(),
             0,
             mqbc::ElectorInfoLeaderStatus::e_UNDEFINED);
-        d_availability_p->onCslLeader(false,
-                                      false,
-                                      d_raftNode_mp->currentTerm());
 
         return;  // RETURN
     }
@@ -732,15 +697,6 @@ void ClusterStateRaft::updateElectorInfo()
         d_raftNode_mp->currentTerm(),
         leaderNode,
         mqbc::ElectorInfoLeaderStatus::e_PASSIVE);
-
-    // Together with 'ElectorInfo'.  This is to avoid an event already
-    // dispatched to the cluster thread reading the CSL leader and term of the
-    // previous term from 'ClusterAvailability' (marking a partition active
-    // while 'ElectorInfo' has no active leader).
-    d_availability_p->onCslLeader(
-        true,
-        leaderId == d_clusterData_p->membership().selfNode()->nodeId(),
-        d_raftNode_mp->currentTerm());
 }
 
 // MANIPULATORS
@@ -1261,14 +1217,10 @@ int ClusterStateRaft::rolloverCsl()
     // a 'LeaderAdvisory'.  This mirrors legacy
     // 'IncoreClusterStateLedger::onLogRolloverCb', which each node writes
     // locally on its own rollover (never broadcast).
-    bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo> partitions(d_allocator_p);
-    loadSnapshotPartitions(&partitions);
-
     bsl::shared_ptr<bdlbb::Blob> snapshotRecord =
         d_clusterData_p->blobSpPool().getObject();
     int rc = buildSnapshotRecord(snapshotRecord.get(),
                                  *d_clusterState_p,
-                                 partitions,
                                  compactIndex,
                                  compactTerm);
     if (rc != 0) {
@@ -1355,14 +1307,6 @@ int ClusterStateRaft::installLeaderSnapshot()
                              true,  // isTemporary
                              d_allocator_p);
 
-    // The snapshot carries the highest leaseId of each partition in the log,
-    // committed or not.  This is to avoid publishing a leaseId lower than a
-    // leaseId the CSL has confirmed, when self has not applied that
-    // confirmation (accepting a 'QueueUnassignmentRequest' from an old
-    // primary).
-    bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo> partitions(d_allocator_p);
-    loadSnapshotPartitions(&partitions);
-
     for (bsl::vector<LogEntry>::const_iterator it = entries.begin();
          it != entries.end();
          ++it) {
@@ -1375,19 +1319,9 @@ int ClusterStateRaft::installLeaderSnapshot()
             return -2;  // RETURN
         }
 
-        if (message.choice().isPartitionPrimaryAdvisoryValue()) {
-            raiseLeaseIds(
-                &partitions,
-                message.choice().partitionPrimaryAdvisory().partitions());
-            continue;  // CONTINUE
-        }
-        if (message.choice().isLeaderAdvisoryValue()) {
-            raiseLeaseIds(&partitions,
-                          message.choice().leaderAdvisory().partitions());
-        }
-
         // Does not change the queues: see 'applyCommittedEntry'.
-        if (message.choice().isLeaderAdvisoryCommitValue()) {
+        if (message.choice().isPartitionPrimaryAdvisoryValue() ||
+            message.choice().isLeaderAdvisoryCommitValue()) {
             continue;  // CONTINUE
         }
 
@@ -1399,7 +1333,7 @@ int ClusterStateRaft::installLeaderSnapshot()
 
     bsl::shared_ptr<bdlbb::Blob> record =
         d_clusterData_p->blobSpPool().getObject();
-    int rc = buildSnapshotRecord(record.get(), state, partitions, index, term);
+    int rc = buildSnapshotRecord(record.get(), state, index, term);
     if (rc != 0) {
         BALL_LOG_ERROR << "Failed to build the leader snapshot, rc=" << rc;
         return rc;  // RETURN
@@ -1441,12 +1375,10 @@ int ClusterStateRaft::installLeaderSnapshot()
     return 0;
 }
 
-int ClusterStateRaft::buildSnapshotRecord(
-    bdlbb::Blob*                                           record,
-    const mqbc::ClusterState&                              state,
-    const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions,
-    bsls::Types::Uint64                                    index,
-    bsls::Types::Uint64                                    term)
+int ClusterStateRaft::buildSnapshotRecord(bdlbb::Blob*              record,
+                                          const mqbc::ClusterState& state,
+                                          bsls::Types::Uint64       index,
+                                          bsls::Types::Uint64       term)
 {
     BSLS_ASSERT_SAFE(record);
 
@@ -1455,7 +1387,6 @@ int ClusterStateRaft::buildSnapshotRecord(
         clusterMessage.choice().makeLeaderAdvisory();
     advisory.sequenceNumber().electorTerm()    = term;
     advisory.sequenceNumber().sequenceNumber() = index;
-    advisory.partitions()                      = partitions;
     mqbc::ClusterUtil::loadQueuesInfo(&advisory.queues(), state);
 
     return mqbc::ClusterStateLedgerUtil::appendRecord(
@@ -1465,31 +1396,6 @@ int ClusterStateRaft::buildSnapshotRecord(
         0,  // timestamp
         mqbc::ClusterStateRecordType::e_SNAPSHOT,
         d_allocator_p);
-}
-
-void ClusterStateRaft::loadSnapshotPartitions(
-    bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>* partitions) const
-{
-    BSLS_ASSERT_SAFE(partitions);
-
-    partitions->clear();
-    mqbc::ClusterUtil::loadPartitionsInfo(partitions, *d_clusterState_p);
-    d_availability_p->raiseToConfirmed(partitions);
-}
-
-void ClusterStateRaft::confirmLeaseIds(
-    const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions,
-    bsls::Types::Uint64                                    entryTerm)
-{
-    // Under Raft the data-partition Raft, not the CSL, owns partition
-    // primary/leaseId.  The orchestrator declares a partition ready only once
-    // two leaseIds agree: the one a CSL advisory committed, and the one
-    // observed locally from data-partition Raft leadership ('primaryLeaseId').
-    // They come over two Raft groups, arriving in either order, so the
-    // committed one is kept apart ('ClusterAvailability').
-    d_availability_p->onLeaseIdsConfirmed(partitions,
-                                          entryTerm,
-                                          d_raftNode_mp->currentTerm());
 }
 
 void ClusterStateRaft::applyToState(
@@ -1807,20 +1713,6 @@ void ClusterStateRaft::processQueueAssignmentRequest(
 int ClusterStateRaft::unassignQueue(
     const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory)
 {
-    const unsigned int confirmedLeaseId = d_availability_p->confirmedLeaseId(
-        advisory.partitionId());
-    if (advisory.primaryLeaseId() != confirmedLeaseId) {
-        // The advisory carries self's leaseId for the partition.  Self is
-        // behind on the partition, or the CSL has not confirmed the leaseId
-        // yet.  This is to avoid unassigning a queue that a newer primary
-        // serves (deleting the queue storage).
-        BALL_LOG_WARN << d_clusterData_p->identity().description()
-                      << ": Not proposing queue unassignment advisory: "
-                      << advisory << ": confirmed leaseId of partition "
-                      << advisory.partitionId() << " is " << confirmedLeaseId;
-        return k_UNCONFIRMED_LEASE_ID;  // RETURN
-    }
-
     bmqp_ctrlmsg::ClusterMessage msg(d_allocator_p);
     msg.choice().makeQueueUnAssignmentAdvisory() = advisory;
 

@@ -197,7 +197,6 @@ PartitionRaft::PartitionRaft(unsigned int partitionId,
 , d_deferred(d_allocator_p)
 , d_isRolloverPending(false)
 , d_reportedSyncPointTerm(0)
-, d_needsBecomeLeaderSyncPoint(false)
 , d_leadershipCb(leadershipCb)
 , d_canShutdown(false)
 , d_stopResponseWaits(d_allocator_p)
@@ -475,14 +474,9 @@ void PartitionRaft::dispatchOutput(RaftNodeOutput* output)
             }
         }
 
-        // Set 'd_needsBecomeLeaderSyncPoint' if this node is the leader.  The
-        // become-leader sync point is not proposed here: the sync point waits
-        // until the CSL commits this leaseId (the term), and the cluster then
-        // calls 'proposeDeferredSyncPoint'.  'd_needsBecomeLeaderSyncPoint'
-        // cannot be inferred from 'lastTerm() == currentTerm()': applying
-        // earlier entries can propose current-term records (per-app purge
-        // DELETIONs) before this sync point.
-        d_needsBecomeLeaderSyncPoint = isLeader();
+        if (isLeader()) {
+            proposeBecomeLeaderSyncPoint();
+        }
 
         // Ahead of 'd_leadershipCb'.  This is to avoid the cluster thread,
         // acting on the new leadership, reading a 'StorageMonitor' Awaiting
@@ -640,14 +634,11 @@ void PartitionRaft::postDispatch(RaftNodeOutput* output, bool hadRollover)
 {
     // executed by the partition *DISPATCHER* thread
 
-    // A leader holds the DELETIONs the apply loop deferred until it has
-    // applied its become-leader sync point:
-    // 1. That sync point is proposed only after the cluster state has this
-    //    leaseId.  This is to avoid a DELETION under a leaseId the cluster
-    //    state may not have.
-    // 2. Applying that sync point applies every entry before it, including
-    //    the previous leader's DELETIONs.  A held DELETION whose message is
-    //    gone is dropped.  This is to avoid a second DELETION per message.
+    // A leader holds the DELETIONs the apply loop deferred until the leader
+    // has applied its become-leader sync point.  Applying that sync point
+    // applies every entry before the sync point, including the previous
+    // leader's DELETIONs.  A held DELETION whose message is gone is dropped.
+    // This is to avoid a second DELETION per message.
     // A node that is not the leader proposes them at once: 'propose' holds
     // them, and 'repostHeldProposals' drops them.
     const bool isSyncPointApplied = d_reportedSyncPointTerm ==
@@ -871,8 +862,8 @@ void PartitionRaft::applyCommittedEntry(const LogEntry&    entry,
         // Report the first sync point committed under the current term.
         // Applying it means this node, leader or replica, has applied every
         // entry before it, including those inherited from earlier terms.
-        // 'ClusterAvailability::evaluatePartition' waits until this node
-        // reports the sync point.
+        // On the leader, 'ClusterAvailability::evaluate' waits until this
+        // node reports the sync point.
         d_reportedSyncPointTerm = entry.d_term;
 
         d_leadershipCb(d_partitionId,
@@ -1626,22 +1617,13 @@ int PartitionRaft::propose(const bsl::shared_ptr<mqbs::Proposal>& pw)
     return 0;
 }
 
-void PartitionRaft::proposeDeferredSyncPoint()
+void PartitionRaft::proposeBecomeLeaderSyncPoint()
 {
     // executed by the partition *DISPATCHER* thread
     BSLS_ASSERT_SAFE(d_fileStore_sp->inDispatcherThread());
 
-    // 'd_needsBecomeLeaderSyncPoint' is set on each leadership change and
-    // cleared here.
-    if (!isLeader() || !d_needsBecomeLeaderSyncPoint) {
-        return;  // RETURN
-    }
-
-    d_needsBecomeLeaderSyncPoint = false;
-
     BALL_LOG_INFO << "Partition [" << d_partitionId
-                  << "] writing deferred become-leader sync point (partition "
-                  << "activated; CSL advisory for its leaseId has committed).";
+                  << "] writing become-leader sync point.";
 
     proposeSyncPoint();
 
@@ -1668,10 +1650,7 @@ void PartitionRaft::proposeShutdownSyncPoint()
     // executed by the partition *DISPATCHER* thread
     BSLS_ASSERT_SAFE(d_fileStore_sp->inDispatcherThread());
 
-    // Skip before the become-leader sync point: the CSL may not have this
-    // leaseId yet.  This is to avoid a sync point that stops a restart into
-    // legacy ('e_STORAGE_OUT_OF_SYNC').
-    if (!isLeader() || d_needsBecomeLeaderSyncPoint) {
+    if (!isLeader()) {
         return;  // RETURN
     }
 
@@ -1687,10 +1666,8 @@ void PartitionRaft::onPeerNodeStopping(int                      peerId,
     // executed by the partition *DISPATCHER* thread
     BSLS_ASSERT_SAFE(d_fileStore_sp->inDispatcherThread());
 
-    // Skip before the become-leader sync point, as in
-    // 'proposeShutdownSyncPoint'.  Releasing 'stopContext' lets the
-    // StopResponse go out.
-    if (!isLeader() || d_needsBecomeLeaderSyncPoint) {
+    if (!isLeader()) {
+        // Releasing 'stopContext' lets the StopResponse go out.
         return;  // RETURN
     }
 
@@ -2609,13 +2586,6 @@ void PartitionRaft::onPurgeComplete()
         d_fileStore_sp->setAvailabilityStatus(true);
     }
 
-    if (d_needsBecomeLeaderSyncPoint) {
-        // An 'e_ROLLOVER' proposed now would be written under a leaseId the
-        // cluster state may not have.  The become-leader sync point goes
-        // through 'propose', which calls 'rolloverIfNeeded'.
-        return;  // RETURN
-    }
-
     rolloverIfNeeded(0, 0);
 }
 
@@ -2730,8 +2700,7 @@ bool PartitionRaft::isLeader() const
 
 bool PartitionRaft::isLeadershipStable() const
 {
-    return !d_raftNode_mp->isTransferringLeadership() &&
-           !d_needsBecomeLeaderSyncPoint;
+    return !d_raftNode_mp->isTransferringLeadership();
 }
 
 int PartitionRaft::leaderId() const
