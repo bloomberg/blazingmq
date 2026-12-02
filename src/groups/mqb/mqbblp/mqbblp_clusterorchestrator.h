@@ -287,44 +287,42 @@ class ClusterOrchestrator {
     void onQueuesConvertedToRemoteDispatched(int          partitionId,
                                              unsigned int leaseId);
 
-    /// Propose a `partitionPrimaryAdvisory` listing every partition's
-    /// primary and leaseId (the partition's Raft term).  The advisory keeps
-    /// the CSL's leaseIds in step with the journal, so that a legacy broker
-    /// can recover.  Raft mode only.
-    ///
-    /// THREAD: This method is invoked in the associated cluster's
-    ///         dispatcher thread.
-    void proposePartitionPrimaryAdvisory();
-
     /// Act on a CSL event with the specified `leaderId` as the CSL leader at
-    /// the specified `term`:
+    /// the specified `term`; the specified `haveCommit` tells whether a
+    /// `LeaderAdvisory` of `term` was applied:
     ///
-    /// 1. if the CSL state is caught up, mark the CSL leader `e_ACTIVE` in
+    /// 1. record the CSL leader and term, and the `LeaderAdvisory`, in
+    ///    `d_availability`;
+    /// 2. if the CSL state is caught up, mark the CSL leader `e_ACTIVE` in
     ///    `ElectorInfo`;
-    /// 2. propose the `partitionPrimaryAdvisory` if `d_availability` needs
-    ///    the advisory;
-    /// 3. if the CSL state is caught up, perform the action `d_availability`
-    ///    returns for each partition.
-    ///
-    /// `ClusterStateRaft` has already reported the CSL leader and term to
-    /// `d_availability`.
+    /// 3. if the CSL state is caught up, evaluate every partition
+    ///    (`d_availability.evaluate`).
     ///
     /// Raft mode only.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
     void onClusterRaftLeadershipDispatched(int                 leaderId,
-                                           bsls::Types::Uint64 term);
+                                           bsls::Types::Uint64 term,
+                                           bool                haveCommit);
 
-    /// Perform the specified `action` for the specified `partitionId`: ask
-    /// for the deferred sync point, or mark the partition `E_ACTIVE` and
-    /// possibly transition self to `E_AVAILABLE`.  Raft mode only.
+    /// Activate the specified `partitionId`: if self is the primary, conform
+    /// the partition to the cluster state
+    /// (`PartitionRaftManager::conformToClusterState`), then mark the
+    /// partition `E_ACTIVE`.  Called by `d_availability`
+    /// (`mqbraft::ClusterAvailability::ActivateCb`).  Raft mode only.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
-    void
-    performPartitionAction(int partitionId,
-                           mqbraft::ClusterAvailability::Action::Enum action);
+    void activatePartition(int partitionId);
+
+    /// Transition self to `E_AVAILABLE`.  Called by `d_availability` the
+    /// first time every partition is active
+    /// (`mqbraft::ClusterAvailability::AvailableCb`).  Raft mode only.
+    ///
+    /// THREAD: This method is invoked in the associated cluster's
+    ///         dispatcher thread.
+    void onAvailable();
 
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
@@ -654,14 +652,17 @@ class ClusterOrchestrator {
                                    bsls::Types::Uint64 term,
                                    bool                haveCommit);
 
-    /// Signal a CSL event: the CSL leader changed, or a `LeaderAdvisory` or
-    /// `partitionPrimaryAdvisory` was applied.  The CSL leader is the
-    /// specified `leaderId` (or `RaftNode::k_INVALID_NODE_ID` if none) at the
-    /// specified `term`.  Wired as `ClusterStateRaft`'s availability callback
-    /// (Raft-mode only).
+    /// Signal a CSL event: the CSL leader changed, or a `LeaderAdvisory` of
+    /// the current CSL term was applied.  The CSL leader is the specified
+    /// `leaderId` (or `RaftNode::k_INVALID_NODE_ID` if none) at the specified
+    /// `term`; the specified `haveCommit` tells whether a `LeaderAdvisory` of
+    /// `term` was applied.  Wired as `ClusterStateRaft`'s availability
+    /// callback (Raft-mode only).
     ///
     /// THREAD: Executed by the cluster dispatcher thread.
-    void onClusterRaftLeadership(int leaderId, bsls::Types::Uint64 term);
+    void onClusterRaftLeadership(int                 leaderId,
+                                 bsls::Types::Uint64 term,
+                                 bool                haveCommit);
 
     /// Re-check readiness of any queue-open locally parked on the storage/app
     /// for the specified `uri` on the specified `partitionId` becoming

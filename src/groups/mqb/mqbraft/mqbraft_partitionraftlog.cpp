@@ -572,8 +572,8 @@ void PartitionRaftLog::rollover(bsls::Types::Uint64 rolloverIndex)
     // the inherited, still-uncommitted 'e_ROLLOVER' and commit it via a
     // current-term entry appended above it (the become-leader sync point).
     // Leader-side rollover-pending buffering (see
-    // 'PartitionRaft::proposeDeferredSyncPoint') bounds those to journal-op
-    // sync points, which are rewritten into the new file below.
+    // 'PartitionRaft::proposeBecomeLeaderSyncPoint') bounds those to
+    // journal-op sync points, which are rewritten into the new file below.
     const bsls::Types::Uint64 prefixCount = rolloverIndex - d_frontIndex + 1;
     BSLS_ASSERT_SAFE(prefixCount >= 1 && prefixCount <= d_index.size());
 
