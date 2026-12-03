@@ -36,7 +36,7 @@ DummySession::DummySession(
     const bsl::shared_ptr<bmqio::Channel>&  channel,
     const bmqp_ctrlmsg::NegotiationMessage& negotiationMessage,
     ClusterNode*                            clusterNode,
-    const bsl::string&                      description,
+    bsl::string_view                        description,
     bslma::Allocator*                       allocator)
 : d_channel_sp(channel)
 , d_negotiationMessage(negotiationMessage, allocator)
