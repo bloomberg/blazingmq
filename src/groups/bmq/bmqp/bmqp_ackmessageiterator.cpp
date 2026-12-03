@@ -20,8 +20,5 @@
 namespace BloombergLP {
 namespace bmqp {
 
-// All the logic lives in 'bmqp::FixedSizeMessageIterator'; this file is kept
-// so that the component keeps its translation unit.
-
 }  // close package namespace
 }  // close enterprise namespace
