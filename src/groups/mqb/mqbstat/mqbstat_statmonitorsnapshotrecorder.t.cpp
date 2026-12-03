@@ -23,6 +23,7 @@
 #include <bdlpcre_regex.h>
 #include <bsl_cstddef.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bslmt_turnstile.h>
 #include <bsls_stopwatch.h>
 
@@ -130,8 +131,7 @@ static void test1_usageExample()
 
     bmqu::Time::initialize(bmqtst::TestHelperUtil::allocator());
 
-    const bsl::string k_HEADER("Cluster (testCluster): ",
-                               bmqtst::TestHelperUtil::allocator());
+    const bsl::string_view k_HEADER = "Cluster (testCluster): ";
 
     // Begin testing
     PV("Valued constructor");
