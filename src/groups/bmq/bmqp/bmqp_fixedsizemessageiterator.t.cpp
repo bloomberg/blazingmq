@@ -25,6 +25,7 @@
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_cstring.h>
+#include <bsls_assert.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
@@ -38,9 +39,51 @@ using namespace bsl;
 // ----------------------------------------------------------------------------
 namespace {
 
+/// Map a `HEADER` type to the type of the event it belongs to.
+template <class HEADER>
+struct EventTypeOf;
+
+template <>
+struct EventTypeOf<bmqp::AckHeader> {
+    static const bmqp::EventType::Enum value = bmqp::EventType::e_ACK;
+};
+
+template <>
+struct EventTypeOf<bmqp::ConfirmHeader> {
+    static const bmqp::EventType::Enum value = bmqp::EventType::e_CONFIRM;
+};
+
+template <>
+struct EventTypeOf<bmqp::RejectHeader> {
+    static const bmqp::EventType::Enum value = bmqp::EventType::e_REJECT;
+};
+
+/// Return the byte that `populateBlob` fills the message at the specified
+/// `index` with.
+char patternOf(int index)
+{
+    return static_cast<char>(index + 1);
+}
+
+/// Return `true` if every byte of the specified `message` holds the pattern
+/// of the message at the specified `index`, and `false` otherwise.
+template <class MESSAGE>
+bool hasPattern(const MESSAGE& message, int index)
+{
+    const char* bytes = reinterpret_cast<const char*>(&message);
+    for (size_t i = 0; i < sizeof(MESSAGE); ++i) {
+        if (bytes[i] != patternOf(index)) {
+            return false;  // RETURN
+        }
+    }
+    return true;
+}
+
 /// Populate the specified `blob` with an event made of an `EventHeader`, a
-/// `HEADER` and the specified `numMsgs` default-constructed `MESSAGE`s, and
-/// load the corresponding event header into the specified `eh`.
+/// `HEADER` and the specified `numMsgs` `MESSAGE`s, and load the
+/// corresponding event header into the specified `eh`.  Every byte of the
+/// message at index `i` is set to `patternOf(i)`, so that messages are
+/// distinct and their position can be checked.
 template <class HEADER, class MESSAGE>
 void populateBlob(bdlbb::Blob* blob, bmqp::EventHeader* eh, int numMsgs)
 {
@@ -50,6 +93,7 @@ void populateBlob(bdlbb::Blob* blob, bmqp::EventHeader* eh, int numMsgs)
 
     (*eh)
         .setLength(eventLength)
+        .setType(EventTypeOf<HEADER>::value)
         .setHeaderWords(sizeof(bmqp::EventHeader) /
                         bmqp::Protocol::k_WORD_SIZE);
     bdlbb::BlobUtil::append(blob,
@@ -63,11 +107,10 @@ void populateBlob(bdlbb::Blob* blob, bmqp::EventHeader* eh, int numMsgs)
                             reinterpret_cast<const char*>(&header),
                             sizeof(HEADER));
 
-    const MESSAGE message = MESSAGE();  // value-initialized: zero bytes
+    char message[sizeof(MESSAGE)];
     for (int i = 0; i < numMsgs; ++i) {
-        bdlbb::BlobUtil::append(blob,
-                                reinterpret_cast<const char*>(&message),
-                                sizeof(MESSAGE));
+        bsl::memset(message, patternOf(i), sizeof(MESSAGE));
+        bdlbb::BlobUtil::append(blob, message, sizeof(MESSAGE));
     }
 }
 
@@ -95,7 +138,7 @@ void verifyIteration(int numMsgs)
     populateBlob<HEADER, MESSAGE>(&blob, &eventHeader, numMsgs);
 
     Iterator iter(&blob, eventHeader);
-    BMQTST_ASSERT(iter.isValid());
+    BSLS_ASSERT_OPT(iter.isValid());
     BMQTST_ASSERT_EQ(static_cast<size_t>(iter.header().perMessageWords() *
                                          bmqp::Protocol::k_WORD_SIZE),
                      sizeof(MESSAGE));
@@ -107,16 +150,19 @@ void verifyIteration(int numMsgs)
     int count = 0;
     int rc    = 0;
     while ((rc = iter.next()) == 1) {
-        ++count;
-        BMQTST_ASSERT(iter.isValid());
+        BSLS_ASSERT_OPT(iter.isValid());
+        BMQTST_ASSERT(hasPattern(iter.message(), count));
 
         // Assignment in the middle of the iteration keeps the position
         Iterator assigned;
         assigned = iter;
-        BMQTST_ASSERT(assigned.isValid());
+        BSLS_ASSERT_OPT(assigned.isValid());
+        BMQTST_ASSERT(hasPattern(assigned.message(), count));
         BMQTST_ASSERT_EQ(
             bsl::memcmp(&assigned.message(), &iter.message(), sizeof(MESSAGE)),
             0);
+
+        ++count;
     }
     BMQTST_ASSERT_EQ(rc, 0);
     BMQTST_ASSERT_EQ(count, numMsgs);
@@ -125,6 +171,8 @@ void verifyIteration(int numMsgs)
 
     int copyCount = 0;
     while (copy.next() == 1) {
+        BSLS_ASSERT_OPT(copy.isValid());
+        BMQTST_ASSERT(hasPattern(copy.message(), copyCount));
         ++copyCount;
     }
     BMQTST_ASSERT_EQ(copyCount, numMsgs);
@@ -132,8 +180,9 @@ void verifyIteration(int numMsgs)
     // 'reset(blob, other)' continues from the position of 'other' on another
     // blob holding the same data
     {
-        Iterator first(&blob, eventHeader);
-        if (numMsgs > 0) {
+        Iterator  first(&blob, eventHeader);
+        const int start = numMsgs > 0 ? 1 : 0;
+        if (start > 0) {
             BMQTST_ASSERT_EQ(first.next(), 1);
         }
 
@@ -142,11 +191,13 @@ void verifyIteration(int numMsgs)
         BMQTST_ASSERT_EQ(moved.reset(&copiedBlob, first), 0);
         BMQTST_ASSERT(moved.isValid());
 
-        int remaining = 0;
+        int index = start;
         while (moved.next() == 1) {
-            ++remaining;
+            BSLS_ASSERT_OPT(moved.isValid());
+            BMQTST_ASSERT(hasPattern(moved.message(), index));
+            ++index;
         }
-        BMQTST_ASSERT_EQ(remaining, numMsgs > 0 ? numMsgs - 1 : 0);
+        BMQTST_ASSERT_EQ(index, numMsgs);
     }
 
     // 'clear' makes the iterator invalid, and 'reset' makes it usable again
@@ -162,6 +213,23 @@ template <class HEADER, class MESSAGE>
 void verifyMalformedHeader()
 {
     typedef bmqp::FixedSizeMessageIterator<HEADER, MESSAGE> Iterator;
+
+    // Blob holding only the EventHeader
+    {
+        bdlbb::PooledBlobBufferFactory bufferFactory(
+            1024,
+            bmqtst::TestHelperUtil::allocator());
+        bdlbb::Blob blob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+        bmqp::EventHeader eventHeader;
+        populateBlob<HEADER, MESSAGE>(&blob, &eventHeader, 0);
+        blob.setLength(sizeof(bmqp::EventHeader));
+
+        Iterator iter;
+        BMQTST_ASSERT_LT(iter.reset(&blob, eventHeader),
+                         0);  // rc_INVALID_EVENTHEADER
+        BMQTST_ASSERT(!iter.isValid());
+        BMQTST_ASSERT_LT(iter.next(), 0);  // rc_INVALID
+    }
 
     // Zero header words
     {
@@ -179,8 +247,7 @@ void verifyMalformedHeader()
         BMQTST_ASSERT_LT(iter.next(), 0);  // rc_INVALID
     }
 
-    // Zero per-message words: rejected in 'reset', so 'next' never sees a
-    // zero advance length
+    // Zero per-message words: rejected in 'reset'
     {
         bdlbb::PooledBlobBufferFactory bufferFactory(
             1024,
@@ -209,6 +276,7 @@ void verifyMalformedHeader()
         Iterator iter;
         BMQTST_ASSERT_LT(iter.reset(&blob, eventHeader), 0);
         BMQTST_ASSERT(!iter.isValid());
+        BMQTST_ASSERT_LT(iter.next(), 0);  // rc_INVALID
     }
 }
 
@@ -249,8 +317,8 @@ static void test2_iteration()
     //
     // Concerns:
     //   For each instantiation used by the package (Ack, Confirm, Reject):
-    //     1. 'next' visits exactly the messages of the event, then returns 0
-    //        and leaves the iterator invalid.
+    //     1. 'next' visits exactly the messages of the event, in order,
+    //        then returns 0 and leaves the iterator invalid.
     //     2. Copy construction and assignment produce independent
     //        iterators positioned on the same message.
     //     3. 'reset(blob, other)' resumes from the position of 'other'.
@@ -285,10 +353,11 @@ static void test3_malformedHeader()
     //
     // Concerns:
     //   For each instantiation used by the package, 'reset' fails and
-    //   leaves the iterator invalid if the header:
-    //     1. declares zero header words,
-    //     2. declares zero per-message words,
-    //     3. declares more bytes than the blob holds.
+    //   leaves the iterator invalid if:
+    //     1. the blob holds only the 'EventHeader',
+    //     2. the header declares zero header words,
+    //     3. the header declares zero per-message words,
+    //     4. the header declares more bytes than the blob holds.
     //
     // Testing:
     //   int reset(const bdlbb::Blob*, const EventHeader&);
