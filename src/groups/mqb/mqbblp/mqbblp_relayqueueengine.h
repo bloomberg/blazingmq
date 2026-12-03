@@ -58,6 +58,7 @@
 #include <bsl_list.h>
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_utility.h>
 #include <bslma_allocator.h>
@@ -122,9 +123,18 @@ struct RelayQueueEngine_AppState : QueueEngineUtil_AppState {
                                    bslma::UsesBslmaAllocator)
 
     // CREATORS
+
+    /// @brief Create a new state for the app with the `appId`.
+    ///
+    /// @param upstreamSubQueueId The upstream sub-queue id of this app.
+    /// @param appId The app id.
+    /// @param queue The queue this app belongs to.
+    /// @param scheduler The scheduler to use.
+    /// @param queueContext The routing context of the queue.
+    /// @param allocator The allocator to use.
     explicit RelayQueueEngine_AppState(
         unsigned int                  upstreamSubQueueId,
-        const bsl::string&            appId,
+        bsl::string_view              appId,
         mqbi::Queue*                  queue,
         bdlmt::EventScheduler*        scheduler,
         Routers::QueueRoutingContext& queueContext,
@@ -582,7 +592,7 @@ class RelayQueueEngine BSLS_KEYWORD_FINAL : public mqbi::QueueEngine {
 
 inline RelayQueueEngine_AppState::RelayQueueEngine_AppState(
     unsigned int                  upstreamSubQueueId,
-    const bsl::string&            appId,
+    bsl::string_view              appId,
     mqbi::Queue*                  queue,
     bdlmt::EventScheduler*        scheduler,
     Routers::QueueRoutingContext& queueContext,
