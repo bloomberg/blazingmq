@@ -42,6 +42,7 @@
 #include <bdlbb_blob.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_vector.h>
 #include <bsla_annotations.h>
@@ -191,10 +192,19 @@ class ClusterNodeSession : public mqbi::DispatcherClient,
                                    bslma::UsesBslmaAllocator)
 
     // CREATORS
+
+    /// @brief Create a new session for the `netNode` of the `cluster`.
+    ///
+    /// @param cluster The cluster this session belongs to.
+    /// @param netNode The cluster node of this session.
+    /// @param clusterName The name of the cluster, used in logs.
+    /// @param identity The identity of the peer.
+    /// @param statContext The stat context of this session.
+    /// @param allocator The allocator to use.
     explicit ClusterNodeSession(
         mqbi::DispatcherClient*                    cluster,
         mqbnet::ClusterNode*                       netNode,
-        const bsl::string&                         clusterName,
+        bsl::string_view                           clusterName,
         const bmqp_ctrlmsg::ClientIdentity&        identity,
         const bsl::shared_ptr<bmqst::StatContext>& statContext,
         bslma::Allocator*                          allocator);
