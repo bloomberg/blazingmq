@@ -41,6 +41,7 @@
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_vector.h>
 #include <bslma_allocator.h>
@@ -232,19 +233,25 @@ class Domain BSLS_KEYWORD_FINAL : public mqbi::Domain {
 
     // CREATORS
 
-    /// Constructor of a new object having the specified `name` and
-    /// associated with the specified `cluster`.  Use the specified
-    /// `dispatcher` and `blobBufferFactory`.  The specified `statContext`
-    /// is the domains root stat context under which this domain should
-    /// register its own statistics.  Use the specified `allocator` for
-    /// creation of the object.
-    Domain(const bsl::string&                     name,
-           mqbi::Dispatcher*                      dispatcher,
-           bdlbb::BlobBufferFactory*              blobBufferFactory,
-           const bsl::shared_ptr<mqbi::Cluster>&  cluster,
-           bmqst::StatContext*                    domainsStatContext,
-           bslma::ManagedPtr<bmqst::StatContext>& queuesStatContext,
-           bslma::Allocator*                      allocator);
+    /// @brief Create a new domain associated with the `cluster`.
+    ///
+    /// @param name The name of this domain.
+    /// @param dispatcher The dispatcher to use.
+    /// @param blobBufferFactory The blob buffer factory to use.
+    /// @param cluster The cluster this domain belongs to.
+    /// @param domainsStatContext The root stat context of all domains,
+    ///                           under which this domain registers its own
+    ///                           statistics.
+    /// @param queuesStatContext The stat context for the queues of this
+    ///                          domain.
+    /// @param allocator The allocator to use.
+    explicit Domain(bsl::string_view                       name,
+                    mqbi::Dispatcher*                      dispatcher,
+                    bdlbb::BlobBufferFactory*              blobBufferFactory,
+                    const bsl::shared_ptr<mqbi::Cluster>&  cluster,
+                    bmqst::StatContext*                    domainsStatContext,
+                    bslma::ManagedPtr<bmqst::StatContext>& queuesStatContext,
+                    bslma::Allocator*                      allocator);
 
     /// Destructor
     ~Domain() BSLS_KEYWORD_OVERRIDE;

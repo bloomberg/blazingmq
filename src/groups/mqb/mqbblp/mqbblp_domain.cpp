@@ -290,7 +290,7 @@ void Domain::onOpenQueueResponse(
     callback(status, queuehandle, openQueueResponse, confirmationCookie);
 }
 
-Domain::Domain(const bsl::string&                     name,
+Domain::Domain(bsl::string_view                       name,
                mqbi::Dispatcher*                      dispatcher,
                bdlbb::BlobBufferFactory*              blobBufferFactory,
                const bsl::shared_ptr<mqbi::Cluster>&  cluster,
