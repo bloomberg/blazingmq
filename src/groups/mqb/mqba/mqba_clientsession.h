@@ -63,6 +63,7 @@
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_utility.h>
 #include <bslma_usesbslmaallocator.h>
@@ -579,26 +580,35 @@ class ClientSession : public mqbnet::Session,
   public:
     // CREATORS
 
-    /// Constructor of a new session associated to the specified `channel`
-    /// and using the specified `dispatcher`, `domainFactory`, `blobSpPool`,
-    /// `bufferFactory` and `scheduler`.  The specified `clientStatContext`
-    /// should be used as the top level for statistics associated to this
-    /// session.  The specified `negotiationMessage` represents the identity
-    /// received from the peer during negotiation, and the specified
-    /// `sessionDescription` is the short form description of the session.
-    /// Memory allocations are performed using the specified `allocator`.
-    ClientSession(const bsl::shared_ptr<bmqio::Channel>&  channel,
-                  const bmqp_ctrlmsg::NegotiationMessage& negotiationMessage,
-                  const bsl::string&                      sessionDescription,
-                  mqbi::Dispatcher*                       dispatcher,
-                  mqbblp::ClusterCatalog*                 clusterCatalog,
-                  mqbi::DomainFactory*                    domainFactory,
-                  const bsl::shared_ptr<bmqst::StatContext>& clientStatContext,
-                  ClientSessionState::BlobSpPool*            blobSpPool,
-                  bdlbb::BlobBufferFactory*                  bufferFactory,
-                  bdlmt::EventScheduler*                     scheduler,
-                  const bsl::shared_ptr<const mqbi::Authorizer>& authorizer,
-                  bslma::Allocator*                              allocator);
+    /// @brief Create a new session associated to the `channel`.
+    ///
+    /// @param channel The channel of this session.
+    /// @param negotiationMessage The identity received from the peer
+    ///                           during negotiation.
+    /// @param sessionDescription The short description of this session.
+    /// @param dispatcher The dispatcher to use.
+    /// @param clusterCatalog The cluster catalog to use.
+    /// @param domainFactory The domain factory to use.
+    /// @param clientStatContext The top level stat context for this
+    ///                          session.
+    /// @param blobSpPool The blob pool to use.
+    /// @param bufferFactory The buffer factory to use.
+    /// @param scheduler The scheduler to use.
+    /// @param authorizer The authorizer to use.
+    /// @param allocator The allocator to use.
+    explicit ClientSession(
+        const bsl::shared_ptr<bmqio::Channel>&         channel,
+        const bmqp_ctrlmsg::NegotiationMessage&        negotiationMessage,
+        bsl::string_view                               sessionDescription,
+        mqbi::Dispatcher*                              dispatcher,
+        mqbblp::ClusterCatalog*                        clusterCatalog,
+        mqbi::DomainFactory*                           domainFactory,
+        const bsl::shared_ptr<bmqst::StatContext>&     clientStatContext,
+        ClientSessionState::BlobSpPool*                blobSpPool,
+        bdlbb::BlobBufferFactory*                      bufferFactory,
+        bdlmt::EventScheduler*                         scheduler,
+        const bsl::shared_ptr<const mqbi::Authorizer>& authorizer,
+        bslma::Allocator*                              allocator);
 
     /// Destructor
     ~ClientSession() BSLS_KEYWORD_OVERRIDE;
