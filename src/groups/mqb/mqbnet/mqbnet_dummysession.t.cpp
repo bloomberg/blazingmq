@@ -28,6 +28,7 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
@@ -45,8 +46,7 @@ static void test1_BreathingTest()
     bmqtst::TestHelper::printTestName("BreathingTest");
 
     // Create some needed dummy/mocked objects
-    bsl::string description("DummyDescription",
-                            bmqtst::TestHelperUtil::allocator());
+    const bsl::string_view description = "DummyDescription";
 
     bmqp_ctrlmsg::NegotiationMessage negotiationMessage(
         bmqtst::TestHelperUtil::allocator());
