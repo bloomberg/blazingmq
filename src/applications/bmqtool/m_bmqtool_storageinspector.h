@@ -40,6 +40,7 @@
 #include <ball_log.h>
 #include <bsl_map.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_utility.h>
 #include <bsl_vector.h>
 #include <bslma_allocator.h>
@@ -64,8 +65,12 @@ struct StorageInspector_AppIdRecord {
     {
     }
 
-    StorageInspector_AppIdRecord(const bsl::string&      appId,
-                                 const mqbu::StorageKey& appKey)
+    /// @brief Create a new record with the `appId` and `appKey`.
+    ///
+    /// @param appId The app id.
+    /// @param appKey The app key.
+    explicit StorageInspector_AppIdRecord(bsl::string_view        appId,
+                                          const mqbu::StorageKey& appKey)
     : d_appId(appId)
     , d_appKey(appKey)
     {
