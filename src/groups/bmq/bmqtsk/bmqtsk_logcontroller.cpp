@@ -125,7 +125,7 @@ LogControllerConfig::balToBslsLogLevel(ball::Severity::Level level)
 
 LogControllerConfig::CategoryProperties::CategoryProperties(
     ball::Severity::Level verbosity,
-    const bsl::string&    color)
+    bsl::string_view      color)
 : d_verbosity(verbosity)
 , d_color(color)
 {
