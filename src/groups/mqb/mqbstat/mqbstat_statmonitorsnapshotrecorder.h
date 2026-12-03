@@ -103,6 +103,7 @@
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bslma_allocator.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -140,12 +141,12 @@ class StatMonitorSnapshotRecorder {
 
     // CREATORS
 
-    /// Create a new `mqbstat::StatMonitorSnapshotRecorder` using the
-    /// specified `header`, used as the top-level header when printing
-    /// statistics, and begin recording statistics.  Use the optionally
-    /// specified `allocator` to supply memory.
-    explicit StatMonitorSnapshotRecorder(const bsl::string& header,
-                                         bslma::Allocator*  allocator = 0);
+    /// @brief Create a new recorder and begin recording statistics.
+    ///
+    /// @param header The top-level header used when printing statistics.
+    /// @param allocator The allocator to use.
+    explicit StatMonitorSnapshotRecorder(bsl::string_view  header,
+                                         bslma::Allocator* allocator = 0);
 
     /// Copy constructor, create a new `mqbstat::StatMonitorSnapshotRecorder`
     /// having the same values as the specified `other`, and using the
