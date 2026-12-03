@@ -107,11 +107,11 @@ FileManager::~FileManager()
 
 // CREATORS
 
-FileManagerImpl::FileManagerImpl(const bsl::string& journalFile,
-                                 const bsl::string& dataFile,
-                                 const bsl::string& cslFile,
-                                 bool               cslFromBegin,
-                                 bslma::Allocator*  allocator)
+FileManagerImpl::FileManagerImpl(bsl::string_view  journalFile,
+                                 bsl::string_view  dataFile,
+                                 bsl::string_view  cslFile,
+                                 bool              cslFromBegin,
+                                 bslma::Allocator* allocator)
 : d_journalFile(journalFile, allocator)
 , d_dataFile(dataFile, allocator)
 , d_cslFile(cslFile, cslFromBegin, allocator)
@@ -196,10 +196,10 @@ bool FileManagerImpl::FileHandler<ITER>::resetIterator(
 // class FileManagerImpl::CslFileHandler
 // =====================================
 
-FileManagerImpl::CslFileHandler::CslFileHandler(const bsl::string& path,
+FileManagerImpl::CslFileHandler::CslFileHandler(bsl::string_view  path,
                                                 bool              cslFromBegin,
                                                 bslma::Allocator* allocator)
-: d_path(path)
+: d_path(path, allocator)
 , d_ledger_p()
 , d_cslFromBegin(cslFromBegin)
 , d_allocator(allocator)

@@ -41,6 +41,7 @@
 
 // MQB
 #include <bsl_ostream.h>
+#include <bsl_string_view.h>
 #include <mqbc_clusterstateledgerutil.h>
 #include <mqbc_incoreclusterstateledgeriterator.h>
 #include <mqbmock_logidgenerator.h>
@@ -88,8 +89,13 @@ class FileManagerImpl : public FileManager {
 
       public:
         // CREATORS
-        explicit FileHandler(const bsl::string& path,
-                             bslma::Allocator*  allocator = 0);
+
+        /// @brief Create a new handler of the file at `path`.
+        ///
+        /// @param path The path to the file.
+        /// @param allocator The allocator to use.
+        explicit FileHandler(bsl::string_view  path,
+                             bslma::Allocator* allocator = 0);
 
         ~FileHandler();
 
@@ -120,9 +126,16 @@ class FileManagerImpl : public FileManager {
 
       public:
         // CREATORS
-        explicit CslFileHandler(const bsl::string& path,
-                                bool               cslFromBegin,
-                                bslma::Allocator*  allocator = 0);
+
+        /// @brief Create a new handler of the CSL file at `path`.
+        ///
+        /// @param path The path to the CSL file.
+        /// @param cslFromBegin Whether to iterate the CSL file from the
+        ///                     beginning.
+        /// @param allocator The allocator to use.
+        explicit CslFileHandler(bsl::string_view  path,
+                                bool              cslFromBegin,
+                                bslma::Allocator* allocator = 0);
 
         ~CslFileHandler();
 
@@ -156,11 +169,20 @@ class FileManagerImpl : public FileManager {
 
   public:
     // CREATORS
-    explicit FileManagerImpl(const bsl::string& journalFile,
-                             const bsl::string& dataFile,
-                             const bsl::string& cslFile,
-                             bool               cslFromBegin,
-                             bslma::Allocator*  allocator = 0);
+
+    /// @brief Create a new file manager for the specified files.
+    ///
+    /// @param journalFile The path to the journal file.
+    /// @param dataFile The path to the data file.
+    /// @param cslFile The path to the CSL file.
+    /// @param cslFromBegin Whether to iterate the CSL file from the
+    ///                     beginning.
+    /// @param allocator The allocator to use.
+    explicit FileManagerImpl(bsl::string_view  journalFile,
+                             bsl::string_view  dataFile,
+                             bsl::string_view  cslFile,
+                             bool              cslFromBegin,
+                             bslma::Allocator* allocator = 0);
 
     // MANIPULATORS
     mqbs::JournalFileIterator* journalFileIterator() BSLS_KEYWORD_OVERRIDE;
@@ -184,8 +206,8 @@ class FileManagerImpl : public FileManager {
 
 template <typename ITER>
 inline FileManagerImpl::FileHandler<ITER>::FileHandler(
-    const bsl::string& path,
-    bslma::Allocator*  allocator)
+    bsl::string_view  path,
+    bslma::Allocator* allocator)
 : d_path(path, allocator)
 {
     // NOTHING
