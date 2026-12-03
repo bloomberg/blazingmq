@@ -38,6 +38,7 @@
 #include <bdlmt_throttle.h>
 #include <bsl_list.h>
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_vector.h>
 #include <bslma_allocator.h>
@@ -80,10 +81,16 @@ class QueueHandle : public mqbi::QueueHandle {
         mqbi::QueueHandle::RedeliverySp d_data;
         const StatsSp                   d_stats_sp;
 
-        Downstream(const bsl::string& appId,
-                   unsigned int       upstreamSubQueueId,
-                   const StatsSp&     stats,
-                   bslma::Allocator*  allocator_p);
+        /// @brief Create a new downstream for the app with the `appId`.
+        ///
+        /// @param appId The app id.
+        /// @param upstreamSubQueueId The upstream sub-queue id.
+        /// @param stats The stats of this downstream.
+        /// @param allocator_p The allocator to use.
+        explicit Downstream(bsl::string_view  appId,
+                            unsigned int      upstreamSubQueueId,
+                            const StatsSp&    stats,
+                            bslma::Allocator* allocator_p);
     };
 
     /// Struct holding information associated to a substream of the queue
@@ -661,13 +668,13 @@ inline bmqp::SchemaLearner::Context& QueueHandle::schemaLearnerContext() const
     return d_schemaLearnerPutContext;
 }
 
-inline QueueHandle::Downstream::Downstream(const bsl::string& appId,
-                                           unsigned int   upstreamSubQueueId,
-                                           const StatsSp& stats,
+inline QueueHandle::Downstream::Downstream(bsl::string_view appId,
+                                           unsigned int     upstreamSubQueueId,
+                                           const StatsSp&   stats,
                                            bslma::Allocator* allocator_p)
-: d_appId(appId)
+: d_appId(appId, allocator_p)
 , d_upstreamSubQueueId(upstreamSubQueueId)
-, d_data(new(*allocator_p)
+, d_data(new (*allocator_p)
              mqbi::QueueHandle::UnconfirmedMessageInfoMap(allocator_p),
          allocator_p)
 , d_stats_sp(stats)
