@@ -554,6 +554,168 @@ void test5_customHashUniqueness()
 //                              PERFORMANCE TESTS
 // ----------------------------------------------------------------------------
 
+/// @brief Add a row with benchmark results to the specified `table`.
+///
+/// @param table    The table to update.
+/// @param name     The name of the row.
+/// @param numOps   The number of measured operations.
+/// @param elapsed  The total time of all operations, in nanoseconds.
+void addRow(bmqtst::Table*     table,
+            bsl::string_view   name,
+            size_t             numOps,
+            bsls::Types::Int64 elapsed)
+{
+    BSLS_ASSERT_SAFE(table);
+    BSLS_ASSERT_SAFE(0 < numOps);
+
+    table->column("Name").insertValue(name);
+    table->column("Ops").insertValue(static_cast<bsls::Types::Uint64>(numOps));
+    table->column("Time (ns)")
+        .insertValue(static_cast<bsls::Types::Uint64>(elapsed));
+    table->column("Per op (ns)")
+        .insertValue(static_cast<bsls::Types::Uint64>(elapsed / numOps));
+}
+
+/// @brief Construct keys with the default constructor.
+struct DefaultCtor {
+    size_t d_numIterations;
+
+    /// @brief Create an object constructing the specified `numIterations`
+    ///        keys.
+    explicit DefaultCtor(size_t numIterations)
+    : d_numIterations(numIterations)
+    {
+    }
+
+    /// @brief Construct the keys.
+    ///
+    /// @return The number of constructed keys.
+    size_t operator()() const
+    {
+        // Alternate keys so the compiler cannot skip the construction.
+        bsl::array<mqbu::StorageKey, 2> keys;
+        volatile char                   sink;  // to prevent optimization
+        for (size_t i = 0; i < d_numIterations; ++i) {
+            keys[i & 1] = mqbu::StorageKey();
+            sink        = keys[0].data()[0];
+        }
+        (void)sink;
+        return d_numIterations;
+    }
+};
+
+/// @brief Construct keys from binary data.
+struct BinaryCtor {
+    // Alternate inputs so the compiler cannot skip the construction.
+    bsl::array<const char*, 2> d_data;
+    size_t                     d_numIterations;
+
+    /// @brief Create an object constructing the specified `numIterations`
+    ///        keys from binary data.
+    explicit BinaryCtor(size_t numIterations)
+    : d_numIterations(numIterations)
+    {
+        d_data[0] = "ABCDE";
+        d_data[1] = "12345";
+    }
+
+    /// @brief Construct the keys.
+    ///
+    /// @return The number of constructed keys.
+    size_t operator()() const
+    {
+        volatile char sink;  // to prevent optimization
+        for (size_t i = 0; i < d_numIterations; ++i) {
+            mqbu::StorageKey key(mqbu::StorageKey::BinaryRepresentation(),
+                                 d_data[i & 1]);
+            sink = key.data()[0];
+        }
+        (void)sink;
+        return d_numIterations;
+    }
+};
+
+/// @brief Construct keys from a hex string.
+struct HexCtor {
+    // Alternate inputs so the compiler cannot skip the construction.
+    bsl::array<const char*, 2> d_data;
+    size_t                     d_numIterations;
+
+    /// @brief Create an object constructing the specified `numIterations`
+    ///        keys from hex data.
+    explicit HexCtor(size_t numIterations)
+    : d_numIterations(numIterations)
+    {
+        d_data[0] = "ABCDEF1234";
+        d_data[1] = "0123456789";
+    }
+
+    /// @brief Construct the keys.
+    ///
+    /// @return The number of constructed keys.
+    size_t operator()() const
+    {
+        volatile char sink;  // to prevent optimization
+        for (size_t i = 0; i < d_numIterations; ++i) {
+            mqbu::StorageKey key(mqbu::StorageKey::HexRepresentation(),
+                                 d_data[i & 1]);
+            sink = key.data()[0];
+        }
+        (void)sink;
+        return d_numIterations;
+    }
+};
+
+/// @brief Construct keys from an integer.
+struct IntCtor {
+    // Alternate inputs so the compiler cannot skip the construction.
+    bsl::array<unsigned int, 2> d_data;
+    size_t                      d_numIterations;
+
+    /// @brief Create an object constructing the specified `numIterations`
+    ///        keys from integers.
+    explicit IntCtor(size_t numIterations)
+    : d_numIterations(numIterations)
+    {
+        d_data[0] = 12345u;
+        d_data[1] = 67890u;
+    }
+
+    /// @brief Construct the keys.
+    ///
+    /// @return The number of constructed keys.
+    size_t operator()() const
+    {
+        volatile char sink;  // to prevent optimization
+        for (size_t i = 0; i < d_numIterations; ++i) {
+            mqbu::StorageKey key(d_data[i & 1]);
+            sink = key.data()[4];
+        }
+        (void)sink;
+        return d_numIterations;
+    }
+};
+
+/// @brief Measure the specified `construct` and add the results to the
+///        specified `table`.
+///
+/// @param table      The table to update.
+/// @param name       The name of the row.
+/// @param construct  The function that constructs keys and returns their
+///                   number.
+void benchmarkCtor(bmqtst::Table*                 table,
+                   bsl::string_view               name,
+                   const bsl::function<size_t()>& construct)
+{
+    BSLS_ASSERT_SAFE(table);
+
+    const bsls::Types::Int64 begin         = bsls::TimeUtil::getTimer();
+    const size_t             numIterations = construct();
+    const bsls::Types::Int64 elapsed = bsls::TimeUtil::getTimer() - begin;
+
+    addRow(table, name, numIterations, elapsed);
+}
+
 /// @brief Measure hashing of a `StorageKey` with `HASHER` and add the
 ///        results to the specified `table`.
 ///
@@ -582,14 +744,7 @@ void benchmarkHash(bmqtst::Table*   table,
     (void)sink;
     const bsls::Types::Int64 elapsed = bsls::TimeUtil::getTimer() - begin;
 
-    table->column("Name").insertValue(name);
-    table->column("Ops").insertValue(
-        static_cast<bsls::Types::Uint64>(numIterations));
-    table->column("Time (ns)")
-        .insertValue(static_cast<bsls::Types::Uint64>(elapsed));
-    table->column("Per op (ns)")
-        .insertValue(
-            static_cast<bsls::Types::Uint64>(elapsed / numIterations));
+    addRow(table, name, numIterations, elapsed);
 }
 
 /// @brief Measure insertion of the specified `keys` into a `MAP` that has
@@ -621,13 +776,7 @@ void benchmarkInsert(bmqtst::Table*                       table,
     }
     const bsls::Types::Int64 elapsed = bsls::TimeUtil::getTimer() - begin;
 
-    table->column("Name").insertValue(name);
-    table->column("Ops").insertValue(
-        static_cast<bsls::Types::Uint64>(keys.size()));
-    table->column("Time (ns)")
-        .insertValue(static_cast<bsls::Types::Uint64>(elapsed));
-    table->column("Per op (ns)")
-        .insertValue(static_cast<bsls::Types::Uint64>(elapsed / keys.size()));
+    addRow(table, name, keys.size(), elapsed);
 }
 
 static void testN1_hashBenchmark()
@@ -728,6 +877,31 @@ static void testN3_orderedMapBenchmark()
     table.print(bsl::cout);
 }
 
+static void testN4_constructorBenchmark()
+// ------------------------------------------------------------------------
+// CONSTRUCTOR BENCHMARK
+//
+// Concerns:
+//   Compare the speed of the StorageKey constructors.
+//
+// Testing:
+//   NA
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("CONSTRUCTOR BENCHMARK");
+
+    const size_t k_NUM_ITERATIONS = 10000000;  // 10M
+
+    bmqtst::Table table(bmqtst::TestHelperUtil::allocator());
+
+    benchmarkCtor(&table, "default", DefaultCtor(k_NUM_ITERATIONS));
+    benchmarkCtor(&table, "binary", BinaryCtor(k_NUM_ITERATIONS));
+    benchmarkCtor(&table, "hex", HexCtor(k_NUM_ITERATIONS));
+    benchmarkCtor(&table, "unsigned int", IntCtor(k_NUM_ITERATIONS));
+
+    table.print(bsl::cout);
+}
+
 }  // close unnamed namespace
 
 // ============================================================================
@@ -750,6 +924,7 @@ int main(int argc, char* argv[])
     case -1: testN1_hashBenchmark(); break;
     case -2: testN2_hashTableBenchmark(); break;
     case -3: testN3_orderedMapBenchmark(); break;
+    case -4: testN4_constructorBenchmark(); break;
     default: {
         cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
         bmqtst::TestHelperUtil::testStatus() = -1;
