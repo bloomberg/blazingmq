@@ -36,7 +36,7 @@ namespace mqbc {
 ClusterNodeSession::ClusterNodeSession(
     mqbi::DispatcherClient*                    cluster,
     mqbnet::ClusterNode*                       netNode,
-    const bsl::string&                         clusterName,
+    bsl::string_view                           clusterName,
     const bmqp_ctrlmsg::ClientIdentity&        identity,
     const bsl::shared_ptr<bmqst::StatContext>& statContext,
     bslma::Allocator*                          allocator)
