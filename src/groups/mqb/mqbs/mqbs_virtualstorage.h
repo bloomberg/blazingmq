@@ -48,6 +48,7 @@
 // BDE
 #include <bdlbb_blob.h>
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bsla_annotations.h>
 #include <bslma_allocator.h>
 #include <bslma_managedptr.h>
@@ -115,20 +116,25 @@ class VirtualStorage {
 
     // CREATORS
 
-    /// Create an instance of virtual storage backed by the specified real
-    /// `storage`, and having the specified `appId`, and `appKey`, and use
-    /// the specified `allocator` for any memory allocations.  Behavior is
-    /// undefined unless `storage` is non-null, `appId` is non-empty and
-    /// `appKey` is non-null.  Note that the specified real `storage` must
-    /// outlive this virtual storage instance.
-    /// The specified 'ordinal' uniquely identifies an offset for this instance
-    /// in 'DataStreamMessage'.
-    VirtualStorage(mqbi::Storage*          storage,
-                   const bsl::string&      appId,
-                   const mqbu::StorageKey& appKey,
-                   unsigned int            ordinal,
-                   bsls::Types::Int64      numMessagesSoFar,
-                   bslma::Allocator*       allocator);
+    /// @brief Create a virtual storage backed by the real `storage`.
+    ///
+    /// The behavior is undefined unless `storage` is not null, `appId` is
+    /// not empty and `appKey` is not null.  The `storage` must outlive
+    /// this object.
+    ///
+    /// @param storage The real storage backing this object.
+    /// @param appId The app id of this storage.
+    /// @param appKey The app key of this storage.
+    /// @param ordinal The unique offset of this object in
+    ///                `DataStreamMessage`.
+    /// @param numMessagesSoFar The initial number of removed messages.
+    /// @param allocator The allocator to use.
+    explicit VirtualStorage(mqbi::Storage*          storage,
+                            bsl::string_view        appId,
+                            const mqbu::StorageKey& appKey,
+                            unsigned int            ordinal,
+                            bsls::Types::Int64      numMessagesSoFar,
+                            bslma::Allocator*       allocator);
 
     /// Destructor.
     ~VirtualStorage();
