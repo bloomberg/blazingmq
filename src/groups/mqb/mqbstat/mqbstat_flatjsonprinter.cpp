@@ -272,7 +272,7 @@ class SparseDomainQueueStatsWriter {
 
         // Close JSON object if it was lazily opened by `lazyOpenJson`.
         if (d_isDirty) {
-            d_os << "}" << bsl::endl;
+            d_os << "}" << "\n";
         }
     }
 };
@@ -453,7 +453,7 @@ class ClustersVisitor {
             metric(ctx, Stat::e_PARTITION_REPLICATION_TIME_NS_AVG);
             metric(ctx, Stat::e_PARTITION_REPLICATION_TIME_NS_MAX);
         }
-        d_os << "}" << bsl::endl;
+        d_os << "}" << "\n";
     }
 };
 

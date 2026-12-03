@@ -128,7 +128,7 @@ bool TestUtil::testRunningInJenkins()
     bool  isJenkins = (envVar != 0);
     if (isJenkins) {
         bsl::cerr << "WARNING: RUNNING IN JENKINS. "
-                  << "WILL SKIP SOME TEST CASES IF THEY FAIL." << bsl::endl;
+                  << "WILL SKIP SOME TEST CASES IF THEY FAIL." << "\n";
     }
     return isJenkins;
 }
@@ -136,14 +136,14 @@ bool TestUtil::testRunningInJenkins()
 void TestUtil::printTestStatus(int testStatus, int verbose)
 {
     if (testStatus == 254) {
-        bsl::cerr << "Test skipped." << bsl::endl;
+        bsl::cerr << "Test skipped." << "\n";
     }
     else if (testStatus > 0) {
         bsl::cerr << "Error, non-zero test status = " << testStatus << "."
-                  << bsl::endl;
+                  << "\n";
     }
     else if (verbose && testStatus == 0) {
-        bsl::cout << "Test Passed!" << bsl::endl;
+        bsl::cout << "Test Passed!" << "\n";
     }
 }
 

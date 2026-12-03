@@ -122,7 +122,7 @@ int validateConfig(bsl::ostream&           errorDescription,
         if (!(0 <= limits.bytesWatermarkRatio() &&
               limits.bytesWatermarkRatio() <= 1.0)) {
             if (failed)
-                errorDescription << bsl::endl;
+                errorDescription << "\n";
             errorDescription
                 << "'bytesWatermarkRatio' must be in range [0; 1], got: "
                 << limits.bytesWatermarkRatio();

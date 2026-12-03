@@ -278,7 +278,7 @@ void Application::printStatHeader() const
     if (printLatency) {
         bsl::cout << "||Latency";
     }
-    bsl::cout << bsl::endl;
+    bsl::cout << "\n";
     bsl::cout << "---------+"
               << "---------------+"
               << "---------------+"
@@ -289,7 +289,7 @@ void Application::printStatHeader() const
     if (printLatency) {
         bsl::cout << "++------------------------------------------------";
     }
-    bsl::cout << bsl::endl;
+    bsl::cout << "\n";
 }
 
 void Application::printStats(int interval) const
@@ -376,7 +376,7 @@ void Application::printStats(int interval) const
            << bmqu::PrintUtil::prettyTimeInterval(latencyMax);
     }
 
-    bsl::cout << ss.str() << bsl::endl;
+    bsl::cout << ss.str() << "\n" << bsl::flush;
 }
 
 void Application::printFinalStats()
@@ -433,7 +433,8 @@ void Application::printFinalStats()
     }
 
     bsl::cout << "\n"
-              << "Final stats: " << ss.str() << bsl::endl;
+              << "Final stats: " << ss.str() << "\n"
+              << bsl::flush;
 }
 
 void Application::generateLatencyReport(const LatencyStorage& latencyStorage)
@@ -447,13 +448,14 @@ void Application::generateLatencyReport(const LatencyStorage& latencyStorage)
               << "====================\n";
 
     latencyStorage.printSummary(bsl::cout);
-    bsl::cout << bsl::endl;
+    bsl::cout << "\n" << bsl::flush;
 
     int rc = latencyStorage.save(d_parameters.latencyReportPath());
     if (rc != 0) {
         bsl::cout << "Unable to generate latency report, failed to save '"
                   << d_parameters.latencyReportPath() << "' (rc: " << rc << ")"
-                  << bsl::endl;
+                  << "\n"
+                  << bsl::flush;
         return;  // RETURN
     }
 }
@@ -472,7 +474,7 @@ int Application::initialize()
     // Dump parameters used, unless in silent mode.
     if (d_parameters.verbosity() != ParametersVerbosity::e_SILENT) {
         d_parameters.dump(bsl::cout);
-        bsl::cout << bsl::endl;
+        bsl::cout << "\n";
     }
 
     // First, setup the session options

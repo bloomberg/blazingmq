@@ -64,7 +64,7 @@ static void ignoreSigpipe()
     sa.sa_flags   = 0;
     sa.sa_handler = SIG_IGN;
     if (0 != sigaction(SIGPIPE, &sa, NULL)) {
-        bsl::cerr << "Failed to ignore SIGPIPE!" << bsl::endl;
+        bsl::cerr << "Failed to ignore SIGPIPE!" << "\n";
     }
 #endif
 }
@@ -101,20 +101,20 @@ static void shutdownApp(int sig)
             1);
         if (k_NUM_TO_TERMINATE <= numRetries) {
             bsl::cerr << "Received a signal [" << sig << "] " << numRetries
-                      << " times, terminating immediately" << bsl::endl;
+                      << " times, terminating immediately" << "\n";
             bsl::exit(128 + sig);
         }
         else {
             bsl::cerr << "Received a signal [" << sig << "], shutting down... "
                       << "Please send a signal "
                       << k_NUM_TO_TERMINATE - numRetries
-                      << " more times to terminate immediately" << bsl::endl;
+                      << " more times to terminate immediately" << "\n";
             s_shutdownContext_p->d_appSemaphore.post();
         }
     }
     else {
         bsl::cerr << "No shutdown context provided to handle a signal [" << sig
-                  << "]" << bsl::endl;
+                  << "]" << "\n";
     }
 }
 }  // close extern "C"
@@ -398,13 +398,13 @@ static bool parseArgs(Parameters* parameters, int argc, const char* argv[])
         if (commandLine.isSpecified("msgSize")) {
             bsl::cerr << "'--msgsize' and '--messagepattern' are mutually "
                          "exclusive parameters!"
-                      << bsl::endl;
+                      << "\n";
             return false;  // RETURN
         }
         if (commandLine.isSpecified("latency")) {
             bsl::cerr << "'--latency' and '--messagepattern' are mutually "
                          "exclusive parameters!"
-                      << bsl::endl;
+                      << "\n";
             return false;  // RETURN
         }
     }

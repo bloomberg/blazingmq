@@ -157,7 +157,7 @@ bool TerminalReader::getLine(bsl::string* out, bsl::string_view prompt)
         bsl::cout << prompt << bsl::flush;
         bsl::cin.clear();
         if (!bsl::getline(bsl::cin, *out)) {
-            bsl::cout << bsl::endl;
+            bsl::cout << "\n";
             return false;  // RETURN
         }
         bdlb::String::trim(out);
@@ -187,13 +187,13 @@ bool TerminalReader::getLine(bsl::string* out, bsl::string_view prompt)
         char c;
         if (read(STDIN_FILENO, &c, 1) != 1) {
             // Read error or EOF
-            bsl::cout << bsl::endl;
+            bsl::cout << "\n";
             return false;  // RETURN
         }
 
         if (c == '\r' || c == '\n') {
             // Enter: submit line
-            bsl::cout << bsl::endl;
+            bsl::cout << "\n";
             bdlb::String::trim(&line);
             *out = line;
             if (!out->empty()) {
@@ -207,7 +207,7 @@ bool TerminalReader::getLine(bsl::string* out, bsl::string_view prompt)
         if (c == 4) {
             // Ctrl-D
             if (line.empty()) {
-                bsl::cout << bsl::endl;
+                bsl::cout << "\n";
                 return false;  // RETURN
             }
             // Non-empty line: delete char under cursor (like forward-delete)
