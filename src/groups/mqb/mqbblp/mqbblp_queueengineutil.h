@@ -41,6 +41,7 @@
 #include <bsl_functional.h>
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_unordered_set.h>
 #include <bsl_utility.h>
@@ -392,13 +393,24 @@ struct QueueEngineUtil_AppState {
     BALL_LOG_SET_CLASS_CATEGORY("MQBBLP.QUEUEENGINEUTIL_APPSTATE");
 
     // CREATORS
-    QueueEngineUtil_AppState(mqbi::Queue*                  queue,
-                             bdlmt::EventScheduler*        scheduler,
-                             Routers::QueueRoutingContext& queueContext,
-                             unsigned int                  upstreamSubQueueId,
-                             const bsl::string&            appId,
-                             const mqbu::StorageKey&       appKey,
-                             bslma::Allocator*             allocator = 0);
+
+    /// @brief Create a new state for the app with the `appId`.
+    ///
+    /// @param queue The queue this app belongs to.
+    /// @param scheduler The scheduler to use.
+    /// @param queueContext The routing context of the queue.
+    /// @param upstreamSubQueueId The upstream sub-queue id of this app.
+    /// @param appId The app id.
+    /// @param appKey The app key.
+    /// @param allocator The allocator to use.
+    explicit QueueEngineUtil_AppState(
+        mqbi::Queue*                  queue,
+        bdlmt::EventScheduler*        scheduler,
+        Routers::QueueRoutingContext& queueContext,
+        unsigned int                  upstreamSubQueueId,
+        bsl::string_view              appId,
+        const mqbu::StorageKey&       appKey,
+        bslma::Allocator*             allocator = 0);
 
     ~QueueEngineUtil_AppState();
 

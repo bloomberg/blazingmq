@@ -913,7 +913,7 @@ QueueEngineUtil_AppState::QueueEngineUtil_AppState(
     bdlmt::EventScheduler*        scheduler,
     Routers::QueueRoutingContext& queueContext,
     unsigned int                  upstreamSubQueueId,
-    const bsl::string&            appId,
+    bsl::string_view              appId,
     const mqbu::StorageKey&       appKey,
     bslma::Allocator*             allocator)
 : d_routing_sp(
@@ -925,7 +925,7 @@ QueueEngineUtil_AppState::QueueEngineUtil_AppState(
 , d_isAuthorized(false)
 , d_scheduler_p(scheduler)
 , d_appKey(appKey)
-, d_appId(appId)
+, d_appId(appId, allocator)
 , d_upstreamSubQueueId(upstreamSubQueueId)
 , d_isScheduled(false)
 , d_appOrdinal(mqbi::Storage::k_INVALID_ORDINAL)
