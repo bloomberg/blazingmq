@@ -156,6 +156,7 @@
 #include <bsl_functional.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bslma_allocator.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -251,17 +252,22 @@ class CapacityMeter {
 
     // CREATORS
 
-    /// Create a new un-configured object having the specified `name`,
-    /// using the specified `allocator` and the specified
-    /// `logEnhancedStorageInfoCb`.
-    explicit CapacityMeter(const bsl::string&       name,
+    /// @brief Create a new un-configured meter.
+    ///
+    /// @param name The name of this meter, used in logs.
+    /// @param logEnhancedStorageInfoCb Callback to log extra storage info.
+    /// @param allocator The allocator to use.
+    explicit CapacityMeter(bsl::string_view         name,
                            LogEnhancedStorageInfoCb logEnhancedStorageInfoCb,
                            bslma::Allocator*        allocator);
 
-    /// Create a new un-configured object having the specified `name`, being
-    /// a child of the specified `parent` meter and using the specified
-    /// `allocator` and the specified `logEnhancedStorageInfoCb`.
-    explicit CapacityMeter(const bsl::string&       name,
+    /// @brief Create a new un-configured meter that is a child of `parent`.
+    ///
+    /// @param name The name of this meter, used in logs.
+    /// @param parent The optional parent meter.
+    /// @param logEnhancedStorageInfoCb Callback to log extra storage info.
+    /// @param allocator The allocator to use.
+    explicit CapacityMeter(bsl::string_view         name,
                            CapacityMeter*           parent,
                            LogEnhancedStorageInfoCb logEnhancedStorageInfoCb,
                            bslma::Allocator*        allocator);

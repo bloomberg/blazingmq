@@ -103,7 +103,7 @@ void CapacityMeter::logOnMonitorStateTransition(
     }
 }
 
-CapacityMeter::CapacityMeter(const bsl::string&       name,
+CapacityMeter::CapacityMeter(bsl::string_view         name,
                              LogEnhancedStorageInfoCb logEnhancedStorageInfoCb,
                              bslma::Allocator*        allocator)
 : d_allocator_p(allocator)
@@ -127,7 +127,7 @@ CapacityMeter::CapacityMeter(const bsl::string&       name,
     // NOTHING
 }
 
-CapacityMeter::CapacityMeter(const bsl::string&       name,
+CapacityMeter::CapacityMeter(bsl::string_view         name,
                              CapacityMeter*           parent,
                              LogEnhancedStorageInfoCb logEnhancedStorageInfoCb,
                              bslma::Allocator*        allocator)
