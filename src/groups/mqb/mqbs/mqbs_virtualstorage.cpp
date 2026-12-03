@@ -33,7 +33,7 @@ namespace mqbs {
 
 // CREATORS
 VirtualStorage::VirtualStorage(mqbi::Storage*          storage,
-                               const bsl::string&      appId,
+                               bsl::string_view        appId,
                                const mqbu::StorageKey& appKey,
                                unsigned int            ordinal,
                                bsls::Types::Int64      numMessagesSoFar,
