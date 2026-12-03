@@ -189,7 +189,7 @@ void ClusterImp::notifyObserversOfNodeStateChange(ClusterNode* node,
     }
 }
 
-ClusterImp::ClusterImp(const bsl::string&                      name,
+ClusterImp::ClusterImp(bsl::string_view                        name,
                        const bsl::vector<mqbcfg::ClusterNode>& nodesConfig,
                        int                                     selfNodeId,
                        bdlbb::BlobBufferFactory* blobBufferFactory,

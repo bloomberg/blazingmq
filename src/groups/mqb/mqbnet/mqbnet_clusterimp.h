@@ -47,6 +47,7 @@
 #include <bsl_list.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_set.h>
 #include <bsl_vector.h>
 #include <bslma_allocator.h>
@@ -272,13 +273,18 @@ class ClusterImp : public Cluster {
 
     // CREATORS
 
-    /// Create a new object with the specified `name`, `nodesConfig` and
-    /// `selfNodeId`, using the specified `allocator`.
-    ClusterImp(const bsl::string&                      name,
-               const bsl::vector<mqbcfg::ClusterNode>& nodesConfig,
-               int                                     selfNodeId,
-               bdlbb::BlobBufferFactory*               blobBufferFactory,
-               bslma::Allocator*                       allocator);
+    /// @brief Create a new cluster.
+    ///
+    /// @param name The name of this cluster.
+    /// @param nodesConfig The configuration of the cluster nodes.
+    /// @param selfNodeId The id of the current node.
+    /// @param blobBufferFactory The blob buffer factory to use.
+    /// @param allocator The allocator to use.
+    explicit ClusterImp(bsl::string_view                        name,
+                        const bsl::vector<mqbcfg::ClusterNode>& nodesConfig,
+                        int                                     selfNodeId,
+                        bdlbb::BlobBufferFactory* blobBufferFactory,
+                        bslma::Allocator*         allocator);
 
     /// Destructor
     ~ClusterImp() BSLS_KEYWORD_OVERRIDE;
