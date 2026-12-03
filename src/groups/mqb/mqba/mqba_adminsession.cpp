@@ -283,7 +283,7 @@ void AdminSession::enqueueAdminCommand(
 AdminSession::AdminSession(
     const bsl::shared_ptr<bmqio::Channel>&        channel,
     const bmqp_ctrlmsg::NegotiationMessage&       negotiationMessage,
-    const bsl::string&                            sessionDescription,
+    bsl::string_view                              sessionDescription,
     mqbi::Dispatcher*                             dispatcher,
     AdminSessionState::BlobSpPool*                blobSpPool,
     const mqbnet::Session::AdminCommandEnqueueCb& adminCb,

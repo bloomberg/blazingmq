@@ -44,6 +44,7 @@
 #include <bsl_functional.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_utility.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -211,22 +212,27 @@ class AdminSession : public mqbnet::Session, public mqbi::DispatcherClient {
   public:
     // CREATORS
 
-    /// Constructor of a new session associated to the specified `channel`
-    /// and using the specified `dispatcher`, `blobSpPool` and `scheduler`.
-    /// The specified `negotiationMessage` represents the  identity received
-    /// from the peer during negotiation, and the specified
-    /// `sessionDescription` is the short form description of the session.
-    /// Memory allocations are performed using the specified `allocator`.
-    /// The specified `adminEnqueueCb` callback is used to enqueue admin
-    /// commands to entity that is responsible for executing admin commands.
-    AdminSession(const bsl::shared_ptr<bmqio::Channel>&  channel,
-                 const bmqp_ctrlmsg::NegotiationMessage& negotiationMessage,
-                 const bsl::string&                      sessionDescription,
-                 mqbi::Dispatcher*                       dispatcher,
-                 AdminSessionState::BlobSpPool*          blobSpPool,
-                 const mqbnet::Session::AdminCommandEnqueueCb& adminEnqueueCb,
-                 const bsl::shared_ptr<mqbi::Authorizer>&      authorizer,
-                 bslma::Allocator*                             allocator);
+    /// @brief Create a new session associated to the `channel`.
+    ///
+    /// @param channel The channel of this session.
+    /// @param negotiationMessage The identity received from the peer
+    ///                           during negotiation.
+    /// @param sessionDescription The short description of this session.
+    /// @param dispatcher The dispatcher to use.
+    /// @param blobSpPool The blob pool to use.
+    /// @param adminEnqueueCb Callback to enqueue admin commands for
+    ///                       execution.
+    /// @param authorizer The authorizer to use.
+    /// @param allocator The allocator to use.
+    explicit AdminSession(
+        const bsl::shared_ptr<bmqio::Channel>&        channel,
+        const bmqp_ctrlmsg::NegotiationMessage&       negotiationMessage,
+        bsl::string_view                              sessionDescription,
+        mqbi::Dispatcher*                             dispatcher,
+        AdminSessionState::BlobSpPool*                blobSpPool,
+        const mqbnet::Session::AdminCommandEnqueueCb& adminEnqueueCb,
+        const bsl::shared_ptr<mqbi::Authorizer>&      authorizer,
+        bslma::Allocator*                             allocator);
 
     /// Destructor
     ~AdminSession() BSLS_KEYWORD_OVERRIDE;
