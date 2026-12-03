@@ -233,7 +233,7 @@ void Task::onLogCommand(const bsl::string& prefix, bsl::istream& input)
     }
 }
 
-Task::Task(const bsl::string&           bmqPrefix,
+Task::Task(bsl::string_view             bmqPrefix,
            mqbcfg::AllocatorType::Value allocatorType,
            bsls::Types::Uint64          allocationLimit)
 : d_allocatorManager(allocatorType, allocationLimit)

@@ -77,6 +77,7 @@
 #include <bsl_istream.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bslma_allocator.h>
 #include <bsls_assert.h>
 #include <bsls_keyword.h>
@@ -250,7 +251,7 @@ class Task {
     /// @param allocatorType    Allocator type for memory allocations.
     /// @param allocationLimit  Maximum bytes before the limit callback fires
     ///                         (0 means no limit).
-    explicit Task(const bsl::string&           bmqPrefix,
+    explicit Task(bsl::string_view             bmqPrefix,
                   mqbcfg::AllocatorType::Value allocatorType,
                   bsls::Types::Uint64          allocationLimit);
 
