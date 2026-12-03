@@ -78,6 +78,7 @@
 // BDE
 #include <ball_fileobserver2.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 
 namespace BloombergLP {
 namespace m_bmqtool {
@@ -100,8 +101,12 @@ class FileLogger {
   public:
     // CREATORS
 
-    /// Initialize the FileLogger with the specified `filePath`.
-    FileLogger(const bsl::string& filePath, bslma::Allocator* allocator);
+    /// @brief Create a new logger writing to the file at `filePath`.
+    ///
+    /// @param filePath The path to the file to log to.
+    /// @param allocator The allocator to use.
+    explicit FileLogger(bsl::string_view  filePath,
+                        bslma::Allocator* allocator);
 
     /// Destructor.
     ~FileLogger();

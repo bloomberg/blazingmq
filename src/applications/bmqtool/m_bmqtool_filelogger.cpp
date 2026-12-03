@@ -112,9 +112,8 @@ static void printSingleLine(LogRecord& record, const bdlbb::Blob& blob)
 // class FileLogger
 // ================
 
-FileLogger::FileLogger(const bsl::string& filePath,
-                       bslma::Allocator*  allocator)
-: d_filePath(filePath)
+FileLogger::FileLogger(bsl::string_view filePath, bslma::Allocator* allocator)
+: d_filePath(filePath, allocator)
 , d_out(allocator)
 {
     // NOTHING
