@@ -20,9 +20,9 @@
 
 #include <bmqc_orderedhashmap.h>
 #include <bmqu_memoutstream.h>
-#include <bmqu_printutil.h>
 
 // TEST DRIVER
+#include <bmqtst_table.h>
 #include <bmqtst_testhelper.h>
 
 // BDE
@@ -30,19 +30,19 @@
 #include <bdlde_md5.h>
 #include <bsl_set.h>
 #include <bslh_hash.h>
+#include <bsls_assert.h>
 #include <bsls_keyword.h>
 #include <bsls_timeutil.h>
 #include <bsls_types.h>
 
-// BENCHMARKING LIBRARY
-#ifdef BMQTST_BENCHMARK_ENABLED
-#include <benchmark/benchmark.h>
-#endif
+#include <bsl_array.h>
 #include <bsl_functional.h>
 #include <bsl_limits.h>
 #include <bsl_map.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_utility.h>
+#include <bsl_vector.h>
 
 // CONVENIENCE
 using namespace BloombergLP;
@@ -90,16 +90,26 @@ void generateStorageKey(mqbu::StorageKey*                     key,
     keys->insert(*key);
 }
 
-/// Populate the specified `keys` with the specified `numKeys` number of
-/// randomly generated `StorageKey`.
-void generateStorageKeys(bsl::unordered_set<mqbu::StorageKey>* keys,
-                         int                                   numKeys)
+/// @brief Replace the contents of the specified `keys` with unique random
+///        `StorageKey`s.
+///
+/// @param[out] keys     The vector to fill.
+/// @param      numKeys  The number of keys to generate.
+void generateStorageKeys(bsl::vector<mqbu::StorageKey>* keys, size_t numKeys)
 {
-    mqbu::StorageKey storageKey;
-    bsl::string      uri("bmq://domain.subdomain.app/queue");
+    BSLS_ASSERT_SAFE(keys);
 
-    for (int i = 0; i < numKeys; ++i) {
-        generateStorageKey(&storageKey, keys, uri);
+    bsl::unordered_set<mqbu::StorageKey> uniqueKeys(
+        bmqtst::TestHelperUtil::allocator());
+    mqbu::StorageKey storageKey;
+    bsl::string      uri("bmq://domain.subdomain.app/queue",
+                    bmqtst::TestHelperUtil::allocator());
+
+    keys->clear();
+    keys->reserve(numKeys);
+    for (size_t i = 0; i < numKeys; ++i) {
+        generateStorageKey(&storageKey, &uniqueKeys, uri);
+        keys->push_back(storageKey);
     }
 }
 
@@ -398,24 +408,22 @@ void test4_defaultHashUniqueness()
         k_NUM_ELEMS = 10000  // 10K
     };
 
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-    typedef bsl::vector<mqbu::StorageKey>                        StorageKeys;
+    typedef bsl::vector<mqbu::StorageKey> StorageKeys;
 
     // hash -> vector of corresponding StorageKeys
     bsl::unordered_map<size_t, StorageKeys> hashes(
         bmqtst::TestHelperUtil::allocator());
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
+    StorageKeys keys(bmqtst::TestHelperUtil::allocator());
 
     hashes.reserve(k_NUM_ELEMS);
-    generateStorageKeys(&keySet, k_NUM_ELEMS);  // k_NUM_ELEMS in keySet
+    generateStorageKeys(&keys, k_NUM_ELEMS);
 
     bsl::hash<mqbu::StorageKey> hasher;
     size_t                      maxCollisionsHash = 0;
     size_t                      maxCollisions     = 0;
 
-    for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-        const mqbu::StorageKey& currKey = *citer;
+    for (size_t i = 0; i < keys.size(); ++i) {
+        const mqbu::StorageKey& currKey = keys[i];
 
         size_t hash = hasher(currKey);
 
@@ -449,10 +457,10 @@ void test4_defaultHashUniqueness()
              << hashes[maxCollisionsHash].size() << "\n"
              << "StorageKeys with the highest collisions..: " << "\n";
 
-        StorageKeys& keys = hashes[maxCollisionsHash];
-        for (size_t i = 0; i < keys.size(); ++i) {
+        const StorageKeys& collidingKeys = hashes[maxCollisionsHash];
+        for (size_t i = 0; i < collidingKeys.size(); ++i) {
             cout << "  ";
-            keys[i].print(cout);
+            collidingKeys[i].print(cout);
             cout << "\n";
         }
     }
@@ -483,25 +491,23 @@ void test5_customHashUniqueness()
 
     BSLS_KEYWORD_CONSTEXPR bsl::size_t k_NUM_ELEMS = 10000;  // 10K
 
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-    typedef bsl::vector<mqbu::StorageKey>                        StorageKeys;
+    typedef bsl::vector<mqbu::StorageKey> StorageKeys;
 
     // hash -> vector of corresponding StorageKeys
     bsl::unordered_map<size_t, StorageKeys> hashes(
         bmqtst::TestHelperUtil::allocator());
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
+    StorageKeys keys(bmqtst::TestHelperUtil::allocator());
 
     hashes.reserve(k_NUM_ELEMS);
-    generateStorageKeys(&keySet, k_NUM_ELEMS);  // k_NUM_ELEMS in keySet
+    generateStorageKeys(&keys, k_NUM_ELEMS);
 
     bslh::Hash<mqbu::StorageKeyHashAlgo> hasher;
     size_t                               maxCollisionsHash = 0;
     size_t                               maxCollisions     = 0;
 
     // Generate hashes and keep track of recurring hashes
-    for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-        const mqbu::StorageKey& currKey = *citer;
+    for (size_t i = 0; i < keys.size(); ++i) {
+        const mqbu::StorageKey& currKey = keys[i];
 
         size_t hash = hasher(currKey);
 
@@ -535,10 +541,10 @@ void test5_customHashUniqueness()
              << hashes[maxCollisionsHash].size() << "\n"
              << "StorageKeys with the highest collisions..: " << "\n";
 
-        StorageKeys& keys = hashes[maxCollisionsHash];
-        for (size_t i = 0; i < keys.size(); ++i) {
+        const StorageKeys& collidingKeys = hashes[maxCollisionsHash];
+        for (size_t i = 0; i < collidingKeys.size(); ++i) {
             cout << "  ";
-            keys[i].print(cout);
+            collidingKeys[i].print(cout);
             cout << "\n";
         }
     }
@@ -548,524 +554,179 @@ void test5_customHashUniqueness()
 //                              PERFORMANCE TESTS
 // ----------------------------------------------------------------------------
 
-BSLA_MAYBE_UNUSED
-void testN1_defaultHashBenchmark()
+/// @brief Measure hashing of a `StorageKey` with `HASHER` and add the
+///        results to the specified `table`.
+///
+/// @param table          The table to update.
+/// @param name           The name of the row.
+/// @param numIterations  The number of hash computations.
+template <class HASHER>
+void benchmarkHash(bmqtst::Table*   table,
+                   bsl::string_view name,
+                   size_t           numIterations)
+{
+    BSLS_ASSERT_SAFE(table);
+    BSLS_ASSERT_SAFE(0 < numIterations);
+
+    HASHER hasher;
+    // Alternate keys so the compiler cannot skip the hashing.
+    const bsl::array<mqbu::StorageKey, 2> keys = {
+        {mqbu::StorageKey(mqbu::StorageKey::HexRepresentation(), "ABCDEF1234"),
+         mqbu::StorageKey()}};
+
+    const bsls::Types::Int64 begin = bsls::TimeUtil::getTimer();
+    volatile size_t          sink;  // to prevent optimization
+    for (size_t i = 0; i < numIterations; ++i) {
+        sink = hasher(keys[i & 1]);
+    }
+    (void)sink;
+    const bsls::Types::Int64 elapsed = bsls::TimeUtil::getTimer() - begin;
+
+    table->column("Name").insertValue(name);
+    table->column("Ops").insertValue(
+        static_cast<bsls::Types::Uint64>(numIterations));
+    table->column("Time (ns)")
+        .insertValue(static_cast<bsls::Types::Uint64>(elapsed));
+    table->column("Per op (ns)")
+        .insertValue(
+            static_cast<bsls::Types::Uint64>(elapsed / numIterations));
+}
+
+/// @brief Measure insertion of the specified `keys` into a `MAP` that has
+///        room for all of them, and add the results to the specified `table`.
+///
+/// @param table  The table to update.
+/// @param name   The name of the row.
+/// @param keys   The keys to insert.
+template <class MAP>
+void benchmarkInsert(bmqtst::Table*                       table,
+                     bsl::string_view                     name,
+                     const bsl::vector<mqbu::StorageKey>& keys)
+{
+    BSLS_ASSERT_SAFE(table);
+    BSLS_ASSERT_SAFE(!keys.empty());
+
+    MAP map(keys.size(), bmqtst::TestHelperUtil::allocator());
+
+    // Warmup: add keys but do not measure time
+    for (size_t i = 0; i < keys.size(); ++i) {
+        map.insert(bsl::make_pair(keys[i], i));
+    }
+    map.clear();
+
+    // Measure time on the second pass
+    const bsls::Types::Int64 begin = bsls::TimeUtil::getTimer();
+    for (size_t i = 0; i < keys.size(); ++i) {
+        map.insert(bsl::make_pair(keys[i], i));
+    }
+    const bsls::Types::Int64 elapsed = bsls::TimeUtil::getTimer() - begin;
+
+    table->column("Name").insertValue(name);
+    table->column("Ops").insertValue(
+        static_cast<bsls::Types::Uint64>(keys.size()));
+    table->column("Time (ns)")
+        .insertValue(static_cast<bsls::Types::Uint64>(elapsed));
+    table->column("Per op (ns)")
+        .insertValue(static_cast<bsls::Types::Uint64>(elapsed / keys.size()));
+}
+
+static void testN1_hashBenchmark()
 // ------------------------------------------------------------------------
-// DEFAULT HASH BENCHMARK
+// HASH BENCHMARK
 //
 // Concerns:
-//   Benchmark hashing function of a StorageKey using default hashing algo.
+//   Compare the speed of hashing a StorageKey using the default and the
+//   custom hashing algorithms.
 //
 // Plan:
-//   - Generate hash of a StorageKey in a timed loop.
+//   - Compute the hash of a StorageKey in a timed loop for each algorithm.
 //
 // Testing:
 //   NA
 // ------------------------------------------------------------------------
 {
-    bmqtst::TestHelper::printTestName("DEFAULT HASH BENCHMARK");
+    bmqtst::TestHelper::printTestName("HASH BENCHMARK");
 
-    const size_t                k_NUM_ITERATIONS = 10000000;  // 10M
-    bsl::hash<mqbu::StorageKey> hasher;  // same as: bslh::Hash<> hasher;
-    mqbu::StorageKey            key;
+    typedef bsl::hash<mqbu::StorageKey>          DefaultHash;
+    typedef bslh::Hash<mqbu::StorageKeyHashAlgo> CustomHash;
 
-    // Initialize a valid storage key
-    const char k_VALID_HEX[] = "ABCDEF1234";
-    key.fromHex(k_VALID_HEX);
+    const size_t k_NUM_ITERATIONS = 100000000;  // 100M
 
-    // <time>
-    bsls::Types::Int64 begin = bsls::TimeUtil::getTimer();
-    for (size_t i = 0; i < k_NUM_ITERATIONS; ++i) {
-        hasher(key);
-    }
-    bsls::Types::Int64 end = bsls::TimeUtil::getTimer();
-    // </time>
+    bmqtst::Table table(bmqtst::TestHelperUtil::allocator());
 
-    cout << "Calculated " << k_NUM_ITERATIONS << " default hashes of the"
-         << " StorageKey in "
-         << bmqu::PrintUtil::prettyTimeInterval(end - begin) << ".\n"
-         << "Above implies that 1 hash of the StorageKey was calculated in "
-         << (end - begin) / k_NUM_ITERATIONS << " nano seconds.\n"
-         << "In other words: "
-         << bmqu::PrintUtil::prettyNumber(static_cast<bsls::Types::Int64>(
-                (k_NUM_ITERATIONS * 1000000000) / (end - begin)))
-         << " hashes per second." << "\n";
+    benchmarkHash<DefaultHash>(&table, "bsl::hash", k_NUM_ITERATIONS);
+    benchmarkHash<CustomHash>(&table, "StorageKeyHashAlgo", k_NUM_ITERATIONS);
+
+    table.print(bsl::cout);
 }
 
-BSLA_MAYBE_UNUSED
-void testN2_customHashBenchmark()
+static void testN2_hashTableBenchmark()
 // ------------------------------------------------------------------------
-// CUSTOM HASH BENCHMARK
+// HASH TABLE BENCHMARK
 //
 // Concerns:
-//   Benchmark hashing function of a StorageKey using custom hashing algo.
-//
-// Plan:
-//   - Generate hash of a StorageKey in a timed loop.
+//   Compare the speed of insert() in a bsl::unordered_map with
+//   KEY=mqbu::StorageKey using the default and the custom hashing
+//   algorithms.
 //
 // Testing:
 //   NA
 // ------------------------------------------------------------------------
 {
-    bmqtst::TestHelper::printTestName("CUSTOM HASH BENCHMARK");
+    bmqtst::TestHelper::printTestName("HASH TABLE BENCHMARK");
 
-    const size_t                         k_NUM_ITERATIONS = 10000000;  // 10M
-    bslh::Hash<mqbu::StorageKeyHashAlgo> hasher;
-    mqbu::StorageKey                     key;
+    typedef bsl::unordered_map<mqbu::StorageKey, size_t> DefaultHashMap;
+    typedef bsl::unordered_map<mqbu::StorageKey,
+                               size_t,
+                               bslh::Hash<mqbu::StorageKeyHashAlgo> >
+        CustomHashMap;
 
-    // Initialize a valid storage key
-    const char k_VALID_HEX[] = "ABCDEF1234";
-    key.fromHex(k_VALID_HEX);
+    const size_t k_NUM_ELEMS = 100000;  // 100K
 
-    // <time>
-    bsls::Types::Int64 begin = bsls::TimeUtil::getTimer();
-    for (size_t i = 0; i < k_NUM_ITERATIONS; ++i) {
-        hasher(key);
-    }
-    bsls::Types::Int64 end = bsls::TimeUtil::getTimer();
-    // </time>
+    bsl::vector<mqbu::StorageKey> keys(bmqtst::TestHelperUtil::allocator());
+    generateStorageKeys(&keys, k_NUM_ELEMS);
 
-    cout << "Calculated " << k_NUM_ITERATIONS << " custom hashes of the"
-         << " StorageKey in "
-         << bmqu::PrintUtil::prettyTimeInterval(end - begin) << ".\n"
-         << "Above implies that 1 hash of the StorageKey was calculated in "
-         << (end - begin) / k_NUM_ITERATIONS << " nano seconds.\n"
-         << "In other words: "
-         << bmqu::PrintUtil::prettyNumber(static_cast<bsls::Types::Int64>(
-                (k_NUM_ITERATIONS * 1000000000) / (end - begin)))
-         << " hashes per second." << "\n";
+    bmqtst::Table table(bmqtst::TestHelperUtil::allocator());
+
+    benchmarkInsert<DefaultHashMap>(&table, "bsl::hash", keys);
+    benchmarkInsert<CustomHashMap>(&table, "StorageKeyHashAlgo", keys);
+
+    table.print(bsl::cout);
 }
 
-BSLA_MAYBE_UNUSED
-void testN3_hashTableWithDefaultHashBenchmark()
+static void testN3_orderedMapBenchmark()
 // ------------------------------------------------------------------------
-// HASH TABLE w/ DEFAULT HASH BENCHMARK
+// ORDERED HASH MAP BENCHMARK
 //
 // Concerns:
-//   Benchmark insert() in a hashtable(KEY=mqbu::StorageKey) with default
-//   hash function.
-//
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("HASH TABLE w/ DEFAULT HASH BENCHMARK");
-
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-
-    const size_t                         k_NUM_ELEMS = 10000;  // 10K
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
-    bsl::unordered_map<mqbu::StorageKey, size_t> ht(
-        16843,
-        bmqtst::TestHelperUtil::allocator());
-    ht.reserve(k_NUM_ELEMS);
-
-    generateStorageKeys(&keySet, k_NUM_ELEMS);  // k_NUM_ELEMS in keySet
-
-    int i = 1;
-
-    // <time>
-    bsls::Types::Int64 begin = bsls::TimeUtil::getTimer();
-    for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-        ht.insert(bsl::make_pair(*citer, i++));
-    }
-    bsls::Types::Int64 end = bsls::TimeUtil::getTimer();
-    // </time>
-
-    cout << "Inserted " << k_NUM_ELEMS << " elements in hashtable using "
-         << "default hash algorithm in "
-         << bmqu::PrintUtil::prettyTimeInterval(end - begin) << ".\n"
-         << "Above implies that 1 element was inserted in "
-         << (end - begin) / k_NUM_ELEMS << " nano seconds.\n"
-         << "In other words: "
-         << bmqu::PrintUtil::prettyNumber(static_cast<bsls::Types::Int64>(
-                (k_NUM_ELEMS * 1000000000) / (end - begin)))
-         << " insertions per second." << "\n";
-}
-
-BSLA_MAYBE_UNUSED
-void testN4_hashTableWithCustomHashBenchmark()
-// ------------------------------------------------------------------------
-// HASH TABLE w/ CUSTOM HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark insert() in a hashtable(KEY=mqbu::StorageKey) with custom
-//   hash function.
-//
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("HASH TABLE w/ CUSTOM HASH BENCHMARK");
-
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-
-    const size_t                         k_NUM_ELEMS = 10000;  // 10K
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
-    bsl::unordered_map<mqbu::StorageKey,
-                       size_t,
-                       bslh::Hash<mqbu::StorageKeyHashAlgo> >
-        ht(16843, bmqtst::TestHelperUtil::allocator());
-    ht.reserve(k_NUM_ELEMS);
-
-    generateStorageKeys(&keySet, k_NUM_ELEMS);
-
-    int i = 1;
-
-    // <time>
-    bsls::Types::Int64 begin = bsls::TimeUtil::getTimer();
-    for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-        ht.insert(bsl::make_pair(*citer, i++));
-    }
-    bsls::Types::Int64 end = bsls::TimeUtil::getTimer();
-    // </time>
-
-    cout << "Inserted " << k_NUM_ELEMS << " elements in hashtable using "
-         << "custom hash algorithm in "
-         << bmqu::PrintUtil::prettyTimeInterval(end - begin) << ".\n"
-         << "Above implies that 1 element was inserted in "
-         << (end - begin) / k_NUM_ELEMS << " nano seconds.\n"
-         << "In other words: "
-         << bmqu::PrintUtil::prettyNumber(static_cast<bsls::Types::Int64>(
-                (k_NUM_ELEMS * 1000000000) / (end - begin)))
-         << " insertions per second." << "\n";
-}
-
-BSLA_MAYBE_UNUSED
-void testN5_orderedMapWithDefaultHashBenchmark()
-// ------------------------------------------------------------------------
-// ORDERED HASH MAP w/ DEFAULT HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark insert() in an orderedMap(KEY=mqbu::StorageKey) with
-//   default hash function.
-//
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("ORDERED MAP DEFAULT HASH BENCHMARK");
-
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-
-    const size_t                         k_NUM_ELEMS = 10000;  // 10K
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
-
-    generateStorageKeys(&keySet, k_NUM_ELEMS);
-
-    bmqc::OrderedHashMap<mqbu::StorageKey, size_t> ht(
-        16843,
-        bmqtst::TestHelperUtil::allocator());
-
-    int i = 1;
-    // Warmup
-    for (CITER citer = keySet.cbegin(); i <= 1000 && citer != keySet.cend();
-         ++citer) {
-        ht.insert(bsl::make_pair(*citer, i++));
-    }
-
-    ht.clear();
-    i = 1;
-
-    // <time>
-    bsls::Types::Int64 begin = bsls::TimeUtil::getTimer();
-    for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-        ht.insert(bsl::make_pair(*citer, i++));
-    }
-    bsls::Types::Int64 end = bsls::TimeUtil::getTimer();
-    // </time>
-
-    cout << "Inserted " << k_NUM_ELEMS << " elements in ordered map using "
-         << "default hash algorithm in "
-         << bmqu::PrintUtil::prettyTimeInterval(end - begin) << ".\n"
-         << "Above implies that 1 element was inserted in "
-         << (end - begin) / k_NUM_ELEMS << " nano seconds.\n"
-         << "In other words: "
-         << bmqu::PrintUtil::prettyNumber(static_cast<bsls::Types::Int64>(
-                (k_NUM_ELEMS * 1000000000) / (end - begin)))
-         << " insertions per second." << "\n";
-}
-
-BSLA_MAYBE_UNUSED
-void testN6_orderedMapWithCustomHashBenchmark()
-// ------------------------------------------------------------------------
-// ORDERED HASH MAP w/ DEFAULT HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark insert() in an orderedMap(KEY=mqbu::StorageKey) using a
-//   custom hash function.
-//
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("ORDERED MAP Custom HASH BENCHMARK");
-
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-
-    const size_t                         k_NUM_ELEMS = 10000;  // 10K
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
-
-    generateStorageKeys(&keySet, k_NUM_ELEMS);
-
-    bmqc::OrderedHashMap<mqbu::StorageKey,
-                         size_t,
-                         bslh::Hash<mqbu::StorageKeyHashAlgo> >
-        ht(16843, bmqtst::TestHelperUtil::allocator());
-
-    int i = 1;
-    // Warmup
-    for (CITER citer = keySet.cbegin(); i <= 1000 && citer != keySet.cend();
-         ++citer) {
-        ht.insert(bsl::make_pair(*citer, i++));
-    }
-
-    ht.clear();
-    i = 1;
-
-    // <time>
-    bsls::Types::Int64 begin = bsls::TimeUtil::getTimer();
-    for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-        ht.insert(bsl::make_pair(*citer, i++));
-    }
-    bsls::Types::Int64 end = bsls::TimeUtil::getTimer();
-    // </time>
-
-    cout << "Inserted " << k_NUM_ELEMS << " elements in ordered map using "
-         << "default hash algorithm in "
-         << bmqu::PrintUtil::prettyTimeInterval(end - begin) << ".\n"
-         << "Above implies that 1 element was inserted in "
-         << (end - begin) / k_NUM_ELEMS << " nano seconds.\n"
-         << "In other words: "
-         << bmqu::PrintUtil::prettyNumber(static_cast<bsls::Types::Int64>(
-                (k_NUM_ELEMS * 1000000000) / (end - begin)))
-         << " insertions per second." << "\n";
-}
-
-// Begin Google Benchmark Tests
-#ifdef BMQTST_BENCHMARK_ENABLED
-static void
-testN1_defaultHashBenchmark_GoogleBenchmark(benchmark::State& state)
-// ------------------------------------------------------------------------
-// DEFAULT HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark hashing function of a StorageKey using default hashing algo.
-//
-// Plan:
-//   - Generate hash of a StorageKey in a timed loop.
+//   Compare the speed of insert() in a bmqc::OrderedHashMap with
+//   KEY=mqbu::StorageKey using the default and the custom hashing
+//   algorithms.
 //
 // Testing:
 //   NA
 // ------------------------------------------------------------------------
 {
-    bmqtst::TestHelper::printTestName("DEFAULT HASH BENCHMARK");
+    bmqtst::TestHelper::printTestName("ORDERED HASH MAP BENCHMARK");
 
-    const size_t                k_NUM_ITERATIONS = state.range(0);  // 10M
-    bsl::hash<mqbu::StorageKey> hasher;  // same as: bslh::Hash<> hasher;
-    mqbu::StorageKey            key;
+    typedef bmqc::OrderedHashMap<mqbu::StorageKey, size_t> DefaultHashMap;
+    typedef bmqc::OrderedHashMap<mqbu::StorageKey,
+                                 size_t,
+                                 bslh::Hash<mqbu::StorageKeyHashAlgo> >
+        CustomHashMap;
 
-    // Initialize a valid storage key
-    const char k_VALID_HEX[] = "ABCDEF1234";
-    key.fromHex(k_VALID_HEX);
+    const size_t k_NUM_ELEMS = 100000;  // 100K
 
-    for (auto _ : state) {
-        for (size_t i = 0; i < k_NUM_ITERATIONS; ++i) {
-            hasher(key);
-        }
-    }
+    bsl::vector<mqbu::StorageKey> keys(bmqtst::TestHelperUtil::allocator());
+    generateStorageKeys(&keys, k_NUM_ELEMS);
+
+    bmqtst::Table table(bmqtst::TestHelperUtil::allocator());
+
+    benchmarkInsert<DefaultHashMap>(&table, "bsl::hash", keys);
+    benchmarkInsert<CustomHashMap>(&table, "StorageKeyHashAlgo", keys);
+
+    table.print(bsl::cout);
 }
-
-static void testN2_customHashBenchmark_GoogleBenchmark(benchmark::State& state)
-// ------------------------------------------------------------------------
-// CUSTOM HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark hashing function of a StorageKey using custom hashing algo.
-//
-// Plan:
-//   - Generate hash of a StorageKey in a timed loop.
-//
-// Testing:
-//   NA
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("CUSTOM HASH BENCHMARK");
-
-    const size_t                         k_NUM_ITERATIONS = state.range(0);
-    bslh::Hash<mqbu::StorageKeyHashAlgo> hasher;
-    mqbu::StorageKey                     key;
-
-    // Initialize a valid storage key
-    const char k_VALID_HEX[] = "ABCDEF1234";
-    key.fromHex(k_VALID_HEX);
-
-    // <time>
-    for (auto _ : state) {
-        for (size_t i = 0; i < k_NUM_ITERATIONS; ++i) {
-            hasher(key);
-        }
-    }
-    // </time>
-}
-
-static void testN3_hashTableWithDefaultHashBenchmark_GoogleBenchmark(
-    benchmark::State& state)
-// ------------------------------------------------------------------------
-// HASH TABLE w/ DEFAULT HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark insert() in a hashtable(KEY=mqbu::StorageKey) with default
-//   hash function.
-//
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("HASH TABLE w/ DEFAULT HASH BENCHMARK");
-
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-
-    const size_t                         k_NUM_ELEMS = state.range(0);
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
-    bsl::unordered_map<mqbu::StorageKey, size_t> ht(
-        16843,
-        bmqtst::TestHelperUtil::allocator());
-    ht.reserve(k_NUM_ELEMS);
-
-    generateStorageKeys(&keySet, k_NUM_ELEMS);  // k_NUM_ELEMS in keySet
-
-    int i = 1;
-
-    // <time>
-    for (auto _ : state) {
-        for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-            ht.insert(bsl::make_pair(*citer, i++));
-        }
-    }
-    // </time>
-}
-
-static void testN4_hashTableWithCustomHashBenchmark_GoogleBenchmark(
-    benchmark::State& state)
-// ------------------------------------------------------------------------
-// HASH TABLE w/ CUSTOM HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark insert() in a hashtable(KEY=mqbu::StorageKey) with custom
-//   hash function.
-//
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("HASH TABLE w/ CUSTOM HASH BENCHMARK");
-
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-
-    const size_t                         k_NUM_ELEMS = state.range(0);
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
-    bsl::unordered_map<mqbu::StorageKey,
-                       size_t,
-                       bslh::Hash<mqbu::StorageKeyHashAlgo> >
-        ht(16843, bmqtst::TestHelperUtil::allocator());
-    ht.reserve(k_NUM_ELEMS);
-
-    generateStorageKeys(&keySet, k_NUM_ELEMS);
-
-    int i = 1;
-
-    // <time>
-    for (auto _ : state) {
-        for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-            ht.insert(bsl::make_pair(*citer, i++));
-        }
-    }
-}
-
-static void testN5_orderedMapWithDefaultHashBenchmark_GoogleBenchmark(
-    benchmark::State& state)
-// ------------------------------------------------------------------------
-// ORDERED HASH MAP w/ DEFAULT HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark insert() in an orderedMap(KEY=mqbu::StorageKey) with
-//   default hash function.
-//
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("ORDERED MAP DEFAULT HASH BENCHMARK");
-
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-
-    const size_t                         k_NUM_ELEMS = state.range(0);
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
-
-    generateStorageKeys(&keySet, k_NUM_ELEMS);
-
-    bmqc::OrderedHashMap<mqbu::StorageKey, size_t> ht(
-        16843,
-        bmqtst::TestHelperUtil::allocator());
-
-    int i = 1;
-    // Warmup
-    for (CITER citer = keySet.cbegin(); i <= 1000 && citer != keySet.cend();
-         ++citer) {
-        ht.insert(bsl::make_pair(*citer, i++));
-    }
-
-    ht.clear();
-    i = 1;
-
-    // <time>
-    for (auto _ : state) {
-        for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-            ht.insert(bsl::make_pair(*citer, i++));
-        }
-    }
-    // </time>
-}
-static void testN6_orderedMapWithCustomHashBenchmark_GoogleBenchmark(
-    benchmark::State& state)
-// ------------------------------------------------------------------------
-// ORDERED HASH MAP w/ DEFAULT HASH BENCHMARK
-//
-// Concerns:
-//   Benchmark insert() in an orderedMap(KEY=mqbu::StorageKey) using a
-//   custom hash function.
-//
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("ORDERED MAP Custom HASH BENCHMARK");
-
-    typedef bsl::unordered_set<mqbu::StorageKey>::const_iterator CITER;
-
-    const size_t                         k_NUM_ELEMS = state.range(0);
-    bsl::unordered_set<mqbu::StorageKey> keySet(
-        bmqtst::TestHelperUtil::allocator());
-
-    generateStorageKeys(&keySet, k_NUM_ELEMS);
-
-    bmqc::OrderedHashMap<mqbu::StorageKey,
-                         size_t,
-                         bslh::Hash<mqbu::StorageKeyHashAlgo> >
-        ht(16843, bmqtst::TestHelperUtil::allocator());
-
-    int i = 1;
-    // Warmup
-    for (CITER citer = keySet.cbegin(); i <= 1000 && citer != keySet.cend();
-         ++citer) {
-        ht.insert(bsl::make_pair(*citer, i++));
-    }
-
-    ht.clear();
-    i = 1;
-
-    // <time>
-    for (auto _ : state) {
-        for (CITER citer = keySet.cbegin(); citer != keySet.cend(); ++citer) {
-            ht.insert(bsl::make_pair(*citer, i++));
-        }
-    }
-    // </time>
-}
-
-#endif  // BMQTST_BENCHMARK_ENABLED
 
 }  // close unnamed namespace
 
@@ -1086,50 +747,14 @@ int main(int argc, char* argv[])
     case 3: test3_streamout(); break;
     case 2: test2_breathingTest(); break;
     case 1: test1_StorageKeyHexUtil(); break;
-    case -1:
-        BMQTST_BENCHMARK_WITH_ARGS(testN1_defaultHashBenchmark,
-                                   RangeMultiplier(10)
-                                       ->Range(10, 10000000)
-                                       ->Unit(benchmark::kMillisecond));
-        break;
-    case -2:
-        BMQTST_BENCHMARK_WITH_ARGS(testN2_customHashBenchmark,
-                                   RangeMultiplier(10)
-                                       ->Range(10, 10000000)
-                                       ->Unit(benchmark::kMillisecond));
-        break;
-    case -3:
-        BMQTST_BENCHMARK_WITH_ARGS(testN3_hashTableWithDefaultHashBenchmark,
-                                   RangeMultiplier(10)->Range(10, 10000)->Unit(
-                                       benchmark::kMillisecond));
-        break;
-    case -4:
-        BMQTST_BENCHMARK_WITH_ARGS(testN4_hashTableWithCustomHashBenchmark,
-                                   RangeMultiplier(10)->Range(10, 10000)->Unit(
-                                       benchmark::kMillisecond));
-        break;
-    case -5:
-        BMQTST_BENCHMARK_WITH_ARGS(testN5_orderedMapWithDefaultHashBenchmark,
-                                   RangeMultiplier(10)->Range(10, 10000)->Unit(
-                                       benchmark::kMillisecond));
-        break;
-    case -6:
-        BMQTST_BENCHMARK_WITH_ARGS(testN6_orderedMapWithCustomHashBenchmark,
-                                   RangeMultiplier(10)->Range(10, 10000)->Unit(
-                                       benchmark::kMillisecond));
-        break;
+    case -1: testN1_hashBenchmark(); break;
+    case -2: testN2_hashTableBenchmark(); break;
+    case -3: testN3_orderedMapBenchmark(); break;
     default: {
         cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
         bmqtst::TestHelperUtil::testStatus() = -1;
     } break;
     }
-#ifdef BMQTST_BENCHMARK_ENABLED
-    if (_testCase < 0) {
-        benchmark::Initialize(&argc, argv);
-        benchmark::RunSpecifiedBenchmarks();
-    }
-#endif
-
     TEST_EPILOG(bmqtst::TestHelper::e_CHECK_GBL_ALLOC);
 }
 
