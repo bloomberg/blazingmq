@@ -47,11 +47,11 @@ static void test1_breathingTest()
                                           bmqtst::TestHelperUtil::allocator());
 
     mqbnet::Cluster::NodesList nodes;
-    bsl::string                description = "dummy";
-    bsl::string                dataCenter  = "east";
 
-    mqbnet::ClusterActiveNodeManager mgr =
-        mqbnet::ClusterActiveNodeManager(nodes, description, dataCenter);
+    mqbnet::ClusterActiveNodeManager mgr(nodes,
+                                         "dummy",
+                                         "east",
+                                         bmqtst::TestHelperUtil::allocator());
 
     BMQTST_ASSERT(!mgr.activeNode());
     BMQTST_ASSERT(logObserver.records().empty());
@@ -100,10 +100,10 @@ static void test2_activeNodeWithinDC()
     nodes.push_back(&west1);
 
     // Create ClusterActiveNodeManager
-    bsl::string                      description = "dummy";
-    bsl::string                      dataCenter  = "east";
-    mqbnet::ClusterActiveNodeManager mgr =
-        mqbnet::ClusterActiveNodeManager(nodes, description, dataCenter);
+    mqbnet::ClusterActiveNodeManager mgr(nodes,
+                                         "dummy",
+                                         "east",
+                                         bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT(!mgr.activeNode());
 
     bmqp_ctrlmsg::NegotiationMessage negotiationMessage(
@@ -192,10 +192,10 @@ static void test3_activeNodeOutsideDC()
     nodes.push_back(&west1);
 
     // Create ClusterActiveNodeManager
-    bsl::string                      description = "dummy";
-    bsl::string                      dataCenter  = "south";
-    mqbnet::ClusterActiveNodeManager mgr =
-        mqbnet::ClusterActiveNodeManager(nodes, description, dataCenter);
+    mqbnet::ClusterActiveNodeManager mgr(nodes,
+                                         "dummy",
+                                         "south",
+                                         bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT(!mgr.activeNode());
 
     bmqp_ctrlmsg::NegotiationMessage negotiationMessage(
@@ -270,10 +270,10 @@ static void test4_panicInExtendedMode()
     nodes.push_back(&west1);
 
     // Create ClusterActiveNodeManager
-    bsl::string                      description = "dummy";
-    bsl::string                      dataCenter  = "east";
-    mqbnet::ClusterActiveNodeManager mgr =
-        mqbnet::ClusterActiveNodeManager(nodes, description, dataCenter);
+    mqbnet::ClusterActiveNodeManager mgr(nodes,
+                                         "dummy",
+                                         "east",
+                                         bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT(!mgr.activeNode());
 
     bmqp_ctrlmsg::NegotiationMessage negotiationMessage(
@@ -359,10 +359,10 @@ static void test5_noPanicWhenStopping()
     nodes.push_back(&west1);
 
     // Create ClusterActiveNodeManager
-    bsl::string                      description = "dummy";
-    bsl::string                      dataCenter  = "east";
-    mqbnet::ClusterActiveNodeManager mgr =
-        mqbnet::ClusterActiveNodeManager(nodes, description, dataCenter);
+    mqbnet::ClusterActiveNodeManager mgr(nodes,
+                                         "dummy",
+                                         "east",
+                                         bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT(!mgr.activeNode());
 
     bmqp_ctrlmsg::NegotiationMessage negotiationMessage(
