@@ -132,6 +132,7 @@
 #include <bsl_map.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bslma_allocator.h>
 #include <bslma_usesbslmaallocator.h>
@@ -166,11 +167,13 @@ class LogControllerConfig {
 
         // CREATORS
 
-        /// Create a new object having the optionally specified `verbosity`
-        /// and `color` properties.
+        /// @brief Create a new object with the `verbosity` and `color`.
+        ///
+        /// @param verbosity The verbosity of the category.
+        /// @param color The color of the category.
         explicit CategoryProperties(
             ball::Severity::Level verbosity = ball::Severity::e_OFF,
-            const bsl::string&    color     = "");
+            bsl::string_view      color     = "");
     };
 
     /// A map of category name to category properties
