@@ -18,14 +18,13 @@
 
 // BMQ
 #include <bmqp_protocol.h>
+#include <bmqu_memoutstream.h>
 
 // BDE
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_cstring.h>
-
-#include <bmqu_memoutstream.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>

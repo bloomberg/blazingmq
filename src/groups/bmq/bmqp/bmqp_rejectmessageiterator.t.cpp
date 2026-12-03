@@ -18,6 +18,7 @@
 // BMQ
 #include <bmqp_protocol.h>
 #include <bmqt_messageguid.h>
+#include <bmqu_memoutstream.h>
 
 // BDE
 #include <bdlb_bigendian.h>
@@ -25,8 +26,6 @@
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_vector.h>
-
-#include <bmqu_memoutstream.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
