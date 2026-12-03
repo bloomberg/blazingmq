@@ -70,9 +70,17 @@ struct StatMonitorSnapshotRecorder::Impl {
                                    bslma::UsesBslmaAllocator)
 
     // CREATORS
+
+    /// @brief Create a new object.
+    ///
+    /// @param startTimeNs The start time of recording, in nanoseconds.
+    /// @param lastSnapshotTimeNs The start time of the current portion of
+    ///                           recording, in nanoseconds.
+    /// @param header The top-level header used when printing statistics.
+    /// @param allocator The allocator to use.
     Impl(bsls::Types::Int64 startTimeNs,
          bsls::Types::Int64 lastSnapshotTimeNs,
-         const bsl::string& header,
+         bsl::string_view   header,
          bslma::Allocator*  allocator)
     : d_startTimeNs(startTimeNs)
     , d_lastSnapshotTimeNs(lastSnapshotTimeNs)
@@ -90,8 +98,8 @@ struct StatMonitorSnapshotRecorder::Impl {
 
 // CREATORS
 StatMonitorSnapshotRecorder::StatMonitorSnapshotRecorder(
-    const bsl::string& header,
-    bslma::Allocator*  allocator)
+    bsl::string_view  header,
+    bslma::Allocator* allocator)
 : d_impl_sp()
 {
     // Set the pimpl
