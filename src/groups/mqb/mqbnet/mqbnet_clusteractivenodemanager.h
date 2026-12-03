@@ -200,6 +200,10 @@
 #include <bsl_iostream.h>
 #include <bsl_map.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
+#include <bslma_allocator.h>
+#include <bslma_usesbslmaallocator.h>
+#include <bslmf_nestedtraitdeclaration.h>
 #include <bsls_assert.h>
 
 namespace BloombergLP {
@@ -290,14 +294,23 @@ class ClusterActiveNodeManager {
                           bmqp_ctrlmsg::NodeStatus::Value oldStatus);
 
   public:
+    // TRAITS
+    BSLMF_NESTED_TRAIT_DECLARATION(ClusterActiveNodeManager,
+                                   bslma::UsesBslmaAllocator)
+
     // CREATORS
 
-    /// Create a new object managing an active for the specified `nodes`.
-    /// Consider the machine to belong to the specified `dataCenter` when
-    /// selecting an active, and use the specified `description`.
-    ClusterActiveNodeManager(const Cluster::NodesList& nodes,
-                             const bslstl::StringRef&  description,
-                             const bsl::string&        dataCenter);
+    /// @brief Create a new manager selecting an active node among `nodes`.
+    ///
+    /// @param nodes The nodes to select an active node from.
+    /// @param description The description of this manager, used in logs.
+    /// @param dataCenter The data center of the current machine, used
+    ///                   when selecting an active node.
+    /// @param allocator The allocator to use.
+    explicit ClusterActiveNodeManager(const Cluster::NodesList& nodes,
+                                      bsl::string_view          description,
+                                      bsl::string_view          dataCenter,
+                                      bslma::Allocator*         allocator = 0);
 
     /// Destructor.
     virtual ~ClusterActiveNodeManager();

@@ -238,10 +238,12 @@ void ClusterActiveNodeManager::onNewActiveNode(ClusterNode* node)
 
 ClusterActiveNodeManager::ClusterActiveNodeManager(
     const Cluster::NodesList& nodes,
-    const bslstl::StringRef&  description,
-    const bsl::string&        dataCenter)
-: d_description(description)
-, d_dataCenter(dataCenter)
+    bsl::string_view          description,
+    bsl::string_view          dataCenter,
+    bslma::Allocator*         allocator)
+: d_description(description, allocator)
+, d_dataCenter(dataCenter, allocator)
+, d_nodes(allocator)
 , d_activeNodeIt(d_nodes.end())
 , d_ignoreDataCenter(false)
 , d_useExtendedSelection(false)
