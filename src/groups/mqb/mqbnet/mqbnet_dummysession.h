@@ -45,6 +45,7 @@
 #include <ball_log.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bslma_allocator.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -104,15 +105,19 @@ class DummySession : public Session {
 
     // CREATORS
 
-    /// Create a new object associated with the specified `channel`,
-    /// `negotiationMessage`, `clusterNode` and having the specified
-    /// `description`.  Use the specified `allocator` for any memory
-    /// allocation.
-    DummySession(const bsl::shared_ptr<bmqio::Channel>&  channel,
-                 const bmqp_ctrlmsg::NegotiationMessage& negotiationMessage,
-                 ClusterNode*                            clusterNode,
-                 const bsl::string&                      description,
-                 bslma::Allocator*                       allocator);
+    /// @brief Create a new session.
+    ///
+    /// @param channel The channel of this session.
+    /// @param negotiationMessage The negotiation message of this session.
+    /// @param clusterNode The cluster node of this session.
+    /// @param description The description of this session.
+    /// @param allocator The allocator to use.
+    explicit DummySession(
+        const bsl::shared_ptr<bmqio::Channel>&  channel,
+        const bmqp_ctrlmsg::NegotiationMessage& negotiationMessage,
+        ClusterNode*                            clusterNode,
+        bsl::string_view                        description,
+        bslma::Allocator*                       allocator);
 
     /// Destructor
     ~DummySession() BSLS_KEYWORD_OVERRIDE;
