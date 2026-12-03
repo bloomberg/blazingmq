@@ -2423,7 +2423,7 @@ bool ClientSession::validatePutMessage(QueueState**   queueState,
 ClientSession::ClientSession(
     const bsl::shared_ptr<bmqio::Channel>&         channel,
     const bmqp_ctrlmsg::NegotiationMessage&        negotiationMessage,
-    const bsl::string&                             sessionDescription,
+    bsl::string_view                               sessionDescription,
     mqbi::Dispatcher*                              dispatcher,
     mqbblp::ClusterCatalog*                        clusterCatalog,
     mqbi::DomainFactory*                           domainFactory,
