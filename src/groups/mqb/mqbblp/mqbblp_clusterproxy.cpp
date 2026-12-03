@@ -905,7 +905,8 @@ ClusterProxy::ClusterProxy(
           allocator)
 , d_activeNodeManager(d_clusterData.membership().netCluster()->nodes(),
                       description(),
-                      mqbcfg::BrokerConfig::get().hostDataCenter())
+                      mqbcfg::BrokerConfig::get().hostDataCenter(),
+                      allocator)
 , d_queueHelper(&d_clusterData, &d_state, 0, allocator)
 , d_nodeStatsMap(allocator)
 , d_throttledFailedAckMessages(5000, 1)  // 1 log per 5s interval
