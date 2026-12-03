@@ -312,7 +312,7 @@ void printPurgedQueues(bsl::ostream& os, const PurgedQueues& purgedQueueList)
         }
 
         const PurgedQueueDetails& queue = it->queue();
-        stream << bsl::endl
+        stream << "\n"
                << "  " << bsl::setfill(' ') << bsl::setw(10) << bsl::right
                << bmqu::PrintUtil::prettyBytes(queue.numBytesPurged()) << "  "
                << bsl::setfill(' ') << bsl::setw(10) << bsl::right
@@ -1440,9 +1440,9 @@ HumanPrinter::printResponses(bsl::ostream&            os,
          ++respIt) {
         os << "Response from node \"" << respIt->sourceNodeDescription()
            << "\":";
-        os << bsl::endl;
+        os << "\n";
         os << respIt->response();
-        os << bsl::endl;
+        os << "\n";
     }
     return os;
 }

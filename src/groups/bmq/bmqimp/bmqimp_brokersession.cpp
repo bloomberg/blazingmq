@@ -3666,7 +3666,7 @@ void BrokerSession::processPushEvent(const bmqp::Event& event)
                            << " [rc: " << rc
                            << ", length: " << event.blob()->length()
                            << ", eventMessageCount: " << eventMessageCount
-                           << "]" << bsl::endl
+                           << "]" << "\n"
                            << bmqu::BlobStartHexDumper(
                                   event.blob(),
                                   e_NUM_BYTES_IN_BLOB_TO_DUMP);

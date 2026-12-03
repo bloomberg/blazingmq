@@ -72,7 +72,7 @@ bool parseCommand(CMD* command, const bsl::string& jsonInput)
     baljsn::Decoder decoder;
     int             rc = decoder.decode(is, command, options);
     if (rc != 0) {
-        BALL_LOG_ERROR << "Unable to decode: " << jsonInput << bsl::endl
+        BALL_LOG_ERROR << "Unable to decode: " << jsonInput << "\n"
                        << decoder.loggedMessages();
         return false;  // RETURN
     }
@@ -232,7 +232,7 @@ void iterateNextPosition(CHOICE&                     choice,
     while (skip > 0) {
         if (iter->hasRecordSizeRemaining() == false) {
             if (verbose) {
-                BALL_LOG_INFO << oss.str() << bsl::endl;
+                BALL_LOG_INFO << oss.str() << "\n";
             }
             BALL_LOG_INFO << "Ran out of records while iterating.";
             return;  // RETURN
@@ -257,7 +257,7 @@ void iterateNextPosition(CHOICE&                     choice,
         return;  // RETURN
     }
     else if (verbose) {
-        BALL_LOG_INFO << oss.str() << bsl::endl;
+        BALL_LOG_INFO << oss.str() << "\n";
     }
     else {
         // Print out record.  We can only do this safely because 'nextRecord'
@@ -274,35 +274,34 @@ void iterateNextPosition(CHOICE&                     choice,
 
 void StorageInspector::printHelp() const
 {
-    BALL_LOG_INFO << bsl::endl
-                  << "Commands:" << bsl::endl
-                  << "  open path=\"\"" << bsl::endl
-                  << "  close" << bsl::endl
-                  << "  queues" << bsl::endl
-                  << "  metadata" << bsl::endl
-                  << "  dump uri=\"\" (deleted=false) (messages=false)"
-                  << bsl::endl
-                  << "  help" << bsl::endl
-                  << "  quit" << bsl::endl
-                  << "  bye" << bsl::endl
-                  << "\nData Commands:" << bsl::endl
-                  << "  d n/next=1" << bsl::endl
-                  << "  d p/prev=1" << bsl::endl
-                  << "  d r/record=1" << bsl::endl
-                  << "  d l/list=1" << bsl::endl
-                  << "\nQlist Commands:" << bsl::endl
-                  << "  q n/next=1" << bsl::endl
-                  << "  q p/prev=1" << bsl::endl
-                  << "  q r/record=1" << bsl::endl
-                  << "  q l/list=1" << bsl::endl
-                  << "\nJournal Commands:" << bsl::endl
-                  << "  j n/next=1" << bsl::endl
-                  << "  j p/prev=1" << bsl::endl
-                  << "  j r/record=1" << bsl::endl
-                  << "  j l/list=1" << bsl::endl
+    BALL_LOG_INFO << "\n"
+                  << "Commands:" << "\n"
+                  << "  open path=\"\"" << "\n"
+                  << "  close" << "\n"
+                  << "  queues" << "\n"
+                  << "  metadata" << "\n"
+                  << "  dump uri=\"\" (deleted=false) (messages=false)" << "\n"
+                  << "  help" << "\n"
+                  << "  quit" << "\n"
+                  << "  bye" << "\n"
+                  << "\nData Commands:" << "\n"
+                  << "  d n/next=1" << "\n"
+                  << "  d p/prev=1" << "\n"
+                  << "  d r/record=1" << "\n"
+                  << "  d l/list=1" << "\n"
+                  << "\nQlist Commands:" << "\n"
+                  << "  q n/next=1" << "\n"
+                  << "  q p/prev=1" << "\n"
+                  << "  q r/record=1" << "\n"
+                  << "  q l/list=1" << "\n"
+                  << "\nJournal Commands:" << "\n"
+                  << "  j n/next=1" << "\n"
+                  << "  j p/prev=1" << "\n"
+                  << "  j r/record=1" << "\n"
+                  << "  j l/list=1" << "\n"
                   << "  j type={\"message\", \"confirm\", \"delete\","
-                  << " \"qop\", \"jop\"}" << bsl::endl
-                  << "  j dump=\"payload\"" << bsl::endl;
+                  << " \"qop\", \"jop\"}" << "\n"
+                  << "  j dump=\"payload\"" << "\n";
 }
 
 void StorageInspector::processCommand(const OpenStorageCommand& command)

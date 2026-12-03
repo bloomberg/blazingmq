@@ -533,11 +533,11 @@ void Application::stopTransportAndClusters()
 
 void Application::stop()
 {
-    BALL_LOG_INFO << bsl::endl
+    BALL_LOG_INFO << "\n"
                   << "========== ============================== =========="
-                  << bsl::endl
+                  << "\n"
                   << "                      Stopping                      "
-                  << bsl::endl
+                  << "\n"
                   << "========== ============================== ==========";
 
     bsls::TimeInterval startTime = bdlt::CurrentTime::now();

@@ -267,7 +267,7 @@ bool ParametersLatency::isValid(const bsl::string* str, bsl::ostream& stream)
     }
 
     stream << "Error: latency parameter must be one of [none, hires or epoch]"
-           << bsl::endl;
+           << "\n";
     return false;
 }
 

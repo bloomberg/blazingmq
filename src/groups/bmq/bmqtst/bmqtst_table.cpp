@@ -92,7 +92,7 @@ void Table::print(bsl::ostream& os) const
             }
             os << pad(d_columns.at(columnId).at(rowId), paddings.at(columnId));
         }
-        os << bsl::endl;
+        os << "\n";
 
         // Print horizontal line after the initial row
         if (rowId == 0) {
@@ -103,7 +103,7 @@ void Table::print(bsl::ostream& os) const
                 lineWidth += *it;
             }
             lineWidth += separator.size() * (paddings.size() - 1);
-            os << bsl::string(lineWidth, '=', d_allocator_p) << bsl::endl;
+            os << bsl::string(lineWidth, '=', d_allocator_p) << "\n";
         }
     }
 }

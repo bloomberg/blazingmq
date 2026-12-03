@@ -40,7 +40,7 @@ int TableUtil::printTable(bsl::ostream& stream, const TableInfoProvider& info)
     int numHeaderLevels = info.numHeaderLevels();
 
     if (numHeaderLevels < 1) {
-        stream << "Bad numHeaderLevels: " << numHeaderLevels << bsl::endl;
+        stream << "Bad numHeaderLevels: " << numHeaderLevels << "\n";
 
         return -1;
     }
@@ -131,7 +131,7 @@ int TableUtil::printTable(bsl::ostream& stream, const TableInfoProvider& info)
     // Print the header rows
     for (int level = static_cast<int>(columnWidths.size()) - 1; level >= 0;
          --level) {
-        stream << bsl::endl;
+        stream << "\n";
 
         for (size_t i = 0; i < columnWidths[level].size(); ++i) {
             if (i > 0) {
@@ -147,7 +147,7 @@ int TableUtil::printTable(bsl::ostream& stream, const TableInfoProvider& info)
     }
 
     // Print separating line
-    stream << bsl::endl;
+    stream << "\n";
     stream << bsl::setfill('-');
     for (size_t colIdx = 0; colIdx < columnWidths[0].size(); ++colIdx) {
         if (colIdx > 0) {
@@ -160,7 +160,7 @@ int TableUtil::printTable(bsl::ostream& stream, const TableInfoProvider& info)
     stream << bsl::setfill(' ');
 
     // Print values
-    stream << bsl::endl;
+    stream << "\n";
     for (int row = 0; row < numRows; ++row) {
         for (size_t col = 0; col < columnWidths[0].size(); ++col) {
             if (col > 0) {
@@ -173,7 +173,7 @@ int TableUtil::printTable(bsl::ostream& stream, const TableInfoProvider& info)
                             static_cast<int>(col),
                             columnWidths[0][col]);
         }
-        stream << bsl::endl;
+        stream << "\n";
     }
 
     return 0;

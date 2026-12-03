@@ -69,7 +69,7 @@ void printMessage(bsl::ostream& out, int index, const bmqa::Message& message)
                                 bsl::min(static_cast<int>(ss.str().length()),
                                          k_MAX_DUMPED_BYTES));
 
-    out << bsl::endl
+    out << "\n"
         << "  #" << bsl::setw(3) << index << "  [" << message.messageGUID()
         << "] Queue: '" << message.queueId() << "' = '" << blobBegin << "'";
 
@@ -90,78 +90,78 @@ void printMessage(bsl::ostream& out, int index, const bmqa::Message& message)
 void Interactive::printHelp()
 {
     BALL_LOG_INFO
-        << bsl::endl
-        << "Commands:" << bsl::endl
-        << "  start (async=true)" << bsl::endl
-        << "  stop (async=true)" << bsl::endl
+        << "\n"
+        << "Commands:" << "\n"
+        << "  start (async=true)" << "\n"
+        << "  stop (async=true)" << "\n"
         << "  open uri=\"\" flags=\"\" (async=true) (maxUnconfirmedMessages=x)"
-        << " (maxUnconfirmedBytes=y) (consumerPriority=z)" << bsl::endl
+        << " (maxUnconfirmedBytes=y) (consumerPriority=z)" << "\n"
         << "    (subscriptions=[{\"expression\": \"\", (\"correlationId\": "
            "u), "
         << "(\"maxUnconfirmedMessages\": v), (\"maxUnconfirmedBytes\": w), "
-        << "(\"consumerPriority\": p)}])" << bsl::endl
+        << "(\"consumerPriority\": p)}])" << "\n"
         << "  configure uri=\"\" (async=true) (maxUnconfirmedMessages=x)"
-        << " (maxUnconfirmedBytes=y) (consumerPriority=z)" << bsl::endl
+        << " (maxUnconfirmedBytes=y) (consumerPriority=z)" << "\n"
         << "    (subscriptions=[{\"expression\": \"\", (\"correlationId\": "
            "u), "
         << "(\"maxUnconfirmedMessages\": v), (\"maxUnconfirmedBytes\": w), "
-        << "(\"consumerPriority\": p)}])" << bsl::endl
-        << "  close uri=\"\" (async=true)" << bsl::endl
+        << "(\"consumerPriority\": p)}])" << "\n"
+        << "  close uri=\"\" (async=true)" << "\n"
         << "  post uri=\"\" payload=[\"\",\"\"] (async=true) "
            "(compressionAlgorithmType=[NONE|ZLIB])"
-        << bsl::endl
+        << "\n"
         << "    (messageProperties=[{\"name\": \"\", \"value\": \"\", "
            "\"type\": \"\"}])"
-        << bsl::endl
+        << "\n"
         << "  batch-post uri=\"\" payload=[\"\",\"\"] (msgSize=u) "
            "(eventSize=v) (eventsCount=w) (postInterval=x) (postRate=y) "
            "(autoIncremented=\"field\")"
-        << bsl::endl
-        << "  list (uri=\"\")" << bsl::endl
+        << "\n"
+        << "  list (uri=\"\")" << "\n"
         << "  confirm uri=\"\" guid=\"\" "
-        << "('*' for all, '+/-n' for oldest/latest 'n')" << bsl::endl
-        << "  help" << bsl::endl
-        << "  bye" << bsl::endl
-        << bsl::endl
-        << "Examples:" << bsl::endl
+        << "('*' for all, '+/-n' for oldest/latest 'n')" << "\n"
+        << "  help" << "\n"
+        << "  bye" << "\n"
+        << "\n"
+        << "Examples:" << "\n"
 
         << "  open uri=\"bmq://bmq.test.persistent.priority/qqq\" "
            "flags=\"write\""
-        << bsl::endl
+        << "\n"
         << "  open uri=\"bmq://bmq.test.persistent.priority/qqq\" "
            "flags=\"read\" subscriptions="
         << "[{\"expression\": \"x > 0\", \"correlationId\": 1}, "
-        << "{\"expression\": \"x <= 0\", \"correlationId\": 2}]" << bsl::endl
+        << "{\"expression\": \"x <= 0\", \"correlationId\": 2}]" << "\n"
         << "    - 'open' command requires 'uri' and 'flags' arguments, "
-        << "parameter 'subscriptions' is optional" << bsl::endl
-        << bsl::endl
+        << "parameter 'subscriptions' is optional" << "\n"
+        << "\n"
         << "  post uri=\"bmq://bmq.test.persistent.priority/qqq\" "
            "payload=[\"sample message\"]"
-        << bsl::endl
+        << "\n"
         << "  post uri=\"bmq://bmq.test.persistent.priority/qqq\" "
            "payload=[\"sample message\"] "
         << "messageProperties=[{\"name\": \"x\", \"value\": \"10\", \"type\": "
            "\"E_INT\"}, "
         << "{\"name\": \"sample_str\", \"value\": \"foo\", \"type\": "
            "\"E_STRING\"}]"
-        << bsl::endl
+        << "\n"
         << "    - 'post' command requires 'uri' and 'payload' arguments, "
-        << "parameter 'messageProperties' is optional" << bsl::endl
-        << bsl::endl
+        << "parameter 'messageProperties' is optional" << "\n"
+        << "\n"
         << "  batch-post uri=\"bmq://bmq.test.persistent.priority/qqq\" "
            "payload=[\"sample message\"] eventsCount=300 postInterval=5000 "
            "postRate=10 autoIncremented=\"x\""
-        << bsl::endl
+        << "\n"
         << "    - 'batch-post' command requires 'uri' argument, "
            "all the rest are optional"
-        << bsl::endl
-        << bsl::endl
+        << "\n"
+        << "\n"
         << "  load-post uri=\"bmq://bmq.test.persistent.priority/qqq\" "
            "file=\"message.dump\""
-        << bsl::endl
+        << "\n"
         << "    - 'load-post' command requires 'uri' and 'file' arguments"
-        << bsl::endl
-        << bsl::endl;
+        << "\n"
+        << "\n";
 }
 
 void Interactive::processCommand(const StartCommand& command)
@@ -1016,8 +1016,7 @@ int Interactive::mainLoop()
             }
 
             if (!error.empty()) {
-                BALL_LOG_ERROR << "Unable to decode: " << jsonInput
-                               << bsl::endl
+                BALL_LOG_ERROR << "Unable to decode: " << jsonInput << "\n"
                                << error;
             }
         }
