@@ -45,6 +45,7 @@
 #include <bdlmt_threadpool.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bsla_annotations.h>
 #include <bslmt_semaphore.h>
@@ -462,7 +463,7 @@ static void test2_safeConcurrentTeardown()
 
     bmqp::Event adminEvent(builder.blob().get(), alloc);
     const bmqp_ctrlmsg::NegotiationMessage negotiationMessage = client();
-    const bsl::string                      description("adminSession", alloc);
+    const bsl::string_view                 description        = "adminSession";
     bsl::shared_ptr<TestAuthorizer>        authorizer =
         bsl::allocate_shared<TestAuthorizer>(alloc);
 
