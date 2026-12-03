@@ -35,6 +35,7 @@
 #include <bsla_annotations.h>
 #include <bslma_allocator.h>
 #include <bslma_managedptr.h>
+#include <bslmf_movableref.h>
 #include <bsls_performancehint.h>
 
 namespace BloombergLP {
@@ -47,6 +48,26 @@ bool isWordAligned(const bdlbb::Blob& blob)
     return (blob.length() % Protocol::k_WORD_SIZE) == 0;
 }
 #endif
+
+/// @brief Remove all buffers from a blob when going out of scope.
+struct BlobRemoveAllGuard {
+    // DATA
+    bdlbb::Blob* d_blob_p;
+
+    // CREATORS
+
+    /// @brief Create a guard for the specified `blob`.
+    ///
+    /// @param blob The blob to clear on destruction.
+    explicit BlobRemoveAllGuard(bdlbb::Blob* blob)
+    : d_blob_p(blob)
+    {
+        BSLS_ASSERT_SAFE(d_blob_p);
+    }
+
+    /// @brief Remove all buffers from the guarded blob.
+    ~BlobRemoveAllGuard() { d_blob_p->removeAll(); }
+};
 }  // close unnamed namespace
 
 // ---------------------------------
@@ -103,6 +124,11 @@ PutEventBuilder::packMessageInternal(const bdlbb::Blob& appData, int queueId)
         return Result::e_EVENT_TOO_BIG;  // RETURN
     }
 
+    if (0 < d_leftover.size()) {
+        d_blob_sp->appendBuffer(bslmf::MovableRefUtil::move(d_leftover));
+        d_leftover.reset();
+    }
+
     // Add the PutHeader
     bmqu::BlobPosition offset;
     bmqu::BlobUtil::reserve(&offset, d_blob_sp.get(), sizeof(PutHeader));
@@ -142,6 +168,11 @@ PutEventBuilder::packMessageInternal(const bdlbb::Blob& appData, int queueId)
     // Just a sanity test.  Should still be word aligned.
     BSLS_ASSERT_SAFE(isWordAligned(*d_blob_sp));
 
+    // `append` trims the last buffer and drops its unused end, so trim it
+    // here and keep that end for the next `PutHeader`.
+    if (0 < appDataLength) {
+        d_leftover = d_blob_sp->trimLastDataBuffer();
+    }
     bdlbb::BlobUtil::append(d_blob_sp.get(), appData);
 
     // Add padding
@@ -169,16 +200,22 @@ PutEventBuilder::PutEventBuilder(BlobSpPool*       blobSpPool_p,
 , d_compressionAlgorithmType(bmqt::CompressionAlgorithmType::e_NONE)
 , d_lastPackedMessageCompressionRatio(-1)
 , d_messagePropertiesInfo()
+, d_leftover()
+, d_localRawPayloadBlob_sp(0, allocator)
+, d_localResultBlob_sp(0, allocator)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(blobSpPool_p);
 
+    d_localRawPayloadBlob_sp = d_blobSpPool_p->getObject();
+    d_localResultBlob_sp     = d_blobSpPool_p->getObject();
     reset();
 }
 
 int PutEventBuilder::reset()
 {
     d_blob_sp = d_blobSpPool_p->getObject();
+    d_leftover.reset();
 
     // The following prerequisite is necessary since we do `Blob::setLength`:
     BSLS_ASSERT_SAFE(
@@ -312,11 +349,12 @@ bmqt::EventBuilderResult::Enum PutEventBuilder::packMessage(int queueId)
     // success or failure).  Create a proctor to auto reset them.
     const ResetGuard guard(*this);
 
+    const BlobRemoveAllGuard rawPayloadGuard(d_localRawPayloadBlob_sp.get());
+    const BlobRemoveAllGuard resultGuard(d_localResultBlob_sp.get());
+
     // Calculate length of entire application data (includes payload, message
     // properties and padding, if any).
-    bsl::shared_ptr<bdlbb::Blob> bufferBlob_sp = d_blobSpPool_p->getObject();
-    bsl::shared_ptr<bdlbb::Blob> resultBlob_sp = d_blobSpPool_p->getObject();
-    const bdlbb::Blob*           payloadBlob   = d_blobPayload_p;
+    const bdlbb::Blob* payloadBlob = d_blobPayload_p;
 
     if (d_properties_p && 0 != d_properties_p->numProperties()) {
         // Note that '0 != d_properties_p->numProperties()' check is required
@@ -334,7 +372,7 @@ bmqt::EventBuilderResult::Enum PutEventBuilder::packMessage(int queueId)
             d_blob_sp->factory(),
             d_messagePropertiesInfo);
 
-        bdlbb::BlobUtil::append(resultBlob_sp.get(), propertiesBlob);
+        bdlbb::BlobUtil::append(d_localResultBlob_sp.get(), propertiesBlob);
     }
     else {
         BSLS_ASSERT_SAFE(!d_messagePropertiesInfo.isPresent());
@@ -342,10 +380,10 @@ bmqt::EventBuilderResult::Enum PutEventBuilder::packMessage(int queueId)
 
     // Add the payload
     if (d_rawPayload_p) {
-        bdlbb::BlobUtil::append(bufferBlob_sp.get(),
+        bdlbb::BlobUtil::append(d_localRawPayloadBlob_sp.get(),
                                 d_rawPayload_p,
                                 d_rawPayloadLength);
-        payloadBlob = bufferBlob_sp.get();
+        payloadBlob = d_localRawPayloadBlob_sp.get();
     }
     else {
         payloadBlob = d_blobPayload_p;
@@ -373,11 +411,12 @@ bmqt::EventBuilderResult::Enum PutEventBuilder::packMessage(int queueId)
             d_lastPackedMessageCompressionRatio =
                 static_cast<double>(payloadBlob->length()) /
                 compressedPayloadBlob_sp->length();
-            bdlbb::BlobUtil::append(resultBlob_sp.get(),
+            bdlbb::BlobUtil::append(d_localResultBlob_sp.get(),
                                     *compressedPayloadBlob_sp);
-            d_crc32c = Crc32c::calculate(*resultBlob_sp);
+            d_crc32c = Crc32c::calculate(*d_localResultBlob_sp);
 
-            return packMessageInternal(*resultBlob_sp, queueId);  // RETURN
+            return packMessageInternal(*d_localResultBlob_sp,
+                                       queueId);  // RETURN
         }
     }
 
@@ -385,13 +424,13 @@ bmqt::EventBuilderResult::Enum PutEventBuilder::packMessage(int queueId)
     // was bigger and not worth using. In either way, we fall back to using the
     // original blob. Explicitly set the 'd_compressionAlgorithmType' to
     // 'NONE'.
-    bdlbb::BlobUtil::append(resultBlob_sp.get(), *payloadBlob);
+    bdlbb::BlobUtil::append(d_localResultBlob_sp.get(), *payloadBlob);
 
     d_compressionAlgorithmType = bmqt::CompressionAlgorithmType::e_NONE;
-    d_crc32c                   = Crc32c::calculate(*resultBlob_sp);
+    d_crc32c                   = Crc32c::calculate(*d_localResultBlob_sp);
     d_lastPackedMessageCompressionRatio = 1;
 
-    return packMessageInternal(*resultBlob_sp, queueId);
+    return packMessageInternal(*d_localResultBlob_sp, queueId);
 }
 
 bmqt::EventBuilderResult::Enum PutEventBuilder::packMessageRaw(int queueId)
