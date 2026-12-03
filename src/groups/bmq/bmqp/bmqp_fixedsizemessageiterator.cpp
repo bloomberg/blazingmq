@@ -20,8 +20,5 @@
 namespace BloombergLP {
 namespace bmqp {
 
-// 'bmqp::FixedSizeMessageIterator' is a class template defined entirely in
-// the header.
-
 }  // close package namespace
 }  // close enterprise namespace

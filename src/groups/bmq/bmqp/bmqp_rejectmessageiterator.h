@@ -25,15 +25,6 @@
 // providing read-only sequential access to messages contained in a
 // RejectEvent.
 //
-/// Error handling: Logging and Assertion
-///-------------------------------------
-//: o logging: This iterator will not log anything in case of invalid data:
-//:   this is the caller's responsibility to check the return value of
-//:   'isValid()' and/or 'next()' and take action (the 'dumpBlob()' method can
-//:   be used to print some helpful information).
-//: o assertion: When built in SAFE mode, the iterator will assert when
-//:   inconsistencies between the blob and the headers are detected.
-//
 /// Usage
 ///-----
 // Typical usage of this iterator should follow the following pattern:

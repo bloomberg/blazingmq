@@ -28,9 +28,7 @@
 //  [EventHeader][HEADER][MESSAGE][MESSAGE]...
 //..
 // where 'HEADER' declares its own size ('headerWords()') and the size of each
-// following 'MESSAGE' ('perMessageWords()').  It holds the logic shared by
-// 'bmqp::AckMessageIterator', 'bmqp::ConfirmMessageIterator' and
-// 'bmqp::RejectMessageIterator', which derive from it.
+// following 'MESSAGE' ('perMessageWords()').
 //
 // The 'HEADER' type must provide:
 //: o 'static const int k_MIN_HEADER_SIZE'
@@ -45,9 +43,6 @@
 //:    be used to print some helpful information).
 //: o assertion: When built in SAFE mode, the iterator will assert when
 //:   inconsistencies between the blob and the headers are detected.
-//: o malformed header: 'reset()' rejects a 'HEADER' smaller than
-//:   'HEADER::k_MIN_HEADER_SIZE' or declaring zero per-message words, and
-//:   leaves the iterator invalid, so that 'next()' always advances.
 
 // BMQ
 
