@@ -998,9 +998,9 @@ class BrokerSession BSLS_CPP11_FINAL {
     /// the user.
     void processConfirmEvent(const bmqp::Event& event);
 
-    /// Process the push event represented by the specified `event`.  This
-    /// method gets called each time a new push event (received from the
-    /// broker) is available on the channel.
+    /// @brief Process an incoming PUSH event available on the channel.
+    ///
+    /// @param event The event received from the broker.
     void processPushEvent(const bmqp::Event& event);
 
     /// Process the ack event represented by the specified `event`.  This
