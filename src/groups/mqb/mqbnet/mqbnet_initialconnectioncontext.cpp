@@ -581,6 +581,7 @@ void InitialConnectionContext::handleEvent(
 
     InitialConnectionState::Enum oldState = d_state;
 
+    // NOLINTBEGIN(bugprone-macro-parentheses)
 #define MQBNET_LOG_UNEXPECTED(DETAILS)                                        \
     do {                                                                      \
         errStream << "Unexpected event received: " << oldState << " -> "      \
@@ -588,6 +589,7 @@ void InitialConnectionContext::handleEvent(
         BALL_LOG_ERROR << "#UNEXPECTED_STATE " << errStream.str()             \
                        << " [peer: " << channel().get() << "]";               \
     } while (0)
+    // NOLINTEND(bugprone-macro-parentheses)
 
     switch (event) {
     case InitialConnectionEvent::e_OUTBOUND_NEGOTIATION: {

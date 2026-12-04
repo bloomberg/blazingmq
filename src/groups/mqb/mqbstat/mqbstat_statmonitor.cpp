@@ -256,7 +256,7 @@ void StatMonitor::snapshot()
     // Convenient macro to retrieve the value 'T' applying a multiplier 'M'
 #define PERFVAL(T, M)                                                         \
     (static_cast<bsls::Types::Int64>(                                         \
-        it->latestValue(balb::PerformanceMonitor::T) * M))
+        it->latestValue(balb::PerformanceMonitor::T) * (M)))
 
     // CPU: report CPU values * k_STAT_MULTIPLIER because statContext only
     // handles Int64, not float, so multiply by k_STAT_MULTIPLIER to keep some

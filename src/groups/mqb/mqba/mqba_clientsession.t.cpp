@@ -1482,7 +1482,9 @@ static void test1_ackConfigurations()
     bmqtst::TestHelper::printTestName(
         "TESTS ACK CONFIGURATIONS FOR CLIENT SESSION");
 
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define SCENARIO_RUN(var, from, to) for (int var = from; var <= to; ++var) {
+// NOLINTEND(bugprone-macro-parentheses)
 #define END_SCENARIO }
 
     SCENARIO_RUN(clientType, e_FirstHop, e_Broker)
@@ -1526,7 +1528,9 @@ static void test2_invalidPutConfigurations()
     bmqtst::TestHelper::printTestName(
         "TESTS INVALID PUT CONFIGURATIONS FOR CLIENT SESSION");
 
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define SCENARIO_RUN(var, from, to) for (int var = from; var <= to; ++var) {
+// NOLINTEND(bugprone-macro-parentheses)
 #define END_SCENARIO }
 
     SCENARIO_RUN(clientType, e_FirstHop, e_Broker)
@@ -1568,7 +1572,9 @@ static void test3_guidCollisionConfigurations()
     bmqtst::TestHelper::printTestName(
         "TESTS GUID COLLISION CONFIGURATIONS FOR CLIENT SESSION");
 
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define SCENARIO_RUN(var, from, to) for (int var = from; var <= to; ++var) {
+// NOLINTEND(bugprone-macro-parentheses)
 #define END_SCENARIO }
 
     SCENARIO_RUN(clientType, e_FirstHop, e_Broker)
@@ -1734,7 +1740,9 @@ static void test6_firstHopUnsetGUID()
 {
     bmqtst::TestHelper::printTestName("TESTS FIRST HOP UNSET GUID");
 
+// NOLINTBEGIN(bugprone-macro-parentheses)
 #define SCENARIO_RUN(var, from, to) for (int var = from; var <= to; ++var) {
+// NOLINTEND(bugprone-macro-parentheses)
 #define END_SCENARIO }
 
     SCENARIO_RUN(atMostOnce, e_AtLeastOnce, e_AtMostOnce)
