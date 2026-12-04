@@ -36,7 +36,7 @@
 #include <bdlf_bind.h>
 #include <bdlmt_threadpool.h>
 #include <bsl_cstdlib.h>
-#include <bsl_cstring.h>  // for bsl::strlen
+#include <bsl_cstring.h>
 #include <bsl_ctime.h>
 #include <bsl_fstream.h>
 #include <bsl_iostream.h>
@@ -151,15 +151,16 @@ void generateSubQueueInfos(bmqp::Protocol::SubQueueInfosArray* subQueueInfos,
 /// the specified `payloadLen` with the number of bytes appended.
 void populateBlob(bdlbb::Blob* blob, int* payloadLen, int atLeastLen)
 {
-    const char* FIXED_PAYLOAD = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRS"
-                                "TUVWXYZ0123456789abcdefghijklmno";
+    const bsl::string_view FIXED_PAYLOAD =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRS"
+        "TUVWXYZ0123456789abcdefghijklmno";
 
-    const int FIXED_PAYLOAD_LEN = bsl::strlen(FIXED_PAYLOAD);
+    const int FIXED_PAYLOAD_LEN = FIXED_PAYLOAD.length();
 
     int numIters = atLeastLen / FIXED_PAYLOAD_LEN + 1;
 
     for (int i = 0; i < numIters; ++i) {
-        bdlbb::BlobUtil::append(blob, FIXED_PAYLOAD, FIXED_PAYLOAD_LEN);
+        bdlbb::BlobUtil::append(blob, FIXED_PAYLOAD.data(), FIXED_PAYLOAD_LEN);
     }
 
     *payloadLen = blob->length();
@@ -374,7 +375,7 @@ static void test1_breathingTest()
 
     const int               queueId = 4321;
     const bmqt::MessageGUID guid;
-    const char*             buffer = "abcdefghijklmnopqrstuvwxyz";
+    const bsl::string_view  buffer = "abcdefghijklmnopqrstuvwxyz";
     const int               flags  = 0;
     const int               numSubQueueInfos =
         bmqp::Protocol::SubQueueInfosArray::static_size + 4;
@@ -382,10 +383,10 @@ static void test1_breathingTest()
     // the 'SubQueueInfosArray'.
 
     bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
+    bdlbb::BlobUtil::append(&payload, buffer.data(), buffer.length());
 
     BMQTST_ASSERT_EQ(static_cast<unsigned int>(payload.length()),
-                     bsl::strlen(buffer));
+                     buffer.length());
 
     // Create PushEventBuilder
     bmqp::PushEventBuilder peb(blobSpPool.get(),
@@ -502,7 +503,7 @@ static void test2_buildEventBackwardsCompatibility()
 
     const int               queueId = 4321;
     const bmqt::MessageGUID guid;
-    const char*             buffer = "abcdefghijklmnopqrstuvwxyz";
+    const bsl::string_view  buffer = "abcdefghijklmnopqrstuvwxyz";
     const int               flags  = 0;
     const int               numSubQueueInfos =
         bmqp::Protocol::SubQueueInfosArray::static_size + 4;
@@ -510,10 +511,10 @@ static void test2_buildEventBackwardsCompatibility()
     // the 'SubQueueInfosArray'.
 
     bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
+    bdlbb::BlobUtil::append(&payload, buffer.data(), buffer.length());
 
     BMQTST_ASSERT_EQ(static_cast<unsigned int>(payload.length()),
-                     bsl::strlen(buffer));
+                     buffer.length());
 
     // Create PushEventBuilder
     bmqp::PushEventBuilder peb(blobSpPool.get(),
@@ -631,14 +632,14 @@ static void test3_buildEventWithPackedOption()
 
     const int               queueId = 4321;
     const bmqt::MessageGUID guid;
-    const char*             buffer = "abcdefghijklmnopqrstuvwxyz";
+    const bsl::string_view  buffer = "abcdefghijklmnopqrstuvwxyz";
     const int               flags  = 0;
 
     bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
+    bdlbb::BlobUtil::append(&payload, buffer.data(), buffer.length());
 
     BMQTST_ASSERT_EQ(static_cast<unsigned int>(payload.length()),
-                     bsl::strlen(buffer));
+                     buffer.length());
 
     // Create PushEventBuilder
     bmqp::PushEventBuilder peb(blobSpPool.get(),
@@ -913,11 +914,11 @@ static void test5_buildEventWithPayloadTooBig()
     // behaves as expected
     bdlbb::Blob regularPayload(&bufferFactory,
                                bmqtst::TestHelperUtil::allocator());
-    const char* regularBuffer = "abcedefghijklmnopqrstuv";
+    const bsl::string_view regularBuffer = "abcedefghijklmnopqrstuv";
 
     bdlbb::BlobUtil::append(&regularPayload,
-                            regularBuffer,
-                            bsl::strlen(regularBuffer));
+                            regularBuffer.data(),
+                            regularBuffer.length());
 
     rc = peb.packMessage(regularPayload,
                          queueId,
@@ -1125,14 +1126,14 @@ static void test7_buildEventOptionTooBig()
     // expected
     bdlbb::Blob             regularPayload(&bufferFactory,
                                bmqtst::TestHelperUtil::allocator());
-    const char*             regularBuffer = "abcedefghijklmnopqrstuv";
+    const bsl::string_view  regularBuffer = "abcedefghijklmnopqrstuv";
     const int               queueId       = 1399;
     const bmqt::MessageGUID guid;
     const int               flags = 0;
 
     bdlbb::BlobUtil::append(&regularPayload,
-                            regularBuffer,
-                            bsl::strlen(regularBuffer));
+                            regularBuffer.data(),
+                            regularBuffer.length());
 
     bmqp::PushHeader ph;
     ph.setFlags(flags).setQueueId(queueId).setMessageGUID(guid);
@@ -1401,8 +1402,8 @@ static void testN1_decodeFromFile()
     bmqtst::TestHelper::printTestName("DECODE FROM FILE");
 
     const char  k_VALID_HEX_REP[] = "ABCDEF0123456789ABCDEF0123456789";
-    const char* k_PAYLOAD         = "abcdefghijklmnopqrstuvwxyz";
-    const int   k_PAYLOAD_LEN     = bsl::strlen(k_PAYLOAD);
+    const bsl::string_view         k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
+    const int                      k_PAYLOAD_LEN     = k_PAYLOAD.length();
     const int   k_QID             = 9876;
     const int   k_SIZE            = 128;
     char        buf[k_SIZE]       = {0};
@@ -1423,7 +1424,7 @@ static void testN1_decodeFromFile()
     bdlb::Guid                guid;
 
     messageGUID.fromHex(k_VALID_HEX_REP);
-    bdlbb::BlobUtil::append(&payloadBlob, k_PAYLOAD, k_PAYLOAD_LEN);
+    bdlbb::BlobUtil::append(&payloadBlob, k_PAYLOAD.data(), k_PAYLOAD_LEN);
 
     // Create PutEventBuilder
     bmqp::PushEventBuilder obj(blobSpPool.get(),
@@ -1498,7 +1499,7 @@ static void testN1_decodeFromFile()
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          payloadBlob,
                                          bmqu::BlobPosition(),
-                                         k_PAYLOAD,
+                                         k_PAYLOAD.data(),
                                          k_PAYLOAD_LEN);
     BMQTST_ASSERT_EQ(0, res);
     BMQTST_ASSERT_EQ(0, compareResult);
