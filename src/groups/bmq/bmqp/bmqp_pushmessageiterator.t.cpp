@@ -34,6 +34,7 @@
 #include <bsl_ctime.h>
 #include <bsl_iostream.h>
 #include <bsl_limits.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_set.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -209,15 +210,17 @@ generateSubQueueInfos(bsl::vector<bmqp::SubQueueInfo>* subQueueInfos,
 /// appended.
 static void populateBlob(bdlbb::Blob* blob, int* payloadLen, int atLeastLen)
 {
-    const char* k_FIXED_PAYLOAD =
+    const bsl::string_view k_FIXED_PAYLOAD =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
-    const int k_FIXED_PAYLOAD_LEN = bsl::strlen(k_FIXED_PAYLOAD);
+    const int k_FIXED_PAYLOAD_LEN = k_FIXED_PAYLOAD.length();
 
     const int numIters = atLeastLen / k_FIXED_PAYLOAD_LEN + 1;
 
     for (int i = 0; i < numIters; ++i) {
-        bdlbb::BlobUtil::append(blob, k_FIXED_PAYLOAD, k_FIXED_PAYLOAD_LEN);
+        bdlbb::BlobUtil::append(blob,
+                                k_FIXED_PAYLOAD.data(),
+                                k_FIXED_PAYLOAD_LEN);
     }
 
     *payloadLen = blob->length();
@@ -595,18 +598,18 @@ void populateBlob(bdlbb::Blob*             blob,
 {
     // Payload is 36 bytes. Per BlazingMQ protocol, it will require 4 bytes of
     // padding (ie 1 word)
-    const char* payload = "abcdefghijklmnopqrstuvwxyz1234567890";  // 36
+    const bsl::string_view payload = "abcdefghijklmnopqrstuvwxyz1234567890";
 
-    *ebLen = bsl::strlen(payload);
+    *ebLen = payload.length();
 
-    bdlbb::BlobUtil::append(eb, payload, *ebLen);
+    bdlbb::BlobUtil::append(eb, payload.data(), *ebLen);
     bmqu::MemOutStream error(allocator);
     bdlbb::Blob        compressedBlob(bufferFactory, allocator);
-    int                payloadLength = bsl::strlen(payload);
+    int                payloadLength = payload.length();
     bmqp::Compression::compress(&compressedBlob,
                                 bufferFactory,
                                 cat,
-                                payload,
+                                payload.data(),
                                 payloadLength,
                                 &error,
                                 allocator);
