@@ -151,6 +151,28 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(objCopy.canonical(), "bmq://my.domain.~tst/queue");
     }
 
+    PV("Test self-assignment")
+    {
+        bsl::string_view k_URI("bmq://my.domain.~tst/queue?id=app");
+        bmqt::Uri  obj(bmqtst::TestHelperUtil::allocator());
+        rc = bmqt::UriParser::parse(&obj, &error, k_URI);
+        BMQTST_ASSERT_EQ(rc, 0);
+
+        const bmqt::Uri& alias = obj;
+        obj                    = alias;
+
+        BMQTST_ASSERT_EQ(obj.canonical(), "bmq://my.domain.~tst/queue");
+        BMQTST_ASSERT_EQ(obj.isValid(), true);
+        BMQTST_ASSERT_EQ(obj.asString(), k_URI);
+        BMQTST_ASSERT_EQ(obj.scheme(), "bmq");
+        BMQTST_ASSERT_EQ(obj.authority(), "my.domain.~tst");
+        BMQTST_ASSERT_EQ(obj.domain(), "my.domain");
+        BMQTST_ASSERT_EQ(obj.tier(), "tst");
+        BMQTST_ASSERT_EQ(obj.path(), "queue");
+        BMQTST_ASSERT_EQ(obj.queue(), "queue");
+        BMQTST_ASSERT_EQ(obj.id(), "app");
+    }
+
     PV("Testing comparison operators")
     {
         const char k_URI[] = "bmq://my.domain/queue";
