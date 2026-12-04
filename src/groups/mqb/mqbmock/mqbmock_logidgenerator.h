@@ -33,6 +33,7 @@
 
 // BDE
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_set.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -59,10 +60,11 @@ class LogIdGenerator BSLS_KEYWORD_FINAL : public mqbsi::LogIdGenerator {
 
     // CREATORS
 
-    /// Create a `mqbmock::LogIdGenerator` that generates log names having
-    /// the specified `prefix`.  Use the specified `allocator` for memory
-    /// allocations.
-    LogIdGenerator(const char* prefix, bslma::Allocator* allocator);
+    /// @brief Create a generator of log names that start with `prefix`.
+    ///
+    /// @param prefix    The prefix of generated log names.
+    /// @param allocator The allocator to use.
+    LogIdGenerator(bsl::string_view prefix, bslma::Allocator* allocator);
 
     /// Destructor
     ~LogIdGenerator() BSLS_KEYWORD_OVERRIDE;

@@ -37,6 +37,7 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsla_annotations.h>
 #include <bslma_allocator.h>
 #include <bslma_managedptr.h>
@@ -58,7 +59,7 @@ using namespace bsl;
 namespace {
 
 // CONSTANTS
-const char* k_DEFAULT_LOG_PREFIX = "BMQ_TEST_LOG_";
+const bsl::string_view k_DEFAULT_LOG_PREFIX = "BMQ_TEST_LOG_";
 
 // TYPES
 struct AdvisoryType {

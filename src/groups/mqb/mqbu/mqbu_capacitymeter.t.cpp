@@ -21,6 +21,7 @@
 // BDE
 #include <ball_log.h>
 #include <ball_severity.h>
+#include <bsl_string_view.h>
 #include <bsls_assert.h>
 #include <bsls_types.h>
 
@@ -60,7 +61,7 @@ static void test1_breathingTest()
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    const char* k_NAME = "dummy";
+    const bsl::string_view k_NAME = "dummy";
 
     mqbu::CapacityMeter capacityMeter(k_NAME,
                                       0,

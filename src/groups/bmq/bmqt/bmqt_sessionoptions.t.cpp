@@ -22,6 +22,7 @@
 #include <bsl_algorithm.h>
 #include <bsl_cstring.h>
 #include <bsl_ios.h>
+#include <bsl_string_view.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
@@ -104,7 +105,7 @@ static void test1_breathingTest()
 
 static void test2_printTest()
 {
-    const char* const sampleSessionOptionsLayout =
+    const bsl::string_view sampleSessionOptionsLayout =
         "[ brokerUri = \"tcp://localhost:30114\" processNameOverride = \"\" "
         "numProcessingThreads = 1 "
         "blobBufferSize = 4096 channelHighWatermark = 134217728 "
@@ -137,7 +138,7 @@ static void test3_setterGetterAndCopyTest()
     bmqt::SessionOptions obj(bmqtst::TestHelperUtil::allocator());
 
     PVV("Checking setter and getter for brokerUri");
-    const char* const brokerUri = "tcp://localhost:30115";
+    const bsl::string_view brokerUri = "tcp://localhost:30115";
     BMQTST_ASSERT_NE(obj.brokerUri(), brokerUri);
     obj.setBrokerUri(brokerUri);
     BMQTST_ASSERT_EQ(obj.brokerUri(), brokerUri);
@@ -204,15 +205,15 @@ static void test3_setterGetterAndCopyTest()
 
     PVV("Checking setter and getter for userAgentPrefix");
     // 127 character long user agent with all printable characters.
-    const char* const userAgentPrefix       = "0123456789"
-                                              "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                                              "abcdefghijklmnopqrstuvwxyz"
-                                              "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
-                                              "                                 ";
-    const bsl::size_t userAgentPrefixLength = bsl::strlen(userAgentPrefix);
-    BMQTST_ASSERT_EQ(userAgentPrefixLength, 127u);
-    BMQTST_ASSERT(bsl::all_of(userAgentPrefix,
-                              userAgentPrefix + userAgentPrefixLength,
+    const bsl::string_view userAgentPrefix =
+        "0123456789"
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        "abcdefghijklmnopqrstuvwxyz"
+        "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+        "                                 ";
+    BMQTST_ASSERT_EQ(userAgentPrefix.length(), 127u);
+    BMQTST_ASSERT(bsl::all_of(userAgentPrefix.begin(),
+                              userAgentPrefix.end(),
                               bdlb::CharType::isPrint));
     BMQTST_ASSERT_NE(obj.userAgentPrefix(), userAgentPrefix);
     obj.setUserAgentPrefix(userAgentPrefix);
@@ -239,8 +240,8 @@ static void test4_copyAssignmentTest()
 {
     bmqtst::TestHelper::printTestName("MOVE AND ASSIGNMENT");
 
-    const char* const        brokerUri            = "tcp://localhost:30116";
-    const char* const        processNameOverride  = "sessionoptions-test";
+    const bsl::string_view   brokerUri            = "tcp://localhost:30116";
+    const bsl::string_view   processNameOverride  = "sessionoptions-test";
     const int                numProcessingThreads = 7;
     const int                blobBufferSize       = 16 * 1024;
     const bsls::Types::Int64 channelHighWatermark = 512 * 1024 * 1024;
@@ -255,7 +256,7 @@ static void test4_copyAssignmentTest()
         bmqt::SessionOptions::k_QUEUE_OPERATION_DEFAULT_TIMEOUT + 12);
     const int                eventQueueLowWatermark  = 71;
     const int                eventQueueHighWatermark = 3001;
-    const char* const        userAgentPrefix         = "wrapper-lib/1.2.3";
+    const bsl::string_view   userAgentPrefix         = "wrapper-lib/1.2.3";
     const bsls::TimeInterval channelWriteTimeout(8);
 
     bmqt::SessionOptions source(bmqtst::TestHelperUtil::allocator());

@@ -26,6 +26,7 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_cstring.h>  // for strlen, strncmp
 #include <bsl_iostream.h>
+#include <bsl_string_view.h>
 #include <bslma_default.h>
 
 #include <bmqu_memoutstream.h>
@@ -309,7 +310,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(false, iter2.isValid());
 
         // Verify dumping the blob
-        const char*        k_NO_BLOB_STR = "/no blob/";
+        const bsl::string_view k_NO_BLOB_STR = "/no blob/";
         bmqu::MemOutStream out(bmqtst::TestHelperUtil::allocator());
 
         iter2.dumpBlob(out);

@@ -33,6 +33,7 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_cstring.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bsls_types.h>
 
@@ -221,7 +222,8 @@ class Tester {
             .setMapping(&d_qlistBuffer[0])
             .setMappingSize(k_FILE_BUFFER_SIZE);
 
-        const char k_URI[] = "bmq://bmq.test.persistent.priority/testq123";
+        const bsl::string_view k_URI =
+            "bmq://bmq.test.persistent.priority/testq123";
         bsl::vector<char>  raw(k_FILE_BUFFER_SIZE, '\0', allocator);
         const unsigned int journalRecLen = buildQueueOpRecord(&raw[0], 0);
         d_queueRecordLen = buildQueueRecord(&raw[0] + journalRecLen,

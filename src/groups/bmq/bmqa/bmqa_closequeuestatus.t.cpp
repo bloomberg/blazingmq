@@ -26,6 +26,7 @@
 // BDE
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
@@ -317,10 +318,11 @@ static void test3_print()
                                bmqtst::TestHelperUtil::allocator());
 
     PVV(obj);
-    const char* expected = "[ queueId = [ uri = bmq://bmq.test.mem.priority/q1"
-                           " correlationId = [ numeric = 2 ] ]"
-                           " result = \"TIMEOUT (-2)\""
-                           " errorDescription = \"ERROR\" ]";
+    const bsl::string_view expected =
+        "[ queueId = [ uri = bmq://bmq.test.mem.priority/q1"
+        " correlationId = [ numeric = 2 ] ]"
+        " result = \"TIMEOUT (-2)\""
+        " errorDescription = \"ERROR\" ]";
 
     bmqu::MemOutStream out(bmqtst::TestHelperUtil::allocator());
     // operator<<

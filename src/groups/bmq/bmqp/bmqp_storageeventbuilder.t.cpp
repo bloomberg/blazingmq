@@ -23,10 +23,11 @@
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
-#include <bsl_cstring.h>  // for bsl::strlen
+#include <bsl_cstring.h>
 #include <bsl_iostream.h>
 #include <bsl_limits.h>
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
 
@@ -192,10 +193,10 @@ static void test1_breathingTest()
         bmqp::BlobPoolUtil::createBlobPool(
             &bufferFactory,
             bmqtst::TestHelperUtil::allocator()));
-    const char*        PAYLOAD         = "abcdefghijklmnopqrstuvwx";
-    const unsigned int PAYLOAD_LEN     = bsl::strlen(PAYLOAD);  // 24
-    const char*        JOURNAL_REC     = "12345678";
-    const unsigned int JOURNAL_REC_LEN = bsl::strlen(JOURNAL_REC);  // 8
+    const bsl::string_view PAYLOAD         = "abcdefghijklmnopqrstuvwx";
+    const unsigned int     PAYLOAD_LEN     = PAYLOAD.length();  // 24
+    const bsl::string_view JOURNAL_REC     = "12345678";
+    const unsigned int     JOURNAL_REC_LEN = JOURNAL_REC.length();  // 8
 
     // Note that payload and journal record must be word aligned (per
     // StorageEventBuilder's contract)
@@ -210,13 +211,13 @@ static void test1_breathingTest()
     BMQTST_ASSERT_EQ(seb.messageCount(), 0);
 
     bsl::shared_ptr<char> journalRecordBufferSp(
-        const_cast<char*>(JOURNAL_REC),
+        const_cast<char*>(JOURNAL_REC.data()),
         bslstl::SharedPtrNilDeleter(),
         bmqtst::TestHelperUtil::allocator());
     bdlbb::BlobBuffer journalRecordBlobBuffer(journalRecordBufferSp,
                                               JOURNAL_REC_LEN);
 
-    bsl::shared_ptr<char> dataBufferSp(const_cast<char*>(PAYLOAD),
+    bsl::shared_ptr<char> dataBufferSp(const_cast<char*>(PAYLOAD.data()),
                                        bslstl::SharedPtrNilDeleter(),
                                        bmqtst::TestHelperUtil::allocator());
     bdlbb::BlobBuffer     dataBlobBuffer(dataBufferSp, PAYLOAD_LEN);
@@ -261,7 +262,7 @@ static void test1_breathingTest()
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          eventBlob,
                                          position,
-                                         JOURNAL_REC,
+                                         JOURNAL_REC.data(),
                                          JOURNAL_REC_LEN);
     BMQTST_ASSERT_EQ(res, 0);
     BMQTST_ASSERT_EQ(compareResult, 0);
@@ -276,7 +277,7 @@ static void test1_breathingTest()
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          eventBlob,
                                          dataPos,
-                                         PAYLOAD,
+                                         PAYLOAD.data(),
                                          PAYLOAD_LEN);
 
     BMQTST_ASSERT_EQ(0, storageIter.next());  // we added only 1 msg
@@ -403,11 +404,11 @@ static void test3_packMessage_payloadTooBig()
             bmqtst::TestHelperUtil::allocator()));
 
     const int          k_SPV               = 1;  // Storage proto version
-    const char*        PAYLOAD             = "abcdefghijklmnopqrstuvwx";
-    const unsigned int PAYLOAD_LEN         = bsl::strlen(PAYLOAD);  // 24
-    const char*        JOURNAL_REC         = "12345678";
-    const unsigned int JOURNAL_REC_LEN     = bsl::strlen(JOURNAL_REC);  // 8
-    const char*        IGNORED_JOURNAL_REC = "abcedfgh";                // 8
+    const bsl::string_view PAYLOAD             = "abcdefghijklmnopqrstuvwx";
+    const unsigned int     PAYLOAD_LEN         = PAYLOAD.length();  // 24
+    const bsl::string_view JOURNAL_REC         = "12345678";
+    const unsigned int     JOURNAL_REC_LEN     = JOURNAL_REC.length();  // 8
+    const bsl::string_view IGNORED_JOURNAL_REC = "abcedfgh";            // 8
 
     bmqp::StorageEventBuilder seb(k_SPV,
                                   bmqp::EventType::e_STORAGE,
@@ -418,12 +419,11 @@ static void test3_packMessage_payloadTooBig()
     // Note that payload's size must be word aligned.
 
     bsl::shared_ptr<char> journalRecordBufferSp(
-        const_cast<char*>(IGNORED_JOURNAL_REC),
+        const_cast<char*>(IGNORED_JOURNAL_REC.data()),
         bslstl::SharedPtrNilDeleter(),
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::BlobBuffer journalRecordBlobBuffer(
-        journalRecordBufferSp,
-        bsl::strlen(IGNORED_JOURNAL_REC));
+    bdlbb::BlobBuffer journalRecordBlobBuffer(journalRecordBufferSp,
+                                              IGNORED_JOURNAL_REC.length());
 
     bsl::shared_ptr<char> dataBufferSp(const_cast<char*>(bigPayload.c_str()),
                                        bslstl::SharedPtrNilDeleter(),
@@ -443,12 +443,12 @@ static void test3_packMessage_payloadTooBig()
                      static_cast<int>(sizeof(bmqp::EventHeader)));
     BMQTST_ASSERT_EQ(seb.messageCount(), 0);
 
-    journalRecordBufferSp.reset(const_cast<char*>(JOURNAL_REC),
+    journalRecordBufferSp.reset(const_cast<char*>(JOURNAL_REC.data()),
                                 bslstl::SharedPtrNilDeleter(),
                                 bmqtst::TestHelperUtil::allocator());
     journalRecordBlobBuffer.reset(journalRecordBufferSp, JOURNAL_REC_LEN);
 
-    dataBufferSp.reset(const_cast<char*>(PAYLOAD),
+    dataBufferSp.reset(const_cast<char*>(PAYLOAD.data()),
                        bslstl::SharedPtrNilDeleter(),
                        bmqtst::TestHelperUtil::allocator());
     dataBlobBuffer.reset(dataBufferSp, PAYLOAD_LEN);
@@ -493,7 +493,7 @@ static void test3_packMessage_payloadTooBig()
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          eventBlob,
                                          position,
-                                         JOURNAL_REC,
+                                         JOURNAL_REC.data(),
                                          JOURNAL_REC_LEN);
     BMQTST_ASSERT_EQ(0, res);
     BMQTST_ASSERT_EQ(0, compareResult);
@@ -508,7 +508,7 @@ static void test3_packMessage_payloadTooBig()
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          eventBlob,
                                          dataPos,
-                                         PAYLOAD,
+                                         PAYLOAD.data(),
                                          PAYLOAD_LEN);
 
     BMQTST_ASSERT_EQ(0, res);

@@ -30,6 +30,7 @@
 #include <bmqtst_testhelper.h>
 #include <bsl_cstring.h>
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 
 // CONVENIENCE
@@ -122,14 +123,14 @@ static void test1_breathingTest()
         bmqp::BlobPoolUtil::createBlobPool(
             &bufferFactory,
             bmqtst::TestHelperUtil::allocator()));
-    const char* CHUNK = "abcdefghijklmnopqrstuvwx";
+    const bsl::string_view CHUNK = "abcdefghijklmnopqrstuvwx";
 
     // Note that chunk must be word aligned per RecoveryEventBuilder's
     // contract.
-    const unsigned int CHUNK_LEN = bsl::strlen(CHUNK);  // 24
+    const unsigned int CHUNK_LEN = CHUNK.length();  // 24
 
     char md5Digest[k_MD5_DIGEST_LEN];
-    populateMd5Digest(md5Digest, CHUNK, CHUNK_LEN);
+    populateMd5Digest(md5Digest, CHUNK.data(), CHUNK_LEN);
 
     // Create RecoveryEventBuilder.
 
@@ -139,7 +140,7 @@ static void test1_breathingTest()
                      static_cast<size_t>(reb.eventSize()));
     BMQTST_ASSERT_EQ(reb.messageCount(), 0);
 
-    bsl::shared_ptr<char> chunkBufferSp(const_cast<char*>(CHUNK),
+    bsl::shared_ptr<char> chunkBufferSp(const_cast<char*>(CHUNK.data()),
                                         bslstl::SharedPtrNilDeleter());
     bdlbb::BlobBuffer     chunkBlobBuffer(chunkBufferSp, CHUNK_LEN);
 
@@ -189,7 +190,7 @@ static void test1_breathingTest()
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          *reb.blob(),
                                          position,
-                                         CHUNK,
+                                         CHUNK.data(),
                                          CHUNK_LEN);
     BMQTST_ASSERT_EQ(res, 0);
     BMQTST_ASSERT_EQ(compareResult, 0);
@@ -312,10 +313,10 @@ static void test3_eventTooBigTest()
     bigChunk.resize(bmqp::RecoveryHeader::k_MAX_PAYLOAD_SIZE_SOFT + 4, 'a');
     // Note that chunk's size must be word aligned.
 
-    const char*  k_SMALL_CHUNK     = "abcdefghijkl";
-    const size_t k_SMALL_CHUNK_LEN = bsl::strlen(k_SMALL_CHUNK);
+    const bsl::string_view k_SMALL_CHUNK     = "abcdefghijkl";
+    const size_t           k_SMALL_CHUNK_LEN = k_SMALL_CHUNK.length();
     char         md5Digest[k_MD5_DIGEST_LEN];
-    populateMd5Digest(md5Digest, k_SMALL_CHUNK, k_SMALL_CHUNK_LEN);
+    populateMd5Digest(md5Digest, k_SMALL_CHUNK.data(), k_SMALL_CHUNK_LEN);
 
     bsl::shared_ptr<char> chunkBufferSp(const_cast<char*>(bigChunk.c_str()),
                                         bslstl::SharedPtrNilDeleter());
@@ -333,7 +334,7 @@ static void test3_eventTooBigTest()
                      reb.eventSize());
     BMQTST_ASSERT_EQ(0, reb.messageCount());
 
-    chunkBufferSp.reset(const_cast<char*>(k_SMALL_CHUNK),
+    chunkBufferSp.reset(const_cast<char*>(k_SMALL_CHUNK.data()),
                         bslstl::SharedPtrNilDeleter());
     chunkBlobBuffer.reset(chunkBufferSp, k_SMALL_CHUNK_LEN);
 
@@ -379,7 +380,7 @@ static void test3_eventTooBigTest()
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          *reb.blob(),
                                          position,
-                                         k_SMALL_CHUNK,
+                                         k_SMALL_CHUNK.data(),
                                          k_SMALL_CHUNK_LEN);
     BMQTST_ASSERT_EQ(res, 0);
     BMQTST_ASSERT_EQ(compareResult, 0);

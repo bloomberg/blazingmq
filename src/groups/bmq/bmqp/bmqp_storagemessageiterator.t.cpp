@@ -26,6 +26,7 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_cstring.h>
 #include <bsl_iostream.h>
+#include <bsl_string_view.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
 
@@ -203,8 +204,8 @@ void appendMessage(bdlbb::Blob*                   blob,
                             sizeof(bmqp::EventHeader));
     eventLength += sizeof(bmqp::EventHeader);
 
-    const char*  p    = "abcdefgh";
-    unsigned int pLen = bsl::strlen(p);
+    const bsl::string_view p    = "abcdefgh";
+    unsigned int           pLen = p.length();
 
     // StorageHeader
     bmqp::StorageHeader sh;
@@ -222,7 +223,7 @@ void appendMessage(bdlbb::Blob*                   blob,
                             sh.headerWords() * bmqp::Protocol::k_WORD_SIZE);
     eventLength += (sh.messageWords() * bmqp::Protocol::k_WORD_SIZE);
 
-    bdlbb::BlobUtil::append(blob, p, pLen);
+    bdlbb::BlobUtil::append(blob, p.data(), pLen);
     eventLength += pLen;
 
     // set EventHeader length
@@ -463,8 +464,8 @@ static void test3_corruptedStorageEvent_part1()
         bmqtst::TestHelperUtil::allocator());
     bdlbb::Blob eventBlob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
 
-    const char*  p    = "abcdefgh";
-    unsigned int pLen = bsl::strlen(p);
+    const bsl::string_view p    = "abcdefgh";
+    unsigned int           pLen = p.length();
 
     // BUILD the event blob ...
     // EventHeader

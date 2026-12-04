@@ -24,6 +24,7 @@
 #include <bsl_ios.h>
 #include <bsl_iostream.h>
 #include <bsl_limits.h>
+#include <bsl_string_view.h>
 #include <bslma_default.h>
 
 // TEST DRIVER
@@ -585,7 +586,7 @@ static void test3_printTest()
         PV("RecordHeader");
         rh.setType(RecordType::e_MESSAGE);
 
-        const char* const k_EXPECTED_OUTPUT =
+        const bsl::string_view k_EXPECTED_OUTPUT =
             "[ type = MESSAGE flags = 0 primaryLeaseId = 8 sequenceNumber = 33"
             " timestamp = 123456 ]";
 
@@ -618,7 +619,7 @@ static void test3_printTest()
             .setCompressionAlgorithmType(
                 bmqt::CompressionAlgorithmType::e_ZLIB);
 
-        const char* const k_EXPECTED_OUTPUT =
+        const bsl::string_view k_EXPECTED_OUTPUT =
             "[ header = [ type = MESSAGE flags = 2 primaryLeaseId = 8 "
             "sequenceNumber = 33 timestamp = 123456 ] refCount = 2 queueKey = "
             "DEADFACE13 fileKey = DEADBEEF01 messageOffsetDwords = 123 "
@@ -651,7 +652,7 @@ static void test3_printTest()
             .setAppKey(k_APP_KEY)
             .setMessageGUID(bmqt::MessageGUID());
 
-        const char* const k_EXPECTED_OUTPUT =
+        const bsl::string_view k_EXPECTED_OUTPUT =
             "[ header = [ type = CONFIRM flags = 0 primaryLeaseId = 8 "
             "sequenceNumber = 33 timestamp = 123456 ] reason = CONFIRMED "
             "queueKey = DEADFACE13 appKey = FACEDAFACE messageGUID = ** UNSET "
@@ -681,7 +682,7 @@ static void test3_printTest()
             .setQueueKey(k_QUEUE_KEY)
             .setMessageGUID(bmqt::MessageGUID());
 
-        const char* const k_EXPECTED_OUTPUT =
+        const bsl::string_view k_EXPECTED_OUTPUT =
             "[ header = [ type = DELETION flags = 1 primaryLeaseId = 8 "
             "sequenceNumber = 33 timestamp = 123456 ] deletionRecordFlag = "
             "IMPLICIT_CONFIRM queueKey = DEADFACE13 messageGUID = "
@@ -713,7 +714,7 @@ static void test3_printTest()
             .setType(QueueOpType::e_CREATION)
             .setQueueUriRecordOffsetWords(69);
 
-        const char* const k_EXPECTED_OUTPUT =
+        const bsl::string_view k_EXPECTED_OUTPUT =
             "[ header = [ type = QUEUE_OP flags = 0 primaryLeaseId = 8 "
             "sequenceNumber = 33 timestamp = 123456 ] flags = 0 queueKey = "
             "DEADFACE13 appKey = FACEDAFACE type = CREATION "
@@ -748,7 +749,7 @@ static void test3_printTest()
             .setDataFileOffsetDwords(666)
             .setQlistFileOffsetWords(23);
 
-        const char* const expectedOut =
+        const bsl::string_view expectedOut =
             "[ header = [ type = JOURNAL_OP flags = 0 primaryLeaseId = 8 "
             "sequenceNumber = 33 timestamp = 123456 ] flags = 0 type = "
             "SYNCPOINT syncPointType = REGULAR sequenceNum = 9876543 "

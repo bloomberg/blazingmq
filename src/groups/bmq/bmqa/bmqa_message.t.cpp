@@ -39,7 +39,7 @@
 #include <bmqp_puteventbuilder.h>
 #include <bmqt_subscription.h>
 #include <bsl_cstdlib.h>
-#include <bsl_cstring.h>
+#include <bsl_string_view.h>
 
 // CONVENIENCE
 using namespace BloombergLP;
@@ -166,7 +166,7 @@ static void test2_validPushMessagePrint()
 
     const int               queueId = 4321;
     const bmqt::MessageGUID guid;
-    const char*             buffer = "abcdefghijklmnopqrstuvwxyz";
+    const bsl::string_view  buffer = "abcdefghijklmnopqrstuvwxyz";
     const int               flags  = 0;
     const size_t            numSubQueueInfos =
         bmqp::Protocol::SubQueueInfosArray::static_size + 4;
@@ -174,8 +174,8 @@ static void test2_validPushMessagePrint()
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
         bmqtst::TestHelperUtil::allocator());
     bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
-    BMQTST_ASSERT_EQ(payload.length(), static_cast<int>(bsl::strlen(buffer)));
+    bdlbb::BlobUtil::append(&payload, buffer.data(), buffer.length());
+    BMQTST_ASSERT_EQ(payload.length(), static_cast<int>(buffer.length()));
 
     // Create PushEventBuilder
     bmqp::PushEventBuilder peb(blobSpPool.get(),
@@ -247,7 +247,7 @@ static void test3_messageProperties()
 
     const int               queueId = 4321;
     const bmqt::MessageGUID guid;
-    const char*             buffer = "abcdefghijklmnopqrstuvwxyz";
+    const bsl::string_view  buffer = "abcdefghijklmnopqrstuvwxyz";
     const int               flags  = 0;
 
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
@@ -259,10 +259,10 @@ static void test3_messageProperties()
 
     bmqp::MessageProperties     in(bmqtst::TestHelperUtil::allocator());
     bmqp::MessagePropertiesInfo input(true, 1, false);
-    const char                  x[]   = "x";
-    const char                  y[]   = "y";
-    const char                  z[]   = "z";
-    const char                  mod[] = "mod";
+    const bsl::string_view      x   = "x";
+    const bsl::string_view      y   = "y";
+    const bsl::string_view      z   = "z";
+    const bsl::string_view      mod = "mod";
 
     in.setPropertyAsString("z", z);
     in.setPropertyAsString("y", y);
@@ -271,7 +271,7 @@ static void test3_messageProperties()
     const bdlbb::Blob blob = in.streamOut(&bufferFactory, input);
 
     bdlbb::BlobUtil::append(&payload, blob);
-    bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
+    bdlbb::BlobUtil::append(&payload, buffer.data(), buffer.length());
 
     // Create PushEventBuilder
     bmqp::PushEventBuilder peb(blobSpPool.get(),
@@ -336,8 +336,8 @@ static void test3_messageProperties()
         BMQTST_ASSERT_EQ(0, message.loadProperties(&out2));
 
         BMQTST_ASSERT_EQ(0, out2.setPropertyAsString("y", mod));
-        BMQTST_ASSERT_EQ(out1.totalSize() + static_cast<int>(sizeof(mod)) -
-                             static_cast<int>(sizeof(y)),
+        BMQTST_ASSERT_EQ(out1.totalSize() + static_cast<int>(mod.length()) -
+                             static_cast<int>(y.length()),
                          out2.totalSize());
 
         BMQTST_ASSERT_EQ(out2.getPropertyAsString("z"), z);
@@ -377,8 +377,8 @@ static void test3_messageProperties()
 
         BMQTST_ASSERT_EQ(y, out4.getPropertyAsString("y"));
         BMQTST_ASSERT_EQ(0, out4.setPropertyAsString("y", mod));
-        BMQTST_ASSERT_EQ(out1.totalSize() + static_cast<int>(sizeof(mod)) -
-                             static_cast<int>(sizeof(y)),
+        BMQTST_ASSERT_EQ(out1.totalSize() + static_cast<int>(mod.length()) -
+                             static_cast<int>(y.length()),
                          out4.totalSize());
 
         BMQTST_ASSERT_EQ(out4.getPropertyAsString("z"), z);
@@ -411,7 +411,7 @@ static void test4_subscriptionHandle()
 
     const int                 queueId = 4321;
     const bmqt::MessageGUID   guid    = bmqp::MessageGUIDGenerator::testGUID();
-    const char*               buffer  = "abcdefghijklmnopqrstuvwxyz";
+    const bsl::string_view    buffer  = "abcdefghijklmnopqrstuvwxyz";
     const int                 flags   = 0;
     const bmqt::CorrelationId cId(queueId);
 
@@ -428,9 +428,9 @@ static void test4_subscriptionHandle()
 
     queueSp->setId(queueId);
 
-    bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
+    bdlbb::BlobUtil::append(&payload, buffer.data(), buffer.length());
     BMQTST_ASSERT_EQ(static_cast<unsigned int>(payload.length()),
-                     bsl::strlen(buffer));
+                     buffer.length());
 
     PV("PUSH MESSAGE - SUBSCRIPTION")
     {

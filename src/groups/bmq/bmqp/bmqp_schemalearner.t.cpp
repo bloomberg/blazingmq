@@ -27,7 +27,7 @@
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
 #include <bsl_cstdlib.h>
-#include <bsl_cstring.h>
+#include <bsl_string_view.h>
 
 // CONVENIENCE
 using namespace BloombergLP;
@@ -288,10 +288,10 @@ static void test6_partialRead()
 
     bmqp::MessageProperties     in(bmqtst::TestHelperUtil::allocator());
     bmqp::MessagePropertiesInfo input(true, 1, false);
-    const char                  x[]   = "x";
-    const char                  y[]   = "y";
-    const char                  z[]   = "z";
-    const char                  mod[] = "mod";
+    const bsl::string_view      x   = "x";
+    const bsl::string_view      y   = "y";
+    const bsl::string_view      z   = "z";
+    const bsl::string_view      mod = "mod";
 
     in.setPropertyAsString("z", z);
     in.setPropertyAsString("y", y);
@@ -310,8 +310,8 @@ static void test6_partialRead()
         BMQTST_ASSERT_EQ(0, theLearner.read(context, &out2, input, blob));
 
         BMQTST_ASSERT_EQ(0, out2.setPropertyAsString("y", mod));
-        BMQTST_ASSERT_EQ(out1.totalSize() + static_cast<int>(sizeof(mod)) -
-                             static_cast<int>(sizeof(y)),
+        BMQTST_ASSERT_EQ(out1.totalSize() + static_cast<int>(mod.length()) -
+                             static_cast<int>(y.length()),
                          out2.totalSize());
 
         BMQTST_ASSERT_EQ(out2.getPropertyAsString("z"), z);
@@ -351,8 +351,8 @@ static void test6_partialRead()
 
         BMQTST_ASSERT_EQ(y, out4.getPropertyAsString("y"));
         BMQTST_ASSERT_EQ(0, out4.setPropertyAsString("y", mod));
-        BMQTST_ASSERT_EQ(out1.totalSize() + static_cast<int>(sizeof(mod)) -
-                             static_cast<int>(sizeof(y)),
+        BMQTST_ASSERT_EQ(out1.totalSize() + static_cast<int>(mod.length()) -
+                             static_cast<int>(y.length()),
                          out4.totalSize());
 
         BMQTST_ASSERT_EQ(out4.getPropertyAsString("z"), z);
@@ -372,9 +372,9 @@ static void test7_removeBeforeRead()
     bmqp::MessageProperties     in(bmqtst::TestHelperUtil::allocator());
     bmqp::MessagePropertiesInfo input(true, 1, false);
 
-    const int   numProps       = 3;
-    const char* name[numProps] = {"x", "y", "z"};
-    const char  mod[]          = "mod";
+    const int              numProps       = 3;
+    const bsl::string_view name[numProps] = {"x", "y", "z"};
+    const bsl::string_view mod            = "mod";
 
     for (int iProperty = 0; iProperty < numProps; ++iProperty) {
         in.setPropertyAsString(name[iProperty], name[iProperty]);
@@ -386,7 +386,7 @@ static void test7_removeBeforeRead()
     BMQTST_ASSERT_EQ(0, theLearner.read(context, &out1, input, blob));
 
     for (int iProperty = 0; iProperty < numProps; ++iProperty) {
-        const char* current = name[iProperty];
+        const bsl::string_view current = name[iProperty];
         for (int iScenario = 0; iScenario < 3; ++iScenario) {
             bmqp::MessageProperties out2(bmqtst::TestHelperUtil::allocator());
 
@@ -401,18 +401,18 @@ static void test7_removeBeforeRead()
                     // modify before remove
                     BMQTST_ASSERT_EQ(0,
                                      out2.setPropertyAsString(current, mod));
-                    BMQTST_ASSERT_EQ(
-                        out1.totalSize() + static_cast<int>(bsl::strlen(mod)) -
-                            static_cast<int>(bsl::strlen(current)),
-                        out2.totalSize());
+                    BMQTST_ASSERT_EQ(out1.totalSize() +
+                                         static_cast<int>(mod.length()) -
+                                         static_cast<int>(current.length()),
+                                     out2.totalSize());
                 }
             }
             BMQTST_ASSERT(out2.remove(current));
             BMQTST_ASSERT_EQ(
                 out1.totalSize() -
                     static_cast<int>(sizeof(bmqp::MessagePropertyHeader)) -
-                    static_cast<int>(bsl::strlen(current)) -
-                    static_cast<int>(bsl::strlen(current)),
+                    static_cast<int>(current.length()) -
+                    static_cast<int>(current.length()),
                 out2.totalSize());
 
             BMQTST_ASSERT(!out2.hasProperty(current));
@@ -444,8 +444,8 @@ static void test7_removeBeforeRead()
             BMQTST_ASSERT_EQ(0, out2.setPropertyAsString(current, mod));
 
             BMQTST_ASSERT_EQ(out1.totalSize() +
-                                 static_cast<int>(bsl::strlen(mod)) -
-                                 static_cast<int>(bsl::strlen(current)),
+                                 static_cast<int>(mod.length()) -
+                                 static_cast<int>(current.length()),
                              out2.totalSize());
 
             for (int i = 0; i < numProps; ++i) {

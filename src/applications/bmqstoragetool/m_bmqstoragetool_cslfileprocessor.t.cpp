@@ -43,6 +43,7 @@
 #include <bmqu_time.h>
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
+#include <bsl_string_view.h>
 #include <bsl_utility.h>
 #include <bsl_vector.h>
 
@@ -65,7 +66,7 @@ namespace {
 
 // CONSTANTS
 const bsls::Types::Int64 k_LOG_MAX_SIZE       = 64 * 1024 * 1024;
-const char*              k_DEFAULT_LOG_PREFIX = "BMQ_TEST_LOG_";
+const bsl::string_view   k_DEFAULT_LOG_PREFIX = "BMQ_TEST_LOG_";
 
 // TYPES
 struct AdvisoryType {
