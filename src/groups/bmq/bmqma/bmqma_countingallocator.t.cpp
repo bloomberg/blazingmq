@@ -28,6 +28,7 @@
 #include <bdlf_bind.h>
 #include <bsl_iostream.h>
 #include <bsl_sstream.h>
+#include <bsl_string_view.h>
 #include <bslma_default.h>
 #include <bsls_timeutil.h>
 #include <bsls_types.h>
@@ -99,7 +100,7 @@ static void test1_breathingTest()
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
     // CONSTANTS
-    const char* k_NAME = "Test";
+    const bsl::string_view k_NAME = "Test";
 
     {
         PV("Constructor - no 'parentStatContext'");
