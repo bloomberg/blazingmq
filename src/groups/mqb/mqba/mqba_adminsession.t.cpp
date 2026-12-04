@@ -17,6 +17,8 @@
 #include <mqba_adminsession.h>
 
 // MQB
+#include <mqbact_actions.h>
+#include <mqbauthn_anonauthenticator.h>
 #include <mqbcfg_brokerconfig.h>
 #include <mqbcfg_messages.h>
 #include <mqbi_authorizer.h>
@@ -48,6 +50,8 @@
 #include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bsla_annotations.h>
+#include <bslma_usesbslmaallocator.h>
+#include <bslmf_nestedtraitdeclaration.h>
 #include <bslmt_semaphore.h>
 #include <bslmt_threadutil.h>
 #include <bsls_atomic.h>
@@ -109,19 +113,48 @@ struct TestAdminRetranslator {
     }
 };
 
-/// Authorizer for testing that allows all
+/// Authorizer for testing that records the actions it is asked about.
 class TestAuthorizer : public mqbi::Authorizer {
   public:
-    TestAuthorizer() {}
+    // DATA
+    bool                        d_allow;
+    bsl::vector<mqbact::Action> d_actions;
 
+    // TRAITS
+    BSLMF_NESTED_TRAIT_DECLARATION(TestAuthorizer, bslma::UsesBslmaAllocator)
+
+    /// @brief Create an authorizer that allows everything.
+    ///
+    /// @param allocator The allocator to use.
+    explicit TestAuthorizer(bslma::Allocator* allocator)
+    : d_allow(true)
+    , d_actions(allocator)
+    {
+        // NOTHING
+    }
+
+    /// @brief Record the `action` and return the configured decision.
     bool
-    authorize(BSLA_UNUSED const mqbact::Action& action,
+    authorize(const mqbact::Action& action,
               BSLA_UNUSED const mqbplug::AuthenticationResult& authnResult)
         BSLS_KEYWORD_OVERRIDE
     {
-        return true;
+        d_actions.push_back(action);
+        return d_allow;
     }
 };
+
+/// @brief Return an authentication result for a test principal.
+///
+/// @param allocator The allocator to use.
+bsl::shared_ptr<mqbplug::AuthenticationResult>
+authnResult(bslma::Allocator* allocator)
+{
+    return bsl::allocate_shared<mqbauthn::AnonAuthenticationResult>(
+        allocator,
+        "testPrincipal",
+        bsl::optional<bsls::Types::Uint64>());
+}
 
 /// The `TestBench` holds system components together.
 class TestBench {
@@ -159,6 +192,7 @@ class TestBench {
            &d_blobSpPool,
            adminEnqueueCb,
            d_authorizer_sp,
+           authnResult(allocator),
            allocator)
     , d_allocator_p(allocator)
     {
@@ -278,6 +312,45 @@ class AsyncAdminExecutor {
     invoke(const mqbnet::Session::AdminCommandProcessedCb& onProcessedCb,
            const bsl::string&                              cmd)
     {
+        onProcessedCb(0, cmd);
+    }
+};
+
+/// Admin command enqueue callback that counts the executed commands.
+class CountingAdminExecutor {
+  private:
+    // DATA
+    bsls::AtomicInt* d_counter_p;
+
+  public:
+    // CREATORS
+
+    /// @brief Create an executor counting commands in `counter`.
+    ///
+    /// @param counter The number of executed commands.
+    explicit CountingAdminExecutor(bsls::AtomicInt* counter)
+    : d_counter_p(counter)
+    {
+        // PRECONDITIONS
+        BSLS_ASSERT_OPT(d_counter_p);
+    }
+
+    // ACCESSORS
+
+    /// @brief Count the `cmd` and report it as executed.
+    ///
+    /// @param source The source of the command.
+    /// @param cmd The command.
+    /// @param onProcessedCb The callback to invoke once the command is
+    ///                      executed.
+    /// @param fromReroute Whether the command was rerouted.
+    void
+    operator()(BSLA_MAYBE_UNUSED const bsl::string&            source,
+               const bsl::string&                              cmd,
+               const mqbnet::Session::AdminCommandProcessedCb& onProcessedCb,
+               BSLA_MAYBE_UNUSED bool fromReroute) const
+    {
+        ++(*d_counter_p);
         onProcessedCb(0, cmd);
     }
 };
@@ -466,6 +539,8 @@ static void test2_safeConcurrentTeardown()
     const bsl::string_view                 description        = "adminSession";
     bsl::shared_ptr<TestAuthorizer>        authorizer =
         bsl::allocate_shared<TestAuthorizer>(alloc);
+    const bsl::shared_ptr<mqbplug::AuthenticationResult> authn = authnResult(
+        alloc);
 
     for (int i = 0; i < k_NUM_ITERATIONS; ++i) {
         bsl::shared_ptr<bmqio::TestChannel> channel;
@@ -479,7 +554,8 @@ static void test2_safeConcurrentTeardown()
                                                      &dispatcher,
                                                      &blobSpPool,
                                                      adminCb,
-                                                     authorizer);
+                                                     authorizer,
+                                                     authn);
 
         // All dispatched callbacks may run on the processor thread; allow
         // `inDispatcherThread()` preconditions to pass regardless of thread.
@@ -509,6 +585,71 @@ static void test2_safeConcurrentTeardown()
     processor.stop();
 }
 
+static void test3_unauthorizedCommand()
+// ------------------------------------------------------------------------
+// UNAUTHORIZED ADMIN COMMAND
+//
+// Concerns:
+//   - Each admin command is checked with the authorizer.
+//   - A command that is not authorized is not executed, and the admin
+//     client gets an error response.
+//
+// Plan:
+//   Make the authorizer deny everything, send an admin command, and check
+//   the action passed to the authorizer, that the command is not executed,
+//   and that an error response is written to the channel.
+//
+// Testing:
+//   AdminSession::enqueueAdminCommand
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("UNAUTHORIZED ADMIN COMMAND");
+
+    bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+
+    const bsl::string_view k_COMMAND = "sample command";
+    const int              k_RID     = 678098;
+
+    bsls::AtomicInt numExecuted(0);
+    TestBench       tb(client(), CountingAdminExecutor(&numExecuted), alloc);
+    tb.d_authorizer_sp->d_allow = false;
+
+    bmqp_ctrlmsg::ControlMessage admin(alloc);
+    admin.rId()                                 = k_RID;
+    admin.choice().makeAdminCommand().command() = k_COMMAND;
+
+    bmqp::SchemaEventBuilder builder(&tb.d_blobSpPool,
+                                     bmqp::EncodingType::e_BER,
+                                     alloc);
+    int rc = builder.setMessage(admin, bmqp::EventType::e_CONTROL);
+    BMQTST_ASSERT_EQ(rc, 0);
+
+    bmqp::Event adminEvent(builder.blob().get(), alloc);
+    tb.d_as.processEvent(adminEvent);
+
+    BMQTST_ASSERT(tb.d_channel_sp->waitFor(1));
+    BMQTST_ASSERT_EQ(numExecuted.load(), 0);
+
+    BMQTST_ASSERT_EQ(tb.d_authorizer_sp->d_actions.size(), 1u);
+    const mqbact::Action& action = tb.d_authorizer_sp->d_actions[0];
+    BMQTST_ASSERT(action.isExecuteAdminCommandValue());
+    BMQTST_ASSERT_EQ(action.executeAdminCommand().command(), k_COMMAND);
+
+    bmqio::TestChannel::WriteCall writeCall;
+    BMQTST_ASSERT(tb.d_channel_sp->getWriteCall(&writeCall, 0));
+
+    bmqp::Event responseEvent(&writeCall.d_blob, alloc);
+    BMQTST_ASSERT(responseEvent.isControlEvent());
+
+    bmqp_ctrlmsg::ControlMessage response(alloc);
+    rc = responseEvent.loadControlEvent(&response);
+    BMQTST_ASSERT_EQ(rc, 0);
+    BMQTST_ASSERT_EQ(response.rId(), k_RID);
+    BMQTST_ASSERT(response.choice().isAdminCommandResponseValue());
+    BMQTST_ASSERT_EQ(response.choice().adminCommandResponse().text(),
+                     "Admin command not authorized");
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -527,6 +668,7 @@ int main(int argc, char* argv[])
         case 0:
         case 1: test1_watermark(); break;
         case 2: test2_safeConcurrentTeardown(); break;
+        case 3: test3_unauthorizedCommand(); break;
         default: {
             cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
             bmqtst::TestHelperUtil::testStatus() = -1;
