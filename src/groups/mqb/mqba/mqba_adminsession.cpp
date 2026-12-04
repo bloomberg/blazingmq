@@ -72,7 +72,11 @@
 #include <bsls_timeinterval.h>
 
 // MQB
+#include <mqbact_actions.h>
 #include <mqbevt_callbackevent.h>
+#include <mqbi_authorizer.h>
+#include <mqbnet_authenticationcontext.h>
+#include <mqbplug_authenticator.h>
 
 namespace BloombergLP {
 namespace mqba {
@@ -264,8 +268,22 @@ void AdminSession::enqueueAdminCommand(
     BSLS_ASSERT_SAFE(inDispatcherThread());
     BSLS_ASSERT_SAFE(adminCommandCtrlMsg.choice().isAdminCommandValue());
 
-    bmqp_ctrlmsg::AdminCommand req =
+    const bmqp_ctrlmsg::AdminCommand& req =
         adminCommandCtrlMsg.choice().adminCommand();
+
+    const bsl::shared_ptr<mqbplug::AuthenticationResult> authnResult =
+        d_authnContext_sp->authenticationResult();
+    BSLS_ASSERT_SAFE(authnResult);
+
+    mqbact::Action action(d_state.d_allocator_p);
+    action.makeExecuteAdminCommand().command() = req.command();
+    if (!d_authorizer_sp->authorize(action, *authnResult)) {
+        BALL_LOG_WARN << "#ADMCLIENT_NOT_AUTHORIZED " << description()
+                      << ": admin command not authorized";
+        finalizeAdminCommand(adminCommandCtrlMsg,
+                             "Admin command not authorized");
+        return;  // RETURN
+    }
 
     d_adminCb(
         d_channel_sp->peerUri(),
@@ -281,14 +299,15 @@ void AdminSession::enqueueAdminCommand(
 
 // CREATORS
 AdminSession::AdminSession(
-    const bsl::shared_ptr<bmqio::Channel>&        channel,
-    const bmqp_ctrlmsg::NegotiationMessage&       negotiationMessage,
-    bsl::string_view                              sessionDescription,
-    mqbi::Dispatcher*                             dispatcher,
-    AdminSessionState::BlobSpPool*                blobSpPool,
-    const mqbnet::Session::AdminCommandEnqueueCb& adminCb,
-    const bsl::shared_ptr<mqbi::Authorizer>&      authorizer,
-    bslma::Allocator*                             allocator)
+    const bsl::shared_ptr<bmqio::Channel>&                channel,
+    const bmqp_ctrlmsg::NegotiationMessage&               negotiationMessage,
+    bsl::string_view                                      sessionDescription,
+    mqbi::Dispatcher*                                     dispatcher,
+    AdminSessionState::BlobSpPool*                        blobSpPool,
+    const mqbnet::Session::AdminCommandEnqueueCb&         adminCb,
+    const bsl::shared_ptr<mqbi::Authorizer>&              authorizer,
+    const bsl::shared_ptr<mqbnet::AuthenticationContext>& authnContext,
+    bslma::Allocator*                                     allocator)
 : d_self(this)  // use default allocator
 , d_running(true)
 , d_negotiationMessage(negotiationMessage, allocator)
@@ -300,6 +319,7 @@ AdminSession::AdminSession(
               d_clientIdentity_p->features()),
           allocator)
 , d_authorizer_sp(authorizer)
+, d_authnContext_sp(authnContext)
 , d_adminCb(adminCb)
 {
     // PRECONDITIONS
@@ -307,7 +327,9 @@ AdminSession::AdminSession(
     BSLS_ASSERT(dispatcher);
     BSLS_ASSERT(blobSpPool);
     BSLS_ASSERT(adminCb);
-    BSLS_ASSERT(authorizer);
+    BSLS_ASSERT(d_authorizer_sp);
+    BSLS_ASSERT(d_authnContext_sp);
+    BSLS_ASSERT(d_authnContext_sp->authenticationResult());
 
     // Register this client to the dispatcher
     mqbi::Dispatcher::ProcessorHandle processor = dispatcher->registerClient(
