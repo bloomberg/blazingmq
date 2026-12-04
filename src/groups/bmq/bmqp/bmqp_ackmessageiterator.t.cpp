@@ -18,6 +18,7 @@
 // BMQ
 #include <bmqp_protocol.h>
 #include <bmqt_messageguid.h>
+#include <bmqu_memoutstream.h>
 
 // BDE
 #include <bdlb_bigendian.h>
@@ -27,8 +28,6 @@
 #include <bsl_cstring.h>  // for strlen, strncmp
 #include <bsl_iostream.h>
 #include <bslma_default.h>
-
-#include <bmqu_memoutstream.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
