@@ -24,6 +24,7 @@
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
 #include <bsl_cstring.h>
+#include <bsl_string_view.h>
 
 // CONVENIENCE
 using namespace BloombergLP;
@@ -1057,7 +1058,7 @@ static void test14_readUpToNBytes()
     using namespace bmqu;
 
     bdlbb::Blob blob(bmqtst::TestHelperUtil::allocator());
-    const char* blobPattern = "ab|cde|f|ghiXX";
+    const bsl::string_view blobPattern = "ab|cde|f|ghiXX";
     bmqtst::BlobTestUtil::fromString(&blob,
                                      blobPattern,
                                      bmqtst::TestHelperUtil::allocator());
@@ -1144,7 +1145,7 @@ static void test15_readNBytes()
     using namespace bmqu;
 
     bdlbb::Blob blob(bmqtst::TestHelperUtil::allocator());
-    const char* blobPattern = "ab|cde|f|ghiXX";
+    const bsl::string_view blobPattern = "ab|cde|f|ghiXX";
     bmqtst::BlobTestUtil::fromString(&blob,
                                      blobPattern,
                                      bmqtst::TestHelperUtil::allocator());
