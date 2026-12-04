@@ -64,6 +64,9 @@ class Event;
 namespace mqbi {
 class Authorizer;
 }
+namespace mqbplug {
+class AuthenticationResult;
+}
 
 namespace mqba {
 
@@ -158,6 +161,11 @@ class AdminSession : public mqbnet::Session, public mqbi::DispatcherClient {
     /// The authorizer to use for this session
     bsl::shared_ptr<mqbi::Authorizer> d_authorizer_sp;
 
+    /// The result of the initial peer authentication, used to authorize
+    /// commands.  Reauthentication cannot change the principal, so this
+    /// result stays valid for authorization; its `lifetimeMs` is not used.
+    bsl::shared_ptr<mqbplug::AuthenticationResult> d_authnResult_sp;
+
     /// The callback to invoke on received admin command.
     mqbnet::Session::AdminCommandEnqueueCb d_adminCb;
 
@@ -175,8 +183,10 @@ class AdminSession : public mqbnet::Session, public mqbi::DispatcherClient {
     /// `callback` upon completion of (asynchronous) shutdown sequence.
     void initiateShutdownDispatched(const ShutdownCb& callback);
 
-    /// Extract admin command from the specified `adminCmdCtrlMsg` and
-    /// enqueue it for execution.
+    /// @brief Enqueue the admin command for execution if it is authorized,
+    ///        or reply with an error otherwise.
+    ///
+    /// @param adminCmdCtrlMsg The control message holding the admin command.
     void
     enqueueAdminCommand(const bmqp_ctrlmsg::ControlMessage& adminCmdCtrlMsg);
 
@@ -223,6 +233,7 @@ class AdminSession : public mqbnet::Session, public mqbi::DispatcherClient {
     /// @param adminEnqueueCb Callback to enqueue admin commands for
     ///                       execution.
     /// @param authorizer The authorizer to use.
+    /// @param authnResult The result of the peer authentication.
     /// @param allocator The allocator to use.
     explicit AdminSession(
         const bsl::shared_ptr<bmqio::Channel>&        channel,
@@ -232,7 +243,8 @@ class AdminSession : public mqbnet::Session, public mqbi::DispatcherClient {
         AdminSessionState::BlobSpPool*                blobSpPool,
         const mqbnet::Session::AdminCommandEnqueueCb& adminEnqueueCb,
         const bsl::shared_ptr<mqbi::Authorizer>&      authorizer,
-        bslma::Allocator*                             allocator);
+        const bsl::shared_ptr<mqbplug::AuthenticationResult>& authnResult,
+        bslma::Allocator*                                     allocator);
 
     /// Destructor
     ~AdminSession() BSLS_KEYWORD_OVERRIDE;
