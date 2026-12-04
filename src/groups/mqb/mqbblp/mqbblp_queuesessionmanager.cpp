@@ -21,14 +21,20 @@
 // See notes in mqba_clientsession.cpp with regards to shutdown handling.
 
 // MQB
+#include <mqbact_actions.h>
 #include <mqbconfm_messages.h>
+#include <mqbi_authorizer.h>
 #include <mqbi_cluster.h>
 #include <mqbi_dispatcher.h>
 #include <mqbi_queue.h>
+#include <mqbnet_authenticationcontext.h>
+#include <mqbplug_authenticator.h>
 
 // BMQ
 #include <bmqp_protocolutil.h>
 #include <bmqp_queueutil.h>
+#include <bmqt_queueflags.h>
+#include <bmqt_resultcode.h>
 #include <bmqt_uri.h>
 #include <bmqu_stringutil.h>
 
@@ -38,6 +44,7 @@
 #include <bdlf_bind.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_utility.h>
 #include <bsla_annotations.h>
 #include <bsls_assert.h>
@@ -46,6 +53,8 @@ namespace BloombergLP {
 namespace mqbblp {
 
 namespace {
+
+const bsl::string_view k_NOT_AUTHORIZED = "Queue not authorized";
 
 /// Create the queue stats datum associated with the specified `statContext`
 /// and having the specified `domain`, `cluster`, and `queueFlags`.
@@ -114,12 +123,12 @@ void QueueSessionManager::onDomainQualifiedCb(
                       << ": Error while qualifying domain: [reason: " << status
                       << ", request: " << request << "]";
 
-        // Send an error from the client dispatcher thread
+        // The domain cannot be authorized: refuse the same way as a denied
+        // queue, so that the client cannot probe domains.
         dispatchErrorCallback(errorCallback,
-                              status.category(),
-                              status.message(),
-                              status.code());
-
+                              bmqp_ctrlmsg::StatusCategory::E_REFUSED,
+                              k_NOT_AUTHORIZED,
+                              bmqt::OpenQueueResult::e_REFUSED);
         return;  // RETURN
     }
 
@@ -138,11 +147,20 @@ void QueueSessionManager::onDomainQualifiedCb(
                       << request << ", builder rc: " << rc
                       << ", qualified domain [" << resolvedDomain << "].";
 
-        // Send an error from the client dispatcher thread
         dispatchErrorCallback(errorCallback,
                               bmqp_ctrlmsg::StatusCategory::E_REFUSED,
-                              "Error while building qualified URI.",
-                              0);
+                              k_NOT_AUTHORIZED,
+                              bmqt::OpenQueueResult::e_REFUSED);
+        return;  // RETURN
+    }
+
+    if (!authorizeOpenQueue(
+            qualifiedUri,
+            request.choice().openQueue().handleParameters().flags())) {
+        dispatchErrorCallback(errorCallback,
+                              bmqp_ctrlmsg::StatusCategory::E_REFUSED,
+                              k_NOT_AUTHORIZED,
+                              bmqt::OpenQueueResult::e_REFUSED);
         return;  // RETURN
     }
 
@@ -507,37 +525,77 @@ void QueueSessionManager::onHandleReleasedDispatched(
 void QueueSessionManager::dispatchErrorCallback(
     const ErrorCallback&                errorCallback,
     bmqp_ctrlmsg::StatusCategory::Value failureCategory,
-    const bsl::string&                  errorDescription,
-    const int                           code)
+    bsl::string_view                    errorDescription,
+    int                                 code)
 {
     // Send an error,
     // we need to enqueue to send from the client dispatcher thread
     d_dispatcherClient_p->dispatcher()->execute(
         bdlf::BindUtil::bind(errorCallback,
                              failureCategory,
-                             errorDescription,
+                             bsl::string(errorDescription, d_allocator_p),
                              code),
         d_dispatcherClient_p);
 }
 
+bool QueueSessionManager::authorizeOpenQueue(const bmqt::Uri&    uri,
+                                             bsls::Types::Uint64 flags) const
+{
+    const bsl::shared_ptr<mqbplug::AuthenticationResult> authnResult =
+        d_authnContext_sp->authenticationResult();
+    BSLS_ASSERT_SAFE(authnResult);
+
+    if (bmqt::QueueFlagsUtil::isReader(flags)) {
+        mqbact::Action action(d_allocator_p);
+        action.makeQueueRead().uri() = uri.asString();
+        if (!d_authorizer_sp->authorize(action, *authnResult)) {
+            BALL_LOG_WARN << "#CLIENT_NOT_AUTHORIZED "
+                          << d_dispatcherClient_p->description()
+                          << ": queue read not authorized [uri: " << uri
+                          << "]";
+            return false;  // RETURN
+        }
+    }
+    if (bmqt::QueueFlagsUtil::isWriter(flags)) {
+        mqbact::Action action(d_allocator_p);
+        action.makeQueueWrite().uri() = uri.asString();
+        if (!d_authorizer_sp->authorize(action, *authnResult)) {
+            BALL_LOG_WARN << "#CLIENT_NOT_AUTHORIZED "
+                          << d_dispatcherClient_p->description()
+                          << ": queue write not authorized [uri: " << uri
+                          << "]";
+            return false;  // RETURN
+        }
+    }
+    return true;
+}
+
 QueueSessionManager::QueueSessionManager(
-    mqbi::DispatcherClient*                    dispatcherClient,
-    const bmqp_ctrlmsg::ClientIdentity&        clientIdentity,
-    const bsl::shared_ptr<bmqst::StatContext>& statContext_sp,
-    mqbi::DomainFactory*                       domainFactory,
-    bslma::Allocator*                          allocator)
+    mqbi::DispatcherClient*                               dispatcherClient,
+    const bmqp_ctrlmsg::ClientIdentity&                   clientIdentity,
+    const bsl::shared_ptr<bmqst::StatContext>&            statContext_sp,
+    mqbi::DomainFactory*                                  domainFactory,
+    const bsl::shared_ptr<mqbi::Authorizer>&              authorizer,
+    const bsl::shared_ptr<mqbnet::AuthenticationContext>& authnContext,
+    bslma::Allocator*                                     allocator)
 : d_dispatcherClient_p(dispatcherClient)
 , d_domainFactory_p(domainFactory)
 , d_shutdownInProgress(false)
-, d_validator_sp(new(*allocator) bmqu::AtomicValidator(), allocator)
-, d_requesterContext_sp(new(*allocator)
+, d_validator_sp(new (*allocator) bmqu::AtomicValidator(), allocator)
+, d_requesterContext_sp(new (*allocator)
                             mqbi::QueueHandleRequesterContext(allocator),
                         allocator)
+, d_authorizer_sp(authorizer)
+, d_authnContext_sp(authnContext)
+, d_allocator_p(allocator)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_dispatcherClient_p != 0);
     BSLS_ASSERT_SAFE(statContext_sp);
     BSLS_ASSERT_SAFE(d_domainFactory_p != 0);
+    BSLS_ASSERT(d_authorizer_sp);
+    BSLS_ASSERT(d_authnContext_sp);
+    BSLS_ASSERT(d_authnContext_sp->authenticationResult());
 
     d_requesterContext_sp->setClient(dispatcherClient)
         .setIdentity(clientIdentity)
@@ -658,6 +716,13 @@ void QueueSessionManager::processOpenQueue(
                                  d_validator_sp));
     }
     else {
+        if (!authorizeOpenQueue(uri, handleParams.flags())) {
+            errorCallback(bmqp_ctrlmsg::StatusCategory::E_REFUSED,
+                          bsl::string(k_NOT_AUTHORIZED, d_allocator_p),
+                          bmqt::OpenQueueResult::e_REFUSED);
+            return;  // RETURN
+        }
+
         // Query the domain manager
         d_domainFactory_p->createDomain(
             uri.qualifiedDomain(),
