@@ -34,6 +34,7 @@
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
 #include <bsl_limits.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 
 // CONVENIENCE
@@ -63,9 +64,10 @@ static void appendMessages(bmqp::AckEventBuilder* builder,
                            bsl::vector<AckData>*  vec,
                            size_t                 numMsgs)
 {
-    static const char* s_HEX_REP[] = {"0000000000003039CD8101000000270F",
-                                      "00000000010EA8F9515DCACE04742D2E",
-                                      "ABCDEF0123456789ABCDEF0123456789"};
+    static const bsl::string_view s_HEX_REP[] = {
+        "0000000000003039CD8101000000270F",
+        "00000000010EA8F9515DCACE04742D2E",
+        "ABCDEF0123456789ABCDEF0123456789"};
 
     const int k_NUM_GUIDS = sizeof(s_HEX_REP) / sizeof(s_HEX_REP[0]);
 
@@ -75,7 +77,7 @@ static void appendMessages(bmqp::AckEventBuilder* builder,
         AckData data;
         data.d_status = i % 3;
         data.d_corrId = i * i;
-        data.d_guid.fromHex(s_HEX_REP[i % k_NUM_GUIDS]);
+        data.d_guid.fromHex(s_HEX_REP[i % k_NUM_GUIDS].data());
         data.d_queueId = i;
         int rc         = builder->appendMessage(data.d_status,
                                         data.d_corrId,
