@@ -1270,11 +1270,9 @@ inline OrderedHashMap<KEY, VALUE, HASH, VALUE_TYPE>::OrderedHashMap(
 , d_nodePool(e_NODE_SIZE, basicAllocator)
 , d_bucketArray_p(0)
 , d_sentinel_p(0)
-, d_bucketArraySize(0)
+, d_bucketArraySize(ImpDetails::nextPrime(initialNumBuckets))
 , d_numElements(0)
 {
-    d_bucketArraySize = ImpDetails::nextPrime(initialNumBuckets);
-
     if (0 == d_bucketArraySize) {
         throw bsl::runtime_error("HashTable ran out of prime numbers");
     }
