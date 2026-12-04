@@ -27,6 +27,7 @@
 
 // BDE
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bsls_assert.h>
 #include <bsls_types.h>
 
@@ -98,8 +99,8 @@ static void test1_breathingTest()
 
     PV("Valued Constructor - void ptr");
     {
-        const char* buffer = "1234";
-        void*       ptr    = static_cast<void*>(const_cast<char*>(buffer));
+        const bsl::string_view buffer = "1234";
+        void* ptr = static_cast<void*>(const_cast<char*>(buffer.data()));
 
         bmqa::QueueId obj(ptr, bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(obj.correlationId(), bmqt::CorrelationId(ptr));
