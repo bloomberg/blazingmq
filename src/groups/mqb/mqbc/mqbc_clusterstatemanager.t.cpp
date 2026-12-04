@@ -42,6 +42,7 @@
 // BDE
 #include <bdlf_bind.h>
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bslma_managedptr.h>
 #include <bsls_assert.h>
 #include <bsls_systemtime.h>
@@ -62,7 +63,7 @@ using namespace bsl;
 // ----------------------------------------------------------------------------
 namespace {
 // CONSTANTS
-static const char* k_REFUSAL_MESSAGE = "Not a follower";
+static const bsl::string_view k_REFUSAL_MESSAGE = "Not a follower";
 
 static const bsls::Types::Int64 k_WATCHDOG_TIMEOUT_DURATION = 5 * 60;
 // 5 minutes
