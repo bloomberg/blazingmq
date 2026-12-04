@@ -857,14 +857,17 @@ SessionNegotiator::createSession(mqbnet::InitialConnectionContext* context_p,
 
     if (negotiationContext->connectionType() ==
         mqbnet::ConnectionType::e_ADMIN) {
-        return bsl::allocate_shared<AdminSession>(d_allocator_p,
-                                                  channel,
-                                                  negoMsg,
-                                                  description,
-                                                  d_dispatcher_p,
-                                                  d_blobSpPool_p,
-                                                  d_adminCb,
-                                                  d_authorizer_sp);  // RETURN
+        BSLS_ASSERT(context_p->authenticationContext());
+        return bsl::allocate_shared<AdminSession>(
+            d_allocator_p,
+            channel,
+            negoMsg,
+            description,
+            d_dispatcher_p,
+            d_blobSpPool_p,
+            d_adminCb,
+            d_authorizer_sp,
+            context_p->authenticationContext()->authenticationResult());
     }
 
     if (negotiationContext->connectionType() ==
