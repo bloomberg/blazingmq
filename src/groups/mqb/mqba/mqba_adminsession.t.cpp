@@ -98,21 +98,6 @@ void createBlob(bdlbb::BlobBufferFactory* bufferFactory,
     new (arena) bdlbb::Blob(bufferFactory, allocator);
 }
 
-/// Struct to return back incoming admin commands
-struct TestAdminRetranslator {
-    TestAdminRetranslator() {}
-
-    int enqueueCommand(
-        BSLA_MAYBE_UNUSED const bsl::string&            source,
-        const bsl::string&                              cmd,
-        const mqbnet::Session::AdminCommandProcessedCb& onProcessedCb)
-    {
-        int rc = 0;
-        onProcessedCb(rc, cmd);
-        return rc;
-    }
-};
-
 /// Authorizer for testing that records the actions it is asked about.
 class TestAuthorizer : public mqbi::Authorizer {
   public:
@@ -326,6 +311,28 @@ class AsyncAdminExecutor {
     }
 };
 
+/// Admin command enqueue callback that returns back incoming admin commands.
+struct AdminRetranslatorExecutor {
+    /// @brief Report the `cmd` as executed, with the `cmd` as the result.
+    ///
+    /// @param source The source of the command.
+    /// @param cmd The command.
+    /// @param onProcessedCb The callback to invoke once the command is
+    ///                      executed.
+    /// @param fromReroute Whether the command was rerouted.
+    void
+    operator()(BSLA_MAYBE_UNUSED const bsl::string&            source,
+               const bsl::string&                              cmd,
+               const mqbnet::Session::AdminCommandProcessedCb& onProcessedCb,
+               BSLA_MAYBE_UNUSED bool fromReroute) const
+    {
+        // PRECONDITIONS
+        BSLS_ASSERT_OPT(onProcessedCb);
+
+        onProcessedCb(0, cmd);
+    }
+};
+
 /// Admin command enqueue callback that counts the executed commands.
 class CountingAdminExecutor {
   private:
@@ -395,15 +402,9 @@ static void test1_watermark()
     const int         rId         = 678098;
 
     // Prepare test bench and admin commands retranslator
-    TestAdminRetranslator retranslator;
-    TestBench             tb(
-        client(),
-        bdlf::BindUtil::bind(&TestAdminRetranslator::enqueueCommand,
-                             &retranslator,
-                             bdlf::PlaceHolders::_1,  // source
-                             bdlf::PlaceHolders::_2,  // cmd
-                             bdlf::PlaceHolders::_3),  // onProcessedCb
-        bmqtst::TestHelperUtil::allocator());
+    TestBench tb(client(),
+                 AdminRetranslatorExecutor(),
+                 bmqtst::TestHelperUtil::allocator());
 
     // Prepare sample admin command control message event
     bdlma::LocalSequentialAllocator<2048> localAllocator(
