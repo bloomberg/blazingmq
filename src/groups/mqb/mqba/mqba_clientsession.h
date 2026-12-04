@@ -88,6 +88,9 @@ namespace mqbi {
 class QueueHandle;
 class Authorizer;
 }
+namespace mqbplug {
+class AuthenticationResult;
+}
 namespace mqbblp {
 class ClusterCatalog;
 }
@@ -362,9 +365,6 @@ class ClientSession : public mqbnet::Session,
     /// execution of the queue handle deconfigure callbacks.
     bmqu::OperationChain d_shutdownChain;
 
-    /// Owned handle to the application's authorizer.
-    bsl::shared_ptr<const mqbi::Authorizer> d_authorizer_sp;
-
   private:
     // NOT IMPLEMENTED
 
@@ -595,20 +595,22 @@ class ClientSession : public mqbnet::Session,
     /// @param bufferFactory The buffer factory to use.
     /// @param scheduler The scheduler to use.
     /// @param authorizer The authorizer to use.
+    /// @param authnResult The result of the peer authentication.
     /// @param allocator The allocator to use.
     explicit ClientSession(
-        const bsl::shared_ptr<bmqio::Channel>&         channel,
-        const bmqp_ctrlmsg::NegotiationMessage&        negotiationMessage,
-        bsl::string_view                               sessionDescription,
-        mqbi::Dispatcher*                              dispatcher,
-        mqbblp::ClusterCatalog*                        clusterCatalog,
-        mqbi::DomainFactory*                           domainFactory,
-        const bsl::shared_ptr<bmqst::StatContext>&     clientStatContext,
-        ClientSessionState::BlobSpPool*                blobSpPool,
-        bdlbb::BlobBufferFactory*                      bufferFactory,
-        bdlmt::EventScheduler*                         scheduler,
-        const bsl::shared_ptr<const mqbi::Authorizer>& authorizer,
-        bslma::Allocator*                              allocator);
+        const bsl::shared_ptr<bmqio::Channel>&     channel,
+        const bmqp_ctrlmsg::NegotiationMessage&    negotiationMessage,
+        bsl::string_view                           sessionDescription,
+        mqbi::Dispatcher*                          dispatcher,
+        mqbblp::ClusterCatalog*                    clusterCatalog,
+        mqbi::DomainFactory*                       domainFactory,
+        const bsl::shared_ptr<bmqst::StatContext>& clientStatContext,
+        ClientSessionState::BlobSpPool*            blobSpPool,
+        bdlbb::BlobBufferFactory*                  bufferFactory,
+        bdlmt::EventScheduler*                     scheduler,
+        const bsl::shared_ptr<mqbi::Authorizer>&   authorizer,
+        const bsl::shared_ptr<mqbplug::AuthenticationResult>& authnResult,
+        bslma::Allocator*                                     allocator);
 
     /// Destructor
     ~ClientSession() BSLS_KEYWORD_OVERRIDE;

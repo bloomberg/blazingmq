@@ -2421,18 +2421,19 @@ bool ClientSession::validatePutMessage(QueueState**   queueState,
 
 // CREATORS
 ClientSession::ClientSession(
-    const bsl::shared_ptr<bmqio::Channel>&         channel,
-    const bmqp_ctrlmsg::NegotiationMessage&        negotiationMessage,
-    bsl::string_view                               sessionDescription,
-    mqbi::Dispatcher*                              dispatcher,
-    mqbblp::ClusterCatalog*                        clusterCatalog,
-    mqbi::DomainFactory*                           domainFactory,
-    const bsl::shared_ptr<bmqst::StatContext>&     clientStatContext,
-    ClientSessionState::BlobSpPool*                blobSpPool,
-    bdlbb::BlobBufferFactory*                      bufferFactory,
-    bdlmt::EventScheduler*                         scheduler,
-    const bsl::shared_ptr<const mqbi::Authorizer>& authorizer,
-    bslma::Allocator*                              allocator)
+    const bsl::shared_ptr<bmqio::Channel>&                channel,
+    const bmqp_ctrlmsg::NegotiationMessage&               negotiationMessage,
+    bsl::string_view                                      sessionDescription,
+    mqbi::Dispatcher*                                     dispatcher,
+    mqbblp::ClusterCatalog*                               clusterCatalog,
+    mqbi::DomainFactory*                                  domainFactory,
+    const bsl::shared_ptr<bmqst::StatContext>&            clientStatContext,
+    ClientSessionState::BlobSpPool*                       blobSpPool,
+    bdlbb::BlobBufferFactory*                             bufferFactory,
+    bdlmt::EventScheduler*                                scheduler,
+    const bsl::shared_ptr<mqbi::Authorizer>&              authorizer,
+    const bsl::shared_ptr<mqbplug::AuthenticationResult>& authnResult,
+    bslma::Allocator*                                     allocator)
 : d_self(this)  // use default allocator
 , d_operationState(e_RUNNING)
 , d_isDisconnecting(false)
@@ -2455,12 +2456,13 @@ ClientSession::ClientSession(
                         *d_clientIdentity_p,
                         d_state.d_statContext_sp,
                         domainFactory,
+                        authorizer,
+                        authnResult,
                         allocator)
 , d_clusterCatalog_p(clusterCatalog)
 , d_scheduler_p(scheduler)
 , d_periodicUnconfirmedCheckHandler()
 , d_shutdownChain(allocator)
-, d_authorizer_sp(authorizer)
 {
     // PRECONDITIONS
     BSLS_ASSERT(channel);
@@ -2470,7 +2472,6 @@ ClientSession::ClientSession(
     BSLS_ASSERT(blobSpPool);
     BSLS_ASSERT(bufferFactory);
     BSLS_ASSERT(scheduler);
-    BSLS_ASSERT(authorizer);
 
     // Register this client to the dispatcher
     mqbi::Dispatcher::ProcessorHandle processor = dispatcher->registerClient(

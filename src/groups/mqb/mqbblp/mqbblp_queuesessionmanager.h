@@ -54,7 +54,11 @@ namespace mqbconfm {
 class DomainQualification;
 }
 namespace mqbi {
+class Authorizer;
 class DispatcherClient;
+}
+namespace mqbplug {
+class AuthenticationResult;
 }
 
 namespace mqbblp {
@@ -188,6 +192,14 @@ class QueueSessionManager {
     const bsl::shared_ptr<mqbi::QueueHandleRequesterContext>
         d_requesterContext_sp;
 
+    /// The authorizer used to check open queue requests.
+    bsl::shared_ptr<mqbi::Authorizer> d_authorizer_sp;
+
+    /// The result of the initial peer authentication, used to authorize
+    /// requests.  Reauthentication cannot change the principal, so this
+    /// result stays valid for authorization.
+    bsl::shared_ptr<mqbplug::AuthenticationResult> d_authnResult_sp;
+
     // NOT IMPLEMENTED
     QueueSessionManager(const QueueSessionManager&) BSLS_CPP11_DELETED;
     QueueSessionManager&
@@ -290,17 +302,35 @@ class QueueSessionManager {
   public:
     // CREATORS
 
-    /// Create a `QueueSessionManager` object.
+    /// @brief Create a `QueueSessionManager` object.
+    ///
+    /// @param dispatcherClient The dispatcher client to use.
+    /// @param clientIdentity The identity of the client.
+    /// @param statContext_sp The stat context of the client.
+    /// @param domainFactory The domain factory to use.
+    /// @param authorizer The authorizer to check open queue requests.
+    /// @param authnResult The result of the peer authentication.
+    /// @param allocator The allocator to use.
     QueueSessionManager(
-        mqbi::DispatcherClient*                    dispatcherClient,
-        const bmqp_ctrlmsg::ClientIdentity&        clientIdentity,
-        const bsl::shared_ptr<bmqst::StatContext>& statContext_sp,
-        mqbi::DomainFactory*                       domainFactory,
-        bslma::Allocator*                          allocator);
+        mqbi::DispatcherClient*                               dispatcherClient,
+        const bmqp_ctrlmsg::ClientIdentity&                   clientIdentity,
+        const bsl::shared_ptr<bmqst::StatContext>&            statContext_sp,
+        mqbi::DomainFactory*                                  domainFactory,
+        const bsl::shared_ptr<mqbi::Authorizer>&              authorizer,
+        const bsl::shared_ptr<mqbplug::AuthenticationResult>& authnResult,
+        bslma::Allocator*                                     allocator);
 
     ~QueueSessionManager();
 
     // MANIPULATORS
+
+    /// @brief Open the queue requested in `request` if the request is valid
+    ///        and the client is authorized to use the queue with the
+    ///        requested flags.
+    ///
+    /// @param request The open queue request.
+    /// @param successCallback Called once the queue is opened.
+    /// @param errorCallback Called if the queue cannot be opened.
     void processOpenQueue(const bmqp_ctrlmsg::ControlMessage& request,
                           const GetHandleCallback&            successCallback,
                           const ErrorCallback&                errorCallback);
