@@ -20,6 +20,7 @@
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
 #include <bsl_set.h>
+#include <bsl_string_view.h>
 
 // CONVENIENCE
 using namespace BloombergLP;
@@ -83,10 +84,10 @@ static void test1_breathingTest()
     PV("Print");
     obj.setConsumerPriority(0);
 
-    const char* expected = "[ maxUnconfirmedMessages = 8"
-                           " maxUnconfirmedBytes = 1024"
-                           " consumerPriority = 0"
-                           " suspendsOnBadHostHealth = false ]";
+    const bsl::string_view expected = "[ maxUnconfirmedMessages = 8"
+                                      " maxUnconfirmedBytes = 1024"
+                                      " consumerPriority = 0"
+                                      " suspendsOnBadHostHealth = false ]";
     {
         PVV("Print (print function)");
         bmqu::MemOutStream out(bmqtst::TestHelperUtil::allocator());
