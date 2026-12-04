@@ -282,6 +282,10 @@ class AsyncAdminExecutor {
 
   public:
     // CREATORS
+
+    /// @brief Create an executor completing commands on `pool`.
+    ///
+    /// @param pool The thread pool to complete commands on.
     explicit AsyncAdminExecutor(bdlmt::ThreadPool* pool)
     : d_pool_p(pool)
     {
@@ -289,14 +293,20 @@ class AsyncAdminExecutor {
         BSLS_ASSERT_OPT(d_pool_p);
     }
 
-    // MANIPULATORS
+    // ACCESSORS
 
-    /// Post the completion of the specified `cmd` (with the specified
-    /// `onProcessedCb`) to the thread pool.
-    void enqueueCommand(
-        BSLA_MAYBE_UNUSED const bsl::string&            source,
-        const bsl::string&                              cmd,
-        const mqbnet::Session::AdminCommandProcessedCb& onProcessedCb)
+    /// @brief Post the completion of the `cmd` to the thread pool.
+    ///
+    /// @param source The source of the command.
+    /// @param cmd The command.
+    /// @param onProcessedCb The callback to invoke once the command is
+    ///                      executed.
+    /// @param fromReroute Whether the command was rerouted.
+    void
+    operator()(BSLA_MAYBE_UNUSED const bsl::string&            source,
+               const bsl::string&                              cmd,
+               const mqbnet::Session::AdminCommandProcessedCb& onProcessedCb,
+               BSLA_MAYBE_UNUSED bool fromReroute) const
     {
         // PRECONDITIONS
         BSLS_ASSERT_OPT(onProcessedCb);
@@ -512,13 +522,8 @@ static void test2_safeConcurrentTeardown()
     int               rc = pool.start();
     BMQTST_ASSERT_EQ(rc, 0);
 
-    AsyncAdminExecutor                     executor(&pool);
-    mqbnet::Session::AdminCommandEnqueueCb adminCb = bdlf::BindUtil::bind(
-        &AsyncAdminExecutor::enqueueCommand,
-        &executor,
-        bdlf::PlaceHolders::_1,   // source
-        bdlf::PlaceHolders::_2,   // cmd
-        bdlf::PlaceHolders::_3);  // onProcessedCb
+    const mqbnet::Session::AdminCommandEnqueueCb adminCb = AsyncAdminExecutor(
+        &pool);
 
     // Build a single admin command event, reused across iterations.  The
     // builder is kept alive for the whole loop so that `adminEvent`'s
