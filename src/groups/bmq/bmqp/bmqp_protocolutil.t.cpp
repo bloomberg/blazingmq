@@ -34,6 +34,7 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_limits.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 
 // TEST DRIVER
@@ -596,15 +597,17 @@ static void verify(const bmqp::MessageProperties& properties)
 
 static void populateBlob(bdlbb::Blob* blob, int atLeastLen)
 {
-    const char* k_FIXED_PAYLOAD =
+    const bsl::string_view k_FIXED_PAYLOAD =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef";
 
-    const int k_FIXED_PAYLOAD_LEN = bsl::strlen(k_FIXED_PAYLOAD);
+    const int k_FIXED_PAYLOAD_LEN = k_FIXED_PAYLOAD.length();
 
     int numIters = atLeastLen / k_FIXED_PAYLOAD_LEN + 1;
 
     for (int i = 0; i < numIters; ++i) {
-        bdlbb::BlobUtil::append(blob, k_FIXED_PAYLOAD, k_FIXED_PAYLOAD_LEN);
+        bdlbb::BlobUtil::append(blob,
+                                k_FIXED_PAYLOAD.data(),
+                                k_FIXED_PAYLOAD_LEN);
     }
 }
 
