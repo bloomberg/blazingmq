@@ -136,6 +136,14 @@ class StorageManager BSLS_KEYWORD_FINAL : public mqbi::StorageManager,
 
     typedef bsl::vector<mqbnet::ClusterNode*> ClusterNodes;
 
+    /// Callback invoked when primary sync of the specified `partitionId`
+    /// pulled records with the specified `writeHeadLeaseId`, above the
+    /// specified `primaryLeaseId` assigned to self.
+    typedef bsl::function<void(int          partitionId,
+                               unsigned int primaryLeaseId,
+                               unsigned int writeHeadLeaseId)>
+        PrimaryLeaseIdBelowWriteHeadCb;
+
   private:
     // PRIVATE CONSTANTS
 
@@ -238,6 +246,8 @@ class StorageManager BSLS_KEYWORD_FINAL : public mqbi::StorageManager,
     RecoveryStatusCb d_recoveryStatusCb;
 
     PartitionPrimaryStatusCb d_partitionPrimaryStatusCb;
+
+    PrimaryLeaseIdBelowWriteHeadCb d_primaryLeaseIdBelowWriteHeadCb;
 
     RecurringEventHandle d_storageMonitorEventHandle;
 
@@ -399,16 +409,18 @@ class StorageManager BSLS_KEYWORD_FINAL : public mqbi::StorageManager,
 
     /// Create a new `StorageManager` using the specified `allocator` and
     /// suplying to it the specified `blobBufferFactory`.
-    StorageManager(const mqbcfg::ClusterDefinition& clusterConfig,
-                   mqbi::Cluster*                   cluster,
-                   mqbc::ClusterData*               clusterData,
-                   mqbc::ClusterState*              clusterState,
-                   const RecoveryStatusCb&          recoveryStatusCb,
-                   const PartitionPrimaryStatusCb&  partitionPrimaryStatusCb,
-                   mqbi::DomainFactory*             domainFactory,
-                   mqbi::Dispatcher*                dispatcher,
-                   bdlmt::FixedThreadPool*          threadPool,
-                   bslma::Allocator*                allocator);
+    StorageManager(
+        const mqbcfg::ClusterDefinition&      clusterConfig,
+        mqbi::Cluster*                        cluster,
+        mqbc::ClusterData*                    clusterData,
+        mqbc::ClusterState*                   clusterState,
+        const RecoveryStatusCb&               recoveryStatusCb,
+        const PartitionPrimaryStatusCb&       partitionPrimaryStatusCb,
+        const PrimaryLeaseIdBelowWriteHeadCb& primaryLeaseIdBelowWriteHeadCb,
+        mqbi::DomainFactory*                  domainFactory,
+        mqbi::Dispatcher*                     dispatcher,
+        bdlmt::FixedThreadPool*               threadPool,
+        bslma::Allocator*                     allocator);
 
     /// Destructor
     ~StorageManager() BSLS_KEYWORD_OVERRIDE;

@@ -259,6 +259,18 @@ class ClusterOrchestrator {
                                             int          status,
                                             unsigned int primaryLeaseId);
 
+    /// If self is still the primary of the specified `partitionId` with the
+    /// specified `primaryLeaseId`, and the active leader, assign self this
+    /// partition again with a leaseId above the specified `writeHeadLeaseId`.
+    /// If self is not the active leader, stop the node.  Legacy only.
+    ///
+    /// THREAD: This method is invoked in the associated cluster's
+    ///         dispatcher thread.
+    void
+    onPrimaryLeaseIdBelowWriteHeadDispatched(int          partitionId,
+                                             unsigned int primaryLeaseId,
+                                             unsigned int writeHeadLeaseId);
+
     /// Apply a Raft leadership change for the specified `partitionId`: record
     /// the specified `leaderNodeId` (or `RaftNode::k_INVALID_NODE_ID` for no
     /// leader) as the partition primary with the specified `term` as its lease
@@ -640,6 +652,16 @@ class ClusterOrchestrator {
     void onPartitionPrimaryStatus(int          partitionId,
                                   int          status,
                                   unsigned int primaryLeaseId);
+
+    /// Signal that primary sync of the specified `partitionId` pulled records
+    /// with the specified `writeHeadLeaseId`, above the specified
+    /// `primaryLeaseId` assigned to self.  Wired as
+    /// `mqbblp::StorageManager::PrimaryLeaseIdBelowWriteHeadCb`.  Legacy only.
+    ///
+    /// THREAD: Executed by any thread.
+    void onPrimaryLeaseIdBelowWriteHead(int          partitionId,
+                                        unsigned int primaryLeaseId,
+                                        unsigned int writeHeadLeaseId);
 
     /// Signal a Raft leadership change for the specified `partitionId`: the
     /// current leader is the specified `leaderNodeId` (or

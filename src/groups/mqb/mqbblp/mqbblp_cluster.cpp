@@ -259,6 +259,13 @@ void Cluster::startDispatched(bsl::ostream* errorDescription, int* rc)
                               bdlf::PlaceHolders::_1,   // partitionId
                               bdlf::PlaceHolders::_2,   // status
                               bdlf::PlaceHolders::_3),  // primary leaseId
+                          bdlf::BindUtil::bind(
+                              &ClusterOrchestrator::
+                                  onPrimaryLeaseIdBelowWriteHead,
+                              &d_clusterOrchestrator,
+                              bdlf::PlaceHolders::_1,   // partitionId
+                              bdlf::PlaceHolders::_2,   // primaryLeaseId
+                              bdlf::PlaceHolders::_3),  // writeHeadLeaseId
                           d_clusterData.domainFactory(),
                           clusterDispatcher,
                           &d_clusterData.miscWorkThreadPool(),
