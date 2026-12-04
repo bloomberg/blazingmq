@@ -31,6 +31,7 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_cstdlib.h>
 #include <bsl_ctime.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -128,15 +129,17 @@ generateSubQueueInfos(bmqp::Protocol::SubQueueInfosArray* subQueueInfos,
 /// appended.
 static void populateBlob(bdlbb::Blob* blob, int* payloadLen, int atLeastLen)
 {
-    const char* k_FIXED_PAYLOAD =
+    const bsl::string_view k_FIXED_PAYLOAD =
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
-    const int k_FIXED_PAYLOAD_LEN = bsl::strlen(k_FIXED_PAYLOAD);
+    const int k_FIXED_PAYLOAD_LEN = k_FIXED_PAYLOAD.length();
 
     const int numIters = atLeastLen / k_FIXED_PAYLOAD_LEN + 1;
 
     for (int i = 0; i < numIters; ++i) {
-        bdlbb::BlobUtil::append(blob, k_FIXED_PAYLOAD, k_FIXED_PAYLOAD_LEN);
+        bdlbb::BlobUtil::append(blob,
+                                k_FIXED_PAYLOAD.data(),
+                                k_FIXED_PAYLOAD_LEN);
     }
 
     *payloadLen = blob->length();
