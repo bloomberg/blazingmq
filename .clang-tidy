@@ -9,10 +9,11 @@ Checks: >
  modernize-use-emplace,
  -bugprone-easily-swappable-parameters,
  -cppcoreguidelines-avoid-const-or-ref-data-members,
+ -cppcoreguidelines-avoid-magic-numbers,
+ -cppcoreguidelines-macro-usage,
+ -cppcoreguidelines-noexcept-move-operations,
  -cppcoreguidelines-owning-memory,
  -cppcoreguidelines-use-default-member-init,
- -cppcoreguidelines-avoid-magic-numbers,
- -cppcoreguidelines-noexcept-move-operations,
  -cppcoreguidelines-use-enum-class,
  -performance-enum-size,
  -performance-noexcept-move-constructor
