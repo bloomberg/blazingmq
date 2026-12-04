@@ -21,14 +21,19 @@
 // See notes in mqba_clientsession.cpp with regards to shutdown handling.
 
 // MQB
+#include <mqbact_actions.h>
 #include <mqbconfm_messages.h>
+#include <mqbi_authorizer.h>
 #include <mqbi_cluster.h>
 #include <mqbi_dispatcher.h>
 #include <mqbi_queue.h>
+#include <mqbplug_authenticator.h>
 
 // BMQ
 #include <bmqp_protocolutil.h>
 #include <bmqp_queueutil.h>
+#include <bmqt_queueflags.h>
+#include <bmqt_resultcode.h>
 #include <bmqt_uri.h>
 #include <bmqu_stringutil.h>
 
@@ -521,23 +526,29 @@ void QueueSessionManager::dispatchErrorCallback(
 }
 
 QueueSessionManager::QueueSessionManager(
-    mqbi::DispatcherClient*                    dispatcherClient,
-    const bmqp_ctrlmsg::ClientIdentity&        clientIdentity,
-    const bsl::shared_ptr<bmqst::StatContext>& statContext_sp,
-    mqbi::DomainFactory*                       domainFactory,
-    bslma::Allocator*                          allocator)
+    mqbi::DispatcherClient*                               dispatcherClient,
+    const bmqp_ctrlmsg::ClientIdentity&                   clientIdentity,
+    const bsl::shared_ptr<bmqst::StatContext>&            statContext_sp,
+    mqbi::DomainFactory*                                  domainFactory,
+    const bsl::shared_ptr<mqbi::Authorizer>&              authorizer,
+    const bsl::shared_ptr<mqbplug::AuthenticationResult>& authnResult,
+    bslma::Allocator*                                     allocator)
 : d_dispatcherClient_p(dispatcherClient)
 , d_domainFactory_p(domainFactory)
 , d_shutdownInProgress(false)
-, d_validator_sp(new(*allocator) bmqu::AtomicValidator(), allocator)
-, d_requesterContext_sp(new(*allocator)
+, d_validator_sp(new (*allocator) bmqu::AtomicValidator(), allocator)
+, d_requesterContext_sp(new (*allocator)
                             mqbi::QueueHandleRequesterContext(allocator),
                         allocator)
+, d_authorizer_sp(authorizer)
+, d_authnResult_sp(authnResult)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_dispatcherClient_p != 0);
     BSLS_ASSERT_SAFE(statContext_sp);
     BSLS_ASSERT_SAFE(d_domainFactory_p != 0);
+    BSLS_ASSERT(d_authorizer_sp);
+    BSLS_ASSERT(d_authnResult_sp);
 
     d_requesterContext_sp->setClient(dispatcherClient)
         .setIdentity(clientIdentity)
@@ -591,6 +602,37 @@ void QueueSessionManager::processOpenQueue(
 
         errorCallback(bmqp_ctrlmsg::StatusCategory::E_REFUSED, error, 0);
         return;  // RETURN
+    }
+
+    if (bmqt::QueueFlagsUtil::isReader(handleParams.flags())) {
+        mqbact::Action action;
+        action.makeQueueRead().uri() = uri.asString();
+        if (!d_authorizer_sp->authorize(action, *d_authnResult_sp)) {
+            BALL_LOG_WARN << "#CLIENT_NOT_AUTHORIZED "
+                          << d_dispatcherClient_p->description()
+                          << ": queue read not authorized [uri: " << uri
+                          << ", principal: " << d_authnResult_sp->principal()
+                          << "]";
+            errorCallback(bmqp_ctrlmsg::StatusCategory::E_REFUSED,
+                          "Queue read not authorized",
+                          bmqt::OpenQueueResult::e_REFUSED);
+            return;  // RETURN
+        }
+    }
+    if (bmqt::QueueFlagsUtil::isWriter(handleParams.flags())) {
+        mqbact::Action action;
+        action.makeQueueWrite().uri() = uri.asString();
+        if (!d_authorizer_sp->authorize(action, *d_authnResult_sp)) {
+            BALL_LOG_WARN << "#CLIENT_NOT_AUTHORIZED "
+                          << d_dispatcherClient_p->description()
+                          << ": queue write not authorized [uri: " << uri
+                          << ", principal: " << d_authnResult_sp->principal()
+                          << "]";
+            errorCallback(bmqp_ctrlmsg::StatusCategory::E_REFUSED,
+                          "Queue write not authorized",
+                          bmqt::OpenQueueResult::e_REFUSED);
+            return;  // RETURN
+        }
     }
 
     if (bmqp::QueueUtil::isEmpty(handleParams)) {

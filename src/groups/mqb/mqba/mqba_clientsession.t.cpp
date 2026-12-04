@@ -16,6 +16,8 @@
 #include <mqba_clientsession.h>
 
 // MQB
+#include <mqbact_actions.h>
+#include <mqbauthn_anonauthenticator.h>
 #include <mqbcfg_brokerconfig.h>
 #include <mqbcfg_messages.h>
 #include <mqbevt_ackevent.h>
@@ -45,6 +47,7 @@
 #include <bmqp_putmessageiterator.h>
 #include <bmqp_puttester.h>
 #include <bmqt_queueflags.h>
+#include <bmqt_resultcode.h>
 #include <bmqu_memoutstream.h>
 
 #include <bmqio_channel.h>
@@ -67,6 +70,8 @@
 #include <bsl_vector.h>
 #include <bsla_annotations.h>
 #include <bslma_managedptr.h>
+#include <bslma_usesbslmaallocator.h>
+#include <bslmf_nestedtraitdeclaration.h>
 #include <bslmt_timedsemaphore.h>
 
 // TEST DRIVER
@@ -658,19 +663,48 @@ T assertFail()
     return T();
 }
 
-/// Authorizer for testing that allows all
+/// Authorizer for testing that records the actions it is asked about.
 class TestAuthorizer : public mqbi::Authorizer {
   public:
-    TestAuthorizer() {}
+    // DATA
+    bool                        d_allow;
+    bsl::vector<mqbact::Action> d_actions;
 
+    // TRAITS
+    BSLMF_NESTED_TRAIT_DECLARATION(TestAuthorizer, bslma::UsesBslmaAllocator)
+
+    /// @brief Create an authorizer that allows everything.
+    ///
+    /// @param allocator The allocator to use.
+    explicit TestAuthorizer(bslma::Allocator* allocator)
+    : d_allow(true)
+    , d_actions(allocator)
+    {
+        // NOTHING
+    }
+
+    /// @brief Record the `action` and return the configured decision.
     bool
-    authorize(BSLA_UNUSED const mqbact::Action& action,
+    authorize(const mqbact::Action& action,
               BSLA_UNUSED const mqbplug::AuthenticationResult& authnResult)
         BSLS_KEYWORD_OVERRIDE
     {
-        return true;
+        d_actions.push_back(action);
+        return d_allow;
     }
 };
+
+/// @brief Return an authentication result for a test principal.
+///
+/// @param allocator The allocator to use.
+bsl::shared_ptr<mqbplug::AuthenticationResult>
+authnResult(bslma::Allocator* allocator)
+{
+    return bsl::allocate_shared<mqbauthn::AnonAuthenticationResult>(
+        allocator,
+        "testPrincipal",
+        bsl::optional<bsls::Types::Uint64>());
+}
 
 /// The `TestBench` holds system components together.
 class TestBench {
@@ -727,6 +761,7 @@ class TestBench {
            &d_bufferFactory,
            &d_scheduler,
            d_authorizer_sp,
+           authnResult(allocator),
            allocator)
     , d_allocator_p(allocator)
     {
@@ -2379,8 +2414,8 @@ static void test13_queueUriLogInjection()
 // Plan:
 //   Instantiate a testbench and send an openQueue and a closeQueue request
 //   with a URI embedding newlines.  Verify that none of the emitted log
-//   records contains a newline, and that the non-printable characters were
-//   replaced by '?'.
+//   records contains a newline, that the non-printable characters were
+//   replaced by '?', and that the URI is not passed to the authorizer.
 //
 // Testing:
 //   That the queue URI is sanitized before being logged.
@@ -2416,6 +2451,7 @@ static void test13_queueUriLogInjection()
         tb.closeQueue(uri, queueId);
         tb.d_cs.flush();
 
+        BMQTST_ASSERT(tb.d_authorizer_sp->d_actions.empty());
         BMQTST_ASSERT(!observer.records().empty());
 
         bool sawSanitizedUri = false;
@@ -2438,6 +2474,90 @@ static void test13_queueUriLogInjection()
         ball::Severity::e_WARN,
         ball::Severity::e_OFF,
         ball::Severity::e_OFF);
+}
+
+static void test14_openQueueAuthorization()
+// ------------------------------------------------------------------------
+// TESTS OPEN QUEUE AUTHORIZATION
+//
+// Concerns:
+//   - Opening a queue for read and write is checked with the authorizer
+//     as `QueueRead` and `QueueWrite` actions on the queue URI.
+//   - A queue that is not authorized is not opened, and the client gets
+//     an `E_REFUSED` status with a refused open queue result code.
+//
+// Plan:
+//   Open a queue with an authorizer that allows everything, then open
+//   another queue with an authorizer that denies everything.  Check the
+//   actions sent to the authorizer and the responses.
+//
+// Testing:
+//   Open queue authorization.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("TESTS OPEN QUEUE AUTHORIZATION");
+
+    const bsl::string uri1("bmq://my.domain/queue-allowed",
+                           bmqtst::TestHelperUtil::allocator());
+    const bsl::string uri2("bmq://my.domain/queue-denied",
+                           bmqtst::TestHelperUtil::allocator());
+
+    TestBench tb(client(e_FirstHop),
+                 false,  // atMostOnce
+                 bmqtst::TestHelperUtil::allocator());
+
+    bsl::vector<mqbact::Action>& actions = tb.d_authorizer_sp->d_actions;
+
+    tb.openQueue(uri1, 1);
+    tb.d_cs.flush();
+
+    BMQTST_ASSERT_EQ(actions.size(), 2u);
+    BMQTST_ASSERT(actions[0].isQueueReadValue());
+    BMQTST_ASSERT_EQ(actions[0].queueRead().uri(), uri1);
+    BMQTST_ASSERT(actions[1].isQueueWriteValue());
+    BMQTST_ASSERT_EQ(actions[1].queueWrite().uri(), uri1);
+
+    {
+        bmqio::TestChannel::WriteCall writeCall;
+        BMQTST_ASSERT(tb.d_channel_sp->getWriteCall(&writeCall, 0));
+
+        bmqp::Event event(&writeCall.d_blob,
+                          bmqtst::TestHelperUtil::allocator());
+        BMQTST_ASSERT(event.isControlEvent());
+
+        bmqp_ctrlmsg::ControlMessage response(
+            bmqtst::TestHelperUtil::allocator());
+        BMQTST_ASSERT_EQ(0, event.loadControlEvent(&response));
+        BMQTST_ASSERT(response.choice().isOpenQueueResponseValue());
+    }
+
+    actions.clear();
+    tb.d_authorizer_sp->d_allow = false;
+
+    tb.openQueue(uri2, 2);
+    tb.d_cs.flush();
+
+    BMQTST_ASSERT_EQ(actions.size(), 1u);
+    BMQTST_ASSERT(actions[0].isQueueReadValue());
+    BMQTST_ASSERT_EQ(actions[0].queueRead().uri(), uri2);
+
+    {
+        bmqio::TestChannel::WriteCall writeCall;
+        BMQTST_ASSERT(tb.d_channel_sp->getWriteCall(&writeCall, 1));
+
+        bmqp::Event event(&writeCall.d_blob,
+                          bmqtst::TestHelperUtil::allocator());
+        BMQTST_ASSERT(event.isControlEvent());
+
+        bmqp_ctrlmsg::ControlMessage response(
+            bmqtst::TestHelperUtil::allocator());
+        BMQTST_ASSERT_EQ(0, event.loadControlEvent(&response));
+        BMQTST_ASSERT(response.choice().isStatusValue());
+        BMQTST_ASSERT_EQ(response.choice().status().category(),
+                         bmqp_ctrlmsg::StatusCategory::E_REFUSED);
+        BMQTST_ASSERT_EQ(response.choice().status().code(),
+                         bmqt::OpenQueueResult::e_REFUSED);
+    }
 }
 
 static void testN1_ackConfiguration()
@@ -2690,6 +2810,7 @@ int main(int argc, char* argv[])
 
         switch (_testCase) {
         case 0:
+        case 14: test14_openQueueAuthorization(); break;
         case 13: test13_queueUriLogInjection(); break;
         case 12: test12_openQueueDuplicateQueueId(); break;
         case 11: test11_initiateShutdown(); break;
