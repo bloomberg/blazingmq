@@ -34,6 +34,7 @@ from blazingmq.dev.it.fixtures import (
     start_cluster,
     tweak,
 )
+from blazingmq.dev.it.process.admin import AdminClient
 from blazingmq.dev.it.process.rawclient import RawClient
 from blazingmq.schemas.mqbcfg import (
     AuthorizerConfig,
@@ -61,8 +62,32 @@ POLICY_DEFS = {
                 ],
             }
         ]
-    }
+    },
+    "admin_connect_only": {
+        "roles": [
+            {
+                "id": {"name": "anonymous"},
+                "permissions": [
+                    {"action": "connectAdmin"},
+                ],
+            }
+        ]
+    },
+    "admin_full": {
+        "roles": [
+            {
+                "id": {"name": "anonymous"},
+                "permissions": [
+                    {"action": "connectAdmin"},
+                    {"action": "executeAdminCommand"},
+                ],
+            }
+        ]
+    },
 }
+
+HELP_RESPONSE = "This process responds to the following CMD subcommands:"
+NOT_AUTHORIZED_RESPONSE = "Admin command not authorized"
 
 
 @pytest.fixture()
@@ -151,3 +176,49 @@ def test_authorize_deny_unknown_user(
     assert nego_resp["brokerResponse"]["result"]["code"] != 0
 
     client.stop()
+
+
+def connect_admin(cluster: Cluster) -> AdminClient:
+    """Open an admin session to the specified `cluster`."""
+    admin = AdminClient()
+    admin_host, admin_port = cluster.admin_endpoint
+    assert admin_host is not None
+    assert admin_port is not None
+    admin.open_channel(admin_host, admin_port)
+
+    nego_resp = admin.negotiate({"clientType": "E_TCPADMIN"})
+    assert nego_resp["brokerResponse"]["result"]["code"] == 0
+
+    return admin
+
+
+@start_cluster(start=False)
+def test_authorize_admin_command_allowed(
+    policies,
+    single_node: Cluster,
+) -> None:
+    """Test that an admin command allowed by the policy is executed."""
+    configure_cluster_policy(single_node, policies["admin_full"])
+    single_node.start(wait_ready=True)
+
+    admin = connect_admin(single_node)
+    assert HELP_RESPONSE in admin.send_admin("help")
+
+    admin.stop()
+
+
+@start_cluster(start=False)
+def test_authorize_admin_command_denied(
+    policies,
+    single_node: Cluster,
+) -> None:
+    """Test that an admin command not allowed by the policy is not executed,
+    and the admin session stays open."""
+    configure_cluster_policy(single_node, policies["admin_connect_only"])
+    single_node.start(wait_ready=True)
+
+    admin = connect_admin(single_node)
+    assert admin.send_admin("help") == NOT_AUTHORIZED_RESPONSE
+    assert admin.send_admin("help") == NOT_AUTHORIZED_RESPONSE
+
+    admin.stop()
