@@ -26,6 +26,7 @@ This approach tests authorization scenarios without needing external plugins.
 import json
 from pathlib import Path
 
+import blazingmq.dev.it.testconstants as tc
 import pytest
 from blazingmq.dev.configurator.localsite import LocalSite
 from blazingmq.dev.it.fixtures import (
@@ -34,6 +35,7 @@ from blazingmq.dev.it.fixtures import (
     start_cluster,
     tweak,
 )
+from blazingmq.dev.it.process.client import Client
 from blazingmq.dev.it.process.rawclient import RawClient
 from blazingmq.schemas.mqbcfg import (
     AuthorizerConfig,
@@ -61,7 +63,18 @@ POLICY_DEFS = {
                 ],
             }
         ]
-    }
+    },
+    "queue_read_only": {
+        "roles": [
+            {
+                "id": {"name": "anonymous"},
+                "permissions": [
+                    {"action": "connectClient"},
+                    {"action": "queueRead", "resources": [{"id": "*"}]},
+                ],
+            }
+        ]
+    },
 }
 
 
@@ -149,5 +162,31 @@ def test_authorize_deny_unknown_user(
 
     nego_resp = client.negotiate()
     assert nego_resp["brokerResponse"]["result"]["code"] != 0
+
+    client.stop()
+
+
+@start_cluster(start=False)
+def test_authorize_open_queue(
+    policies,
+    single_node: Cluster,
+) -> None:
+    """Test that a queue is opened only with the modes allowed by the
+    policy."""
+    configure_cluster_policy(single_node, policies["queue_read_only"])
+    single_node.start(wait_ready=True)
+
+    client = single_node.nodes()[0].create_client("client")
+    uri_read_write = f"bmq://{tc.DOMAIN_PRIORITY}/{tc.TEST_QUEUE}-read-write"
+
+    client.open(tc.URI_PRIORITY, flags=["read"], succeed=True)
+    assert (
+        client.open(tc.URI_PRIORITY_2, flags=["write,ack"], block=True)
+        == Client.e_REFUSED
+    )
+    assert (
+        client.open(uri_read_write, flags=["read,write"], block=True)
+        == Client.e_REFUSED
+    )
 
     client.stop()
