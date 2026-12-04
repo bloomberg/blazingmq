@@ -422,8 +422,8 @@ void ClusterOrchestrator::onPartitionPrimaryStatusDispatched(
         // for this partition.  Log and move on.
 
         // If same node was chosen as primary again, it must have a higher
-        // leaseId.  We currently don't support bumping up leaseId without
-        // changing the primary.
+        // leaseId ('onPrimaryLeaseIdBelowWriteHeadDispatched' raises the
+        // leaseId of self).
 
         BSLS_ASSERT_SAFE(pinfo.primaryLeaseId() > primaryLeaseId);
 
@@ -2178,6 +2178,112 @@ void ClusterOrchestrator::onPartitionPrimaryStatus(int          partitionId,
             status,
             primaryLeaseId),
         d_cluster_p);
+}
+
+void ClusterOrchestrator::onPrimaryLeaseIdBelowWriteHead(
+    int          partitionId,
+    unsigned int primaryLeaseId,
+    unsigned int writeHeadLeaseId)
+{
+    // executed by *ANY* thread
+
+    BSLS_ASSERT_SAFE(!d_cluster_p->isRaftEnabled());
+
+    dispatcher()->execute(
+        bdlf::BindUtil::bind(
+            &ClusterOrchestrator::onPrimaryLeaseIdBelowWriteHeadDispatched,
+            this,
+            partitionId,
+            primaryLeaseId,
+            writeHeadLeaseId),
+        d_cluster_p);
+}
+
+void ClusterOrchestrator::onPrimaryLeaseIdBelowWriteHeadDispatched(
+    int          partitionId,
+    unsigned int primaryLeaseId,
+    unsigned int writeHeadLeaseId)
+{
+    // executed by the cluster *DISPATCHER* thread
+
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
+    BSLS_ASSERT_SAFE(!d_cluster_p->isRaftEnabled());
+    BSLS_ASSERT_SAFE(primaryLeaseId < writeHeadLeaseId);
+    BSLS_ASSERT_SAFE(0 <= partitionId);
+    BSLS_ASSERT_SAFE(static_cast<size_t>(partitionId) <
+                     clusterState()->partitions().size());
+
+    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
+        d_clusterData_p->membership().selfNodeStatus()) {
+        return;  // RETURN
+    }
+
+    mqbnet::ClusterNode* const selfNode =
+        d_clusterData_p->membership().selfNode();
+    const mqbc::ClusterStatePartitionInfo& pinfo = clusterState()->partition(
+        partitionId);
+
+    if (pinfo.primaryNode() != selfNode ||
+        pinfo.primaryLeaseId() != primaryLeaseId) {
+        // A later assignment replaced the one this primary sync ran for, and
+        // starts its own primary sync.
+        BALL_LOG_WARN << d_clusterData_p->identity().description()
+                      << " Partition [" << partitionId
+                      << "]: ignoring the request for a leaseId above "
+                      << writeHeadLeaseId << " because the assignment "
+                      << "changed. LeaseId in request: " << primaryLeaseId
+                      << ". Current primary: "
+                      << (pinfo.primaryNode()
+                              ? pinfo.primaryNode()->nodeDescription()
+                              : "** null **")
+                      << ", current leaseId: " << pinfo.primaryLeaseId();
+        return;  // RETURN
+    }
+
+    if (!d_clusterData_p->electorInfo().isSelfActiveLeader()) {
+        // Self cannot assign a higher leaseId.  Stop the node.  This is to
+        // avoid self staying a passive primary (on a new leader,
+        // 'ClusterUtil::assignPartitions' keeps an AVAILABLE primary and its
+        // leaseId).
+        BMQTSK_ALARMLOG_ALARM("CLUSTER")
+            << d_clusterData_p->identity().description() << " Partition ["
+            << partitionId << "]: primary sync pulled records with leaseId "
+            << writeHeadLeaseId << ", above the assigned leaseId "
+            << primaryLeaseId << ", and self is not the active leader."
+            << BMQTSK_ALARMLOG_END;
+
+        d_stateManager_mp->setPrimaryStatus(
+            partitionId,
+            bmqp_ctrlmsg::PrimaryStatus::E_PASSIVE);
+
+        mqbu::ExitUtil::terminate(mqbu::ExitCode::e_RECOVERY_FAILURE);  // EXIT
+    }
+
+    // Keep every other assignment, and give self this partition with a leaseId
+    // above the pulled one.  The commit of the advisory starts another primary
+    // sync ('StorageManager::setPrimaryForPartitionDispatched').
+    bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo> partitions;
+    d_stateManager_mp->assignPartitions(&partitions);
+
+    for (size_t i = 0; i < partitions.size(); ++i) {
+        if (partitions[i].partitionId() == partitionId) {
+            BSLS_ASSERT_SAFE(partitions[i].primaryNodeId() ==
+                             selfNode->nodeId());
+            partitions[i].primaryLeaseId() = writeHeadLeaseId + 1;
+        }
+    }
+
+    BALL_LOG_INFO << d_clusterData_p->identity().description()
+                  << " Partition [" << partitionId
+                  << "]: leader (self) raises the leaseId of primary (self) "
+                  << "from " << primaryLeaseId << " to "
+                  << writeHeadLeaseId + 1 << ".";
+
+    d_stateManager_mp->sendClusterState(true,   // sendPartitionPrimaryInfo
+                                        false,  // sendQueuesInfo
+                                        0,
+                                        partitions);
 }
 
 void ClusterOrchestrator::onClusterRaftLeadership(int                 leaderId,

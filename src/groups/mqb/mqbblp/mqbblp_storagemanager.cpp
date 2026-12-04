@@ -431,16 +431,23 @@ void StorageManager::onPartitionPrimarySync(int partitionId, int status)
         pinfo.primary() == d_clusterData_p->membership().selfNode() &&
         fs->writeHeadLeaseId() > pinfo.primaryLeaseId()) {
         // Primary sync pulled records with a leaseId above the leaseId
-        // assigned to self.  Report a failed sync, which stops this node.
-        // This is to avoid writing under a leaseId below records in the
-        // journal ('FileStore::setActivePrimary' refuses the leaseId).
-        BMQTSK_ALARMLOG_ALARM("STORAGE")
-            << d_clusterData_p->identity().description() << " Partition ["
-            << partitionId << "]: primary sync pulled records with leaseId "
-            << fs->writeHeadLeaseId() << ", above the assigned leaseId "
-            << pinfo.primaryLeaseId() << "." << BMQTSK_ALARMLOG_END;
+        // assigned to self.  Ask for a leaseId above the pulled one, and do
+        // not report the sync.  This is to avoid self becoming active primary
+        // under a leaseId below records in the journal
+        // ('FileStore::setActivePrimary' refuses the leaseId).  The new
+        // assignment starts another primary sync.
+        BALL_LOG_WARN << d_clusterData_p->identity().description()
+                      << " Partition [" << partitionId
+                      << "]: primary sync pulled records with leaseId "
+                      << fs->writeHeadLeaseId()
+                      << ", above the assigned leaseId "
+                      << pinfo.primaryLeaseId()
+                      << ". Asking for a higher leaseId.";
 
-        status = -1;
+        d_primaryLeaseIdBelowWriteHeadCb(partitionId,
+                                         pinfo.primaryLeaseId(),
+                                         fs->writeHeadLeaseId());
+        return;  // RETURN
     }
 
     mqbc::StorageUtil::onPartitionPrimarySync(d_fileStores[partitionId].get(),
@@ -1035,16 +1042,17 @@ void StorageManager::processShutdownEventDispatched(int partitionId)
 
 // CREATORS
 StorageManager::StorageManager(
-    const mqbcfg::ClusterDefinition& clusterConfig,
-    mqbi::Cluster*                   cluster,
-    mqbc::ClusterData*               clusterData,
-    mqbc::ClusterState*              clusterState,
-    const RecoveryStatusCb&          recoveryStatusCb,
-    const PartitionPrimaryStatusCb&  partitionPrimaryStatusCb,
-    mqbi::DomainFactory*             domainFactory,
-    mqbi::Dispatcher*                dispatcher,
-    bdlmt::FixedThreadPool*          threadPool,
-    bslma::Allocator*                allocator)
+    const mqbcfg::ClusterDefinition&      clusterConfig,
+    mqbi::Cluster*                        cluster,
+    mqbc::ClusterData*                    clusterData,
+    mqbc::ClusterState*                   clusterState,
+    const RecoveryStatusCb&               recoveryStatusCb,
+    const PartitionPrimaryStatusCb&       partitionPrimaryStatusCb,
+    const PrimaryLeaseIdBelowWriteHeadCb& primaryLeaseIdBelowWriteHeadCb,
+    mqbi::DomainFactory*                  domainFactory,
+    mqbi::Dispatcher*                     dispatcher,
+    bdlmt::FixedThreadPool*               threadPool,
+    bslma::Allocator*                     allocator)
 : mqbc::StorageMonitor(cluster, allocator)
 , d_allocator_p(allocator)
 , d_allocators(d_allocator_p)
@@ -1066,6 +1074,7 @@ StorageManager::StorageManager(
 , d_numPartitionsRecoveredQueues(0)
 , d_recoveryStatusCb(recoveryStatusCb)
 , d_partitionPrimaryStatusCb(partitionPrimaryStatusCb)
+, d_primaryLeaseIdBelowWriteHeadCb(primaryLeaseIdBelowWriteHeadCb)
 , d_storageMonitorEventHandle()
 , d_gcMessagesEventHandle()
 , d_recoveredPrimaryLeaseIds(allocator)
