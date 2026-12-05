@@ -334,9 +334,10 @@ void Authenticator::authenticate(
     // For reauthentication, the principal has to match the principal generated
     // after the initial authentication.
     if (isReauthn) {
-        if (context_sp->authenticationResult() &&
-            result->principal() !=
-                context_sp->authenticationResult()->principal()) {
+        const bsl::shared_ptr<mqbplug::AuthenticationResult> previousResult =
+            context_sp->authenticationResult();
+        if (previousResult &&
+            result->principal() != previousResult->principal()) {
             rc    = rc_AUTHENTICATION_FAILED;
             error = "Principal cannot change during reauthentication";
 

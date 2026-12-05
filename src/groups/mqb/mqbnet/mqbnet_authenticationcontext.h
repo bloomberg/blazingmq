@@ -133,8 +133,8 @@ class AuthenticationContext {
     /// Used to make sure no callback is invoked on a destroyed object.
     bmqu::SharedResource<AuthenticationContext> d_self;
 
-    /// Mutex to protect the state, timeoutHandle, and authentication message
-    /// of this object.
+    /// Mutex protecting `d_state`, `d_timeoutHandle`,
+    /// `d_authenticationResultSp`, and `d_authenticationMessage`.
     mutable bslmt::Mutex d_mutex;
 
     /// The authentication result to be used for authorization.  It is first
@@ -194,8 +194,11 @@ class AuthenticationContext {
     ~AuthenticationContext();
 
     // MANIPULATORS
+
+    /// Set the authentication result to the specified `value`.  This method
+    /// may be called concurrently with `authenticationResult()`.
     void setAuthenticationResult(
-        const bsl::shared_ptr<mqbplug::AuthenticationResult>& value);
+        bsl::shared_ptr<mqbplug::AuthenticationResult> value);
 
     void resetAuthenticationMessage();
 
@@ -253,8 +256,12 @@ class AuthenticationContext {
         bmqp::EncodingType::Enum                   encodingType);
 
     // ACCESSORS
-    const bsl::shared_ptr<mqbplug::AuthenticationResult>&
-                     authenticationResult() const;
+
+    /// Return a shared pointer to the current authentication result.
+    bsl::shared_ptr<mqbplug::AuthenticationResult>
+    authenticationResult() const;
+
+    /// Return a view of the authentication mechanism that was used.
     bsl::string_view mechanism() const;
 
     /// @brief Load the authentication message being processed and the

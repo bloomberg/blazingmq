@@ -22,13 +22,19 @@
 #include <bmqu_memoutstream.h>
 #include <bmqu_time.h>
 
+// MQB
+#include <mqbplug_authenticator.h>
+
 // BDE
 #include <ball_severity.h>
 #include <bdlf_bind.h>
 #include <bdlmt_eventscheduler.h>
 #include <bsl_memory.h>
 #include <bsl_optional.h>
+#include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bslma_allocator.h>
+#include <bslmt_threadutil.h>
 #include <bsls_systemclocktype.h>
 #include <bsls_timeinterval.h>
 #include <bsls_types.h>
@@ -118,6 +124,45 @@ struct TestBench {
             state);
     }
 };
+
+/// Authentication result for testing, with the principal it is created with
+class TestAuthenticationResult : public mqbplug::AuthenticationResult {
+  private:
+    bsl::string                        d_principal;
+    bsl::optional<bsls::Types::Uint64> d_lifetimeMs;
+
+  public:
+    TestAuthenticationResult(bsl::string_view  principal,
+                             bslma::Allocator* allocator)
+    : d_principal(principal, allocator)
+    , d_lifetimeMs()
+    {
+    }
+
+    bsl::string_view principal() const BSLS_KEYWORD_OVERRIDE
+    {
+        return d_principal;
+    }
+
+    const bsl::optional<bsls::Types::Uint64>&
+    lifetimeMs() const BSLS_KEYWORD_OVERRIDE
+    {
+        return d_lifetimeMs;
+    }
+};
+
+/// Alternately set the specified `first` and `second` results on the
+/// specified `context`, the specified `count` times.
+void alternateResults(
+    mqbnet::AuthenticationContext*                        context,
+    const bsl::shared_ptr<mqbplug::AuthenticationResult>& first,
+    const bsl::shared_ptr<mqbplug::AuthenticationResult>& second,
+    int                                                   count)
+{
+    for (int i = 0; i < count; ++i) {
+        context->setAuthenticationResult(i % 2 ? second : first);
+    }
+}
 
 }  // close unnamed namespace
 
@@ -556,6 +601,94 @@ static void test8_loadAuthenticationMessage()
     BMQTST_ASSERT_EQ(untouchedEncoding, bmqp::EncodingType::e_UNKNOWN);
 }
 
+static void test9_authenticationResultReplacement()
+// ------------------------------------------------------------------------
+// AUTHENTICATION RESULT REPLACEMENT
+//
+// Concerns:
+//   - `authenticationResult()` returns the latest result set.
+//   - A result obtained before a replacement remains valid and unchanged.
+//
+// Plan:
+//   Set a result, keep it, replace it, and check both.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("AUTHENTICATION RESULT REPLACEMENT");
+
+    bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+    TestBench         tb(alloc);
+
+    bsl::shared_ptr<mqbnet::AuthenticationContext> ctx = tb.createContext();
+    BMQTST_ASSERT(!ctx->authenticationResult());
+
+    ctx->setAuthenticationResult(
+        bsl::allocate_shared<TestAuthenticationResult>(alloc, "first", alloc));
+    const bsl::shared_ptr<mqbplug::AuthenticationResult> kept =
+        ctx->authenticationResult();
+    BMQTST_ASSERT(kept);
+    BMQTST_ASSERT_EQ(kept->principal(), "first");
+
+    ctx->setAuthenticationResult(
+        bsl::allocate_shared<TestAuthenticationResult>(alloc,
+                                                       "second",
+                                                       alloc));
+    BMQTST_ASSERT_EQ(ctx->authenticationResult()->principal(), "second");
+    BMQTST_ASSERT_EQ(kept->principal(), "first");
+
+    ctx->close();
+}
+
+static void test10_concurrentResultAccess()
+// ------------------------------------------------------------------------
+// CONCURRENT RESULT ACCESS
+//
+// Concerns:
+//   - The result can be read while another thread replaces it, as when a
+//     session authorizes a request during reauthentication.
+//
+// Plan:
+//   Replace the result repeatedly on one thread while reading it on
+//   another, checking every read returns one of the results set.  Running
+//   under ThreadSanitizer additionally verifies there is no data race.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("CONCURRENT RESULT ACCESS");
+
+    bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+    TestBench         tb(alloc);
+
+    const int k_NUM_ITERATIONS = 20000;
+
+    bsl::shared_ptr<mqbnet::AuthenticationContext> ctx = tb.createContext();
+    const bsl::shared_ptr<mqbplug::AuthenticationResult> first =
+        bsl::allocate_shared<TestAuthenticationResult>(alloc, "first", alloc);
+    const bsl::shared_ptr<mqbplug::AuthenticationResult> second =
+        bsl::allocate_shared<TestAuthenticationResult>(alloc, "second", alloc);
+    ctx->setAuthenticationResult(first);
+
+    bslmt::ThreadUtil::Handle writer;
+
+    int rc = bslmt::ThreadUtil::createWithAllocator(
+        &writer,
+        bdlf::BindUtil::bindS(alloc,
+                              &alternateResults,
+                              ctx.get(),
+                              first,
+                              second,
+                              k_NUM_ITERATIONS),
+        alloc);
+    BMQTST_ASSERT_EQ(rc, 0);
+
+    for (int i = 0; i < k_NUM_ITERATIONS; ++i) {
+        const bsl::shared_ptr<mqbplug::AuthenticationResult> result =
+            ctx->authenticationResult();
+        BMQTST_ASSERT(result == first || result == second);
+    }
+
+    bslmt::ThreadUtil::join(writer);
+    ctx->close();
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -569,6 +702,8 @@ int main(int argc, char* argv[])
 
         switch (_testCase) {
         case 0:
+        case 10: test10_concurrentResultAccess(); break;
+        case 9: test9_authenticationResultReplacement(); break;
         case 8: test8_loadAuthenticationMessage(); break;
         case 7: test7_contextDestroyedBeforeTimeout(); break;
         case 6: test6_onCloseBeforeTimeout(); break;

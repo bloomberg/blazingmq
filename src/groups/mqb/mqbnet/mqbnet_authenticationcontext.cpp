@@ -129,9 +129,12 @@ AuthenticationContext::~AuthenticationContext()
 }
 
 void AuthenticationContext::setAuthenticationResult(
-    const bsl::shared_ptr<mqbplug::AuthenticationResult>& value)
+    bsl::shared_ptr<mqbplug::AuthenticationResult> value)
 {
-    d_authenticationResultSp = value;
+    bslmt::LockGuard<bslmt::Mutex> guard(&d_mutex);  // LOCKED
+
+    // `value` now holds the previous result, released after unlocking.
+    d_authenticationResultSp.swap(value);
 }
 
 void AuthenticationContext::resetAuthenticationMessage()
@@ -268,9 +271,11 @@ bool AuthenticationContext::tryStartReauthentication(
     return true;
 }
 
-const bsl::shared_ptr<mqbplug::AuthenticationResult>&
+bsl::shared_ptr<mqbplug::AuthenticationResult>
 AuthenticationContext::authenticationResult() const
 {
+    bslmt::LockGuard<bslmt::Mutex> guard(&d_mutex);  // LOCKED
+
     return d_authenticationResultSp;
 }
 

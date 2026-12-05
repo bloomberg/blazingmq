@@ -791,10 +791,10 @@ bool SessionNegotiator::authorizeIncomingConnection(
     const NegotiationContextSp& negotiationContext =
         context_p->negotiationContext();
 
-    BSLS_ASSERT(context_p->authenticationContext() &&
-                context_p->authenticationContext()->authenticationResult());
-    const mqbplug::AuthenticationResult& authnResult =
-        *context_p->authenticationContext()->authenticationResult();
+    BSLS_ASSERT(context_p->authenticationContext());
+    const bsl::shared_ptr<mqbplug::AuthenticationResult> authnResult =
+        context_p->authenticationContext()->authenticationResult();
+    BSLS_ASSERT(authnResult);
 
     mqbact::Action action;
     switch (negotiationContext->connectionType()) {
@@ -827,7 +827,7 @@ bool SessionNegotiator::authorizeIncomingConnection(
     }
     }
 
-    if (!d_authorizer_sp->authorize(action, authnResult)) {
+    if (!d_authorizer_sp->authorize(action, *authnResult)) {
         errorDescription << "Connection not authorized";
         return false;  // RETURN
     }
