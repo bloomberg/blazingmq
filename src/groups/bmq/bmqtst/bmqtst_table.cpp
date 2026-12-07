@@ -51,8 +51,7 @@ Table::ColumnView Table::column(bsl::string_view columnTitle)
     if (d_views.find(str) == d_views.end()) {
         d_columns.resize(d_columns.size() + 1);
         d_columns.back().push_back(str);
-        d_views.insert(
-            bsl::make_pair(str, ColumnView(*this, d_columns.size() - 1)));
+        d_views.emplace(str, ColumnView(*this, d_columns.size() - 1));
     }
     return d_views.find(str)->second;
 }
