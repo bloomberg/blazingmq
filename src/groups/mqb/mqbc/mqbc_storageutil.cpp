@@ -1393,7 +1393,6 @@ int StorageUtil::assignPartitionDispatcherThreads(
         int                   processorId = i % numProcessors;
         mqbs::DataStoreConfig dsCfg;
         dsCfg.setScheduler(&clusterData->scheduler())
-            .setBufferFactory(&clusterData->bufferFactory())
             .setPreallocate(config.preallocate())
             .setPrefaultPages(config.prefaultPages())
             .setLocation(config.location())

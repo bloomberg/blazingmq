@@ -996,7 +996,6 @@ struct TestHelper {
 
         mqbs::DataStoreConfig dsCfg;
         dsCfg.setScheduler(&d_cluster_mp->_scheduler())
-            .setBufferFactory(&d_cluster_mp->_clusterData()->bufferFactory())
             .setPreallocate(partitionCfg.preallocate())
             .setPrefaultPages(partitionCfg.prefaultPages())
             .setLocation(partitionCfg.location())
