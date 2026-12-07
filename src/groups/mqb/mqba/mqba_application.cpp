@@ -433,7 +433,6 @@ int Application::start(bsl::ostream& errorDescription)
     // Start the DomainManager
     d_domainManager_mp.load(new (*d_allocator_p) DomainManager(
                                 d_configProvider_mp.get(),
-                                &d_bufferFactory,
                                 d_clusterCatalog_mp.get(),
                                 d_dispatcher_mp.get(),
                                 d_statController_mp->domainsStatContext(),

@@ -37,7 +37,6 @@
 #include <bmqt_uri.h>
 
 // BDE
-#include <bdlbb_blob.h>
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
@@ -148,9 +147,6 @@ class Domain BSLS_KEYWORD_FINAL : public mqbi::Domain {
     /// Dispatcher to use.
     mqbi::Dispatcher* d_dispatcher_p;
 
-    /// Blob buffer factory to use.
-    bdlbb::BlobBufferFactory* d_blobBufferFactory_p;
-
     /// Stat context dedicated to this domain, to use as the parent stat
     /// context for any domain in this domain.
     bmqst::StatContext* d_domainsStatContext_p;
@@ -237,7 +233,6 @@ class Domain BSLS_KEYWORD_FINAL : public mqbi::Domain {
     ///
     /// @param name The name of this domain.
     /// @param dispatcher The dispatcher to use.
-    /// @param blobBufferFactory The blob buffer factory to use.
     /// @param cluster The cluster this domain belongs to.
     /// @param domainsStatContext The root stat context of all domains,
     ///                           under which this domain registers its own
@@ -247,7 +242,6 @@ class Domain BSLS_KEYWORD_FINAL : public mqbi::Domain {
     /// @param allocator The allocator to use.
     explicit Domain(bsl::string_view                       name,
                     mqbi::Dispatcher*                      dispatcher,
-                    bdlbb::BlobBufferFactory*              blobBufferFactory,
                     const bsl::shared_ptr<mqbi::Cluster>&  cluster,
                     bmqst::StatContext*                    domainsStatContext,
                     bslma::ManagedPtr<bmqst::StatContext>& queuesStatContext,

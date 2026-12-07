@@ -292,7 +292,6 @@ void Domain::onOpenQueueResponse(
 
 Domain::Domain(bsl::string_view                       name,
                mqbi::Dispatcher*                      dispatcher,
-               bdlbb::BlobBufferFactory*              blobBufferFactory,
                const bsl::shared_ptr<mqbi::Cluster>&  cluster,
                bmqst::StatContext*                    domainsStatContext,
                bslma::ManagedPtr<bmqst::StatContext>& queuesStatContext,
@@ -304,7 +303,6 @@ Domain::Domain(bsl::string_view                       name,
 , d_configLock()
 , d_cluster_sp(cluster)
 , d_dispatcher_p(dispatcher)
-, d_blobBufferFactory_p(blobBufferFactory)
 , d_domainsStatContext_p(domainsStatContext)
 , d_queuesStatContext_mp(queuesStatContext)
 , d_capacityMeter(bsl::string("domain [bmq://", d_allocator_p) + d_name + "]",
