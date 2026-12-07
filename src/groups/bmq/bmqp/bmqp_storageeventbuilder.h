@@ -41,10 +41,8 @@
 /// Usage
 ///-----
 //..
-//  bdlbb::PooledBlobBufferFactory   bufferFactory(1024, s_allocator_p);
-//  bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-//        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, s_allocator_p));
-//  bmqp::StorageEventBuilder builder(blobSpPool.get(), d_allocator_p);
+//  bmqp::BlobPool            blobPool(1024, s_allocator_p);
+//  bmqp::StorageEventBuilder builder(blobPool.blobSpPool(), d_allocator_p);
 //
 //  // Append multiple messages
 //  builder.packMessage(...);
