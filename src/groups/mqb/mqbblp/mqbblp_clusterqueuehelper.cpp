@@ -841,6 +841,27 @@ void ClusterQueueHelper::processQueueUnassignmentRequest(
         return;  // RETURN
     }
 
+    if (d_cluster_p->isRaftEnabled() &&
+        d_clusterState_p->availability().appliedLeaseId(
+            qinfo->partitionId()) != leaseId) {
+        // The leaseId this node applied from the CSL differs from the term
+        // this node's partition Raft reported.  This is to avoid accepting a
+        // request made under a leaseId that a 'PartitionPrimaryAdvisory'
+        // already superseded in the CSL.
+        BMQ_LOGTHROTTLE_INFO
+            << d_cluster_p->description() << ": refusing to unassign queue ["
+            << uri << "] requested by " << requester->nodeDescription()
+            << "; partition " << qinfo->partitionId() << " is at leaseId "
+            << leaseId << ", leaseId applied from the CSL "
+            << d_clusterState_p->availability().appliedLeaseId(
+                   qinfo->partitionId());
+        status.category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;
+        status.code()     = mqbi::ClusterErrorCode::e_SOURCE_NOT_PRIMARY;
+        status.message()  = "Stale primary leaseId";
+        d_clusterData_p->messageTransmitter().sendMessage(response, requester);
+        return;  // RETURN
+    }
+
     if (qinfo->isUnassigning(electorTerm())) {
         // An unassignment is already in flight this term; it may still commit.
         // (A marker from an earlier term did not commit, so fall through and
@@ -1562,6 +1583,15 @@ void ClusterQueueHelper::processOpenQueueRequest(
         // request now would write under a queueKey the advisory is about to
         // remove, so park it.  'openQueue' asks for a reassignment that brings
         // the queue back and drains the parked requests.
+        context->queueContext()->d_liveQInfo.d_pending.push_back(context);
+        return;  // RETURN
+    }
+    if (d_cluster_p->isRaftEnabled() &&
+        !d_clusterData_p->electorInfo().hasActiveLeader()) {
+        // Park until this node applies the CSL leader's 'LeaderAdvisory'.
+        // This is to avoid serving the queue while an unassignment proposed
+        // in an earlier CSL term can still commit with that advisory.
+        // 'onClusterLeader' processes the parked requests ('restoreState').
         context->queueContext()->d_liveQInfo.d_pending.push_back(context);
         return;  // RETURN
     }
@@ -6790,6 +6820,16 @@ int ClusterQueueHelper::gcExpiredQueues(bool               immediate,
         const mqbu::StorageKey keyCopy        = queueContextSp->key();
 
         BSLS_ASSERT_SAFE(qit != d_queues.end());
+
+        if (d_cluster_p->isRaftEnabled() &&
+            d_clusterState_p->availability().appliedLeaseId(pid) !=
+                d_clusterState_p->partition(pid).primaryLeaseId()) {
+            // The leaseId this node applied from the CSL differs from the
+            // term this node's partition Raft reported.  Skip the queue, as
+            // 'processQueueUnassignmentRequest' does.  GC retries the queue
+            // later.
+            continue;  // CONTINUE
+        }
 
         BMQ_LOGTHROTTLE_INFO << d_cluster_p->description()
                              << ": Garbage-collecting queue [" << uriCopy

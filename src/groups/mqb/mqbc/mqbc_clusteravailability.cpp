@@ -13,14 +13,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// mqbraft_clusteravailability.cpp -*-C++-*-
-#include <mqbraft_clusteravailability.h>
+// mqbc_clusteravailability.cpp -*-C++-*-
+#include <mqbc_clusteravailability.h>
 
 // BDE
 #include <bsls_assert.h>
 
 namespace BloombergLP {
-namespace mqbraft {
+namespace mqbc {
 
 // -------------------------------------------
 // struct ClusterAvailability::PartitionState
@@ -28,6 +28,7 @@ namespace mqbraft {
 
 ClusterAvailability::PartitionState::PartitionState()
 : d_leaseId(0)
+, d_appliedLeaseId(0)
 , d_hasPrimary(false)
 , d_isSelfPrimary(false)
 , d_isActive(false)
@@ -54,6 +55,9 @@ bool ClusterAvailability::PartitionState::activate(int  partitionId,
     else if (!isCslCaughtUp) {
         waitReason = "CSL not caught up";
     }
+    else if (d_appliedLeaseId != d_leaseId) {
+        waitReason = "leaseId not applied";
+    }
     else if (d_isSelfPrimary && d_syncPointLeaseId != d_leaseId) {
         waitReason = "sync point not applied";
     }
@@ -62,6 +66,7 @@ bool ClusterAvailability::PartitionState::activate(int  partitionId,
         BALL_LOG_INFO << "Partition " << partitionId
                       << " not activated: " << waitReason
                       << " (primaryLeaseId=" << (d_hasPrimary ? d_leaseId : 0)
+                      << ", appliedLeaseId=" << d_appliedLeaseId
                       << ", syncPointLeaseId=" << d_syncPointLeaseId << ")";
         return false;  // RETURN
     }
@@ -105,24 +110,30 @@ void ClusterAvailability::updateAvailability()
 }
 
 // CREATORS
-ClusterAvailability::ClusterAvailability(int                numPartitions,
-                                         const ActivateCb&  activateCb,
-                                         const AvailableCb& availableCb,
-                                         bslma::Allocator*  allocator)
+ClusterAvailability::ClusterAvailability(int               numPartitions,
+                                         bslma::Allocator* allocator)
 : d_partitions(numPartitions, PartitionState(), allocator)
-, d_activateCb(bsl::allocator_arg, allocator, activateCb)
-, d_availableCb(bsl::allocator_arg, allocator, availableCb)
+, d_activateCb(bsl::allocator_arg, allocator)
+, d_availableCb(bsl::allocator_arg, allocator)
 , d_hasCslLeader(false)
 , d_cslTerm(0)
 , d_activeTerm(0)
 , d_isAvailable(false)
 {
     BSLS_ASSERT_SAFE(0 <= numPartitions);
-    BSLS_ASSERT_SAFE(activateCb);
-    BSLS_ASSERT_SAFE(availableCb);
 }
 
 // MANIPULATORS
+void ClusterAvailability::setCallbacks(const ActivateCb&  activateCb,
+                                       const AvailableCb& availableCb)
+{
+    BSLS_ASSERT_SAFE(activateCb);
+    BSLS_ASSERT_SAFE(availableCb);
+
+    d_activateCb  = activateCb;
+    d_availableCb = availableCb;
+}
+
 void ClusterAvailability::onCslLeader(bool hasLeader, bsls::Types::Uint64 term)
 {
     d_hasCslLeader = hasLeader;
@@ -164,6 +175,32 @@ void ClusterAvailability::onPartitionNoPrimary(int partitionId)
     state.d_hasPrimary    = false;
     state.d_isSelfPrimary = false;
     state.d_isActive      = false;
+}
+
+void ClusterAvailability::onLeaseIdApplied(int          partitionId,
+                                           unsigned int leaseId)
+{
+    BSLS_ASSERT_SAFE(0 <= partitionId &&
+                     partitionId < static_cast<int>(d_partitions.size()));
+
+    setAppliedLeaseId(partitionId, leaseId);
+
+    evaluatePartition(partitionId);
+}
+
+void ClusterAvailability::setAppliedLeaseId(int          partitionId,
+                                            unsigned int leaseId)
+{
+    BSLS_ASSERT_SAFE(0 <= partitionId &&
+                     partitionId < static_cast<int>(d_partitions.size()));
+
+    PartitionState& state = d_partitions[partitionId];
+    // Ignore a lower leaseId: a CSL leader whose partition Raft was behind
+    // proposed it.  This is to avoid lowering the leaseId applied from the
+    // CSL.
+    if (leaseId > state.d_appliedLeaseId) {
+        state.d_appliedLeaseId = leaseId;
+    }
 }
 
 void ClusterAvailability::onSyncPointApplied(int          partitionId,
@@ -226,6 +263,22 @@ bool ClusterAvailability::isActive(int partitionId) const
                      partitionId < static_cast<int>(d_partitions.size()));
 
     return d_partitions[partitionId].d_isActive;
+}
+
+unsigned int ClusterAvailability::leaseId(int partitionId) const
+{
+    BSLS_ASSERT_SAFE(0 <= partitionId &&
+                     partitionId < static_cast<int>(d_partitions.size()));
+
+    return d_partitions[partitionId].d_leaseId;
+}
+
+unsigned int ClusterAvailability::appliedLeaseId(int partitionId) const
+{
+    BSLS_ASSERT_SAFE(0 <= partitionId &&
+                     partitionId < static_cast<int>(d_partitions.size()));
+
+    return d_partitions[partitionId].d_appliedLeaseId;
 }
 
 }  // close package namespace

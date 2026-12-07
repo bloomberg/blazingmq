@@ -13,14 +13,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// mqbraft_clusteravailability.h -*-C++-*-
-#ifndef INCLUDED_MQBRAFT_CLUSTERAVAILABILITY
-#define INCLUDED_MQBRAFT_CLUSTERAVAILABILITY
+// mqbc_clusteravailability.h -*-C++-*-
+#ifndef INCLUDED_MQBC_CLUSTERAVAILABILITY
+#define INCLUDED_MQBC_CLUSTERAVAILABILITY
 
 //@PURPOSE: Decide when a Raft cluster node and its partitions become active.
 //
 //@CLASSES:
-//  mqbraft::ClusterAvailability: availability decisions of a Raft node.
+//  mqbc::ClusterAvailability: availability decisions of a Raft node.
 //
 //@DESCRIPTION: This component records, from events that 'ClusterOrchestrator'
 // reports:
@@ -30,6 +30,7 @@
 //:   which makes the CSL state caught up;
 //: o for each partition, the primary and the primary's leaseId (the
 //:   partition's Raft term);
+//: o for each partition, the leaseId applied from the CSL;
 //: o for each partition, whether self has applied the first sync point of
 //:   the primary's leaseId, which makes the partition caught up;
 //: o for each partition, whether self, after losing primaryship, has
@@ -61,7 +62,7 @@
 #include <bsls_types.h>
 
 namespace BloombergLP {
-namespace mqbraft {
+namespace mqbc {
 
 // =========================
 // class ClusterAvailability
@@ -82,13 +83,16 @@ class ClusterAvailability {
 
   private:
     // CLASS-SCOPE CATEGORY
-    BALL_LOG_SET_CLASS_CATEGORY("MQBRAFT.CLUSTERAVAILABILITY");
+    BALL_LOG_SET_CLASS_CATEGORY("MQBC.CLUSTERAVAILABILITY");
 
     // PRIVATE TYPES
     struct PartitionState {
         /// LeaseId of the primary; 0 if the partition has never had a
         /// primary.
         unsigned int d_leaseId;
+
+        /// LeaseId applied from the CSL for the partition; 0 if none.
+        unsigned int d_appliedLeaseId;
 
         /// `true` if the partition has a primary.
         bool d_hasPrimary;
@@ -160,15 +164,17 @@ class ClusterAvailability {
 
     // CREATORS
 
-    /// Create an object for the specified `numPartitions`, calling the
-    /// specified `activateCb` and `availableCb`, using the optionally
-    /// specified `allocator`.
-    ClusterAvailability(int                numPartitions,
-                        const ActivateCb&  activateCb,
-                        const AvailableCb& availableCb,
-                        bslma::Allocator*  allocator = 0);
+    /// Create an object for the specified `numPartitions`, using the
+    /// optionally specified `allocator`.  The callbacks are set by
+    /// `setCallbacks`, before the first event.
+    explicit ClusterAvailability(int               numPartitions,
+                                 bslma::Allocator* allocator = 0);
 
     // MANIPULATORS
+
+    /// Set the callbacks to the specified `activateCb` and `availableCb`.
+    void setCallbacks(const ActivateCb& activateCb,
+                      const AvailableCb& availableCb);
 
     /// Record the CSL leader and the CSL term: the specified `hasLeader`
     /// tells whether the CSL has a leader, and the specified `term` is the
@@ -196,6 +202,16 @@ class ClusterAvailability {
     /// Record that the specified `partitionId` has no primary.  The
     /// partition is not active.
     void onPartitionNoPrimary(int partitionId);
+
+    /// Record the specified `leaseId` applied from the CSL for the specified
+    /// `partitionId` (`setAppliedLeaseId`).  Then evaluate the partition
+    /// (`evaluate`).
+    void onLeaseIdApplied(int partitionId, unsigned int leaseId);
+
+    /// Record the specified `leaseId` applied from the CSL for the specified
+    /// `partitionId`, unless `leaseId` is lower than the leaseId applied
+    /// before.  Do not evaluate the partition.
+    void setAppliedLeaseId(int partitionId, unsigned int leaseId);
 
     /// Record that self has applied the first sync point of the specified
     /// `leaseId` on the specified `partitionId`.  Then evaluate the partition
@@ -227,7 +243,13 @@ class ClusterAvailability {
     /// 2. the CSL state is caught up.  This is to avoid serving queue
     ///    reopens against a partly applied cluster state (creating
     ///    conflicting queue and app keys);
-    /// 3. if self is the primary, self has applied the first sync point of
+    /// 3. self has applied the primary's leaseId from the CSL
+    ///    (`onLeaseIdApplied`).  This is to avoid conforming and serving the
+    ///    partition before self has applied the CSL entries proposed ahead of
+    ///    the `PartitionPrimaryAdvisory` carrying that leaseId (a queue
+    ///    unassignment requested under the prior leaseId, or a queue
+    ///    assignment whose storage the prior primary created);
+    /// 4. if self is the primary, self has applied the first sync point of
     ///    the primary's leaseId.  This is to avoid serving reopens before
     ///    self has applied the entries inherited from the prior term.
     void evaluate();
@@ -240,6 +262,14 @@ class ClusterAvailability {
 
     /// Return `true` if the specified `partitionId` is active.
     bool isActive(int partitionId) const;
+
+    /// Return the leaseId of the last `onPartitionPrimary` for the specified
+    /// `partitionId`, or 0 if there was none.
+    unsigned int leaseId(int partitionId) const;
+
+    /// Return the highest leaseId applied from the CSL for the specified
+    /// `partitionId` (`setAppliedLeaseId`), or 0 if there was none.
+    unsigned int appliedLeaseId(int partitionId) const;
 };
 
 }  // close package namespace

@@ -25,6 +25,7 @@
 /// observers, implementing the @bbref{mqbblp::ClusterStateObserver} interface.
 
 // MQB
+#include <mqbc_clusteravailability.h>
 #include <mqbc_clusternodesession.h>
 #include <mqbi_cluster.h>
 #include <mqbi_clusterstatemanager.h>
@@ -595,6 +596,9 @@ class ClusterState {
     /// TODO (FSM); remove after switching to FSM
     Assignments d_doubleAssignments;
 
+    /// Availability decisions of a Raft node.  Raft mode only.
+    ClusterAvailability d_availability;
+
   public:
     // TRAITS
     BSLMF_NESTED_TRAIT_DECLARATION(ClusterState, bslma::UsesBslmaAllocator)
@@ -614,6 +618,10 @@ class ClusterState {
 
     /// Get a modifiable reference to this object's cluster.
     mqbi::Cluster* cluster();
+
+    /// Get a modifiable reference to this object's availability decisions.
+    /// Raft mode only.
+    ClusterAvailability& availability();
 
     /// Get a modifiable reference to this object's domain states.
     DomainStates& domainStates();
@@ -1076,6 +1084,7 @@ inline ClusterState::ClusterState(mqbi::Cluster*    cluster,
 , d_gatePrimary(partitionsCount, allocator)
 , d_partitionIdExtractor(allocator)
 , d_doubleAssignments(allocator)
+, d_availability(partitionsCount, allocator)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_cluster_p);
@@ -1094,6 +1103,11 @@ inline ClusterState::ClusterState(mqbi::Cluster*    cluster,
 inline mqbi::Cluster* ClusterState::cluster()
 {
     return d_cluster_p;
+}
+
+inline ClusterAvailability& ClusterState::availability()
+{
+    return d_availability;
 }
 
 inline ClusterState::DomainStates& ClusterState::domainStates()
