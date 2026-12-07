@@ -2191,15 +2191,18 @@ void RootQueueEngine::afterAppIdUnregistered(
         Apps::iterator iter = d_apps.find(appId);
         BSLS_ASSERT_SAFE(iter != d_apps.end());
 
-        BSLS_ASSERT_SAFE(iter->second->isAuthorized());
+        // The App is not authorized while the partition Raft has not
+        // committed the QueueOp adding the App ('registerStorage').  The
+        // sub-stream exists only while the App is authorized.
+        if (iter->second->isAuthorized()) {
+            // we still keep the app but invalidate the authorization
+            iter->second->unauthorize();
 
-        // we still keep the app but invalidate the authorization
-        iter->second->unauthorize();
+            d_consumptionMonitor.unregisterSubStream(appId);
+        }
 
         // There is no need to purge the storage.  'removeVirtualStorage' will
         // do that.
-
-        d_consumptionMonitor.unregisterSubStream(appId);
     }
 
     d_queueState_p->storageManager()->updateQueuePrimary(
@@ -2285,8 +2288,15 @@ void RootQueueEngine::unregisterStorage(
         return;  // RETURN
     }
 
-    // we still keep the app but invalidate the authorization
-    iter->second->unauthorize();
+    // The App is not authorized if 'afterAppIdUnregistered' unauthorized the
+    // App when the removal was proposed.  The sub-stream exists only while
+    // the App is authorized.
+    if (iter->second->isAuthorized()) {
+        // we still keep the app but invalidate the authorization
+        iter->second->unauthorize();
+
+        d_consumptionMonitor.unregisterSubStream(appId);
+    }
 }
 
 void RootQueueEngine::evaluateAppSubscriptions(

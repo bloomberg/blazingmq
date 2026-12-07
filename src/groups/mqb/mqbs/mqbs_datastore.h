@@ -734,6 +734,11 @@ class StorageMonitor {
 
     virtual StorageSp find(const bmqt::Uri& queueUri) = 0;
 
+    /// Return the storage of the queue having the specified `queueUri` on
+    /// the specified `partitionId`, or an empty pointer if there is none.
+    virtual StorageSp find(const bmqt::Uri& queueUri,
+                           int              partitionId) const = 0;
+
     virtual void loadAllStorages(bsl::vector<StorageSp>* result,
                                  int                     partitionId) = 0;
 
