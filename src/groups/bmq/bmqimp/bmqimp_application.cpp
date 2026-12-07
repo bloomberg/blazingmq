@@ -318,7 +318,7 @@ void Application::readCb(
         return;  // RETURN
     }
 
-    const bsl::shared_ptr<bdlbb::Blob> readBlob = d_blobSpPool_sp->getObject();
+    const bsl::shared_ptr<bdlbb::Blob> readBlob = d_blobPool.getBlob();
 
     const int rc = bmqio::ChannelUtil::handleRead(readBlob.get(),
                                                   numNeeded,
@@ -723,17 +723,13 @@ Application::Application(
 , d_sessionOptions(sessionOptions, &d_allocator)
 , d_channelsTable(&d_allocator)
 , d_channelsTip(&d_allocator)
-, d_blobBufferFactory(sessionOptions.blobBufferSize(),
-                      d_allocators.get("BlobBufferFactory"))
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(&d_blobBufferFactory,
-                                         d_allocators.get("BlobSpPool")))
+, d_blobPool(sessionOptions.blobBufferSize(), d_allocators.get("BlobPool"))
 , d_scheduler(bsls::SystemClockType::e_MONOTONIC, &d_allocator)
 , d_channelFactoryPipeline_mp(makeChannelFactoryPipeline(
       &d_allocator,
-      &d_blobBufferFactory,
+      d_blobPool.bufferFactory(),
       &d_scheduler,
-      d_blobSpPool_sp.get(),
+      d_blobPool.blobSpPool(),
       sessionOptions,
       bdlf::BindUtil::bind(&Application::channelStatContextCreator,
                            this,
@@ -742,8 +738,8 @@ Application::Application(
       negotiationMessage))
 , d_connectHandle_mp()
 , d_brokerSession(&d_scheduler,
-                  &d_blobBufferFactory,
-                  d_blobSpPool_sp.get(),
+                  d_blobPool.bufferFactory(),
+                  d_blobPool.blobSpPool(),
                   d_sessionOptions,
                   eventHandlerCB,
                   bdlf::MemFnUtil::memFn(&Application::stateCb, this),

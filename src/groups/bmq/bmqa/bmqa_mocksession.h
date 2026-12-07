@@ -563,7 +563,6 @@
 #include <ball_log.h>
 #include <bdlb_variant.h>
 #include <bdlbb_blob.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlcc_sharedobjectpool.h>
 #include <bsl_cstddef.h>
 #include <bsl_deque.h>
@@ -595,6 +594,9 @@ class MessageCorrelationIdContainer;
 }
 namespace bmqimp {
 struct Stat;
+}
+namespace bmqp {
+class BlobPool;
 }
 namespace bmqst {
 class StatContext;
@@ -866,16 +868,6 @@ class MockSession : public AbstractSession {
 
     // PRIVATE TYPES
 
-    /// Pool of shared pointers to Blobs
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
-
-    /// Shared pointer to a pool of shared pointers to Blobs
-    typedef bsl::shared_ptr<BlobSpPool> BlobSpPoolSp;
-
     /// Aligned buffer holding the two key hash map
     typedef bsls::AlignedBuffer<k_MAX_SIZEOF_BMQC_TWOKEYHASHMAP>
         TwoKeyHashMapBuffer;
@@ -1085,11 +1077,8 @@ class MockSession : public AbstractSession {
 
     // DATA
 
-    /// Buffer factory used to build Blobs with `d_blobSpPool`
-    bdlbb::PooledBlobBufferFactory d_blobBufferFactory;
-
-    /// Shared pointer to the pool of shared pointers to blobs
-    BlobSpPoolSp d_blobSpPool_sp;
+    /// Pool of blobs and blob buffers.
+    bsl::shared_ptr<bmqp::BlobPool> d_blobPool_sp;
 
     /// Event handler (set only in asynchronous mode)
     bslma::ManagedPtr<SessionEventHandler> d_eventHandler_mp;

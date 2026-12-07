@@ -28,6 +28,7 @@
 #include <bmqimp_queue.h>
 #include <bmqimp_stat.h>
 #include <bmqp_ackeventbuilder.h>
+#include <bmqp_blobpoolutil.h>
 #include <bmqp_confirmeventbuilder.h>
 #include <bmqp_confirmmessageiterator.h>
 #include <bmqp_crc32c.h>
@@ -45,6 +46,7 @@
 
 // BDE
 #include <bdlbb_blobutil.h>
+#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bdlf_memfn.h>
 #include <bdlf_placeholder.h>
@@ -1027,7 +1029,7 @@ MessageEvent MockSession::createMessageEvent()
     eventImplSpRef.createInplace(d_allocator_p,
                                  g_bufferFactory_p,
                                  d_allocator_p);
-    eventImplSpRef->configureAsMessageEvent(d_blobSpPool_sp.get());
+    eventImplSpRef->configureAsMessageEvent(d_blobPool_sp->blobSpPool());
     eventImplSpRef->setMessageCorrelationIdContainer(
         d_corrIdContainer_sp.get());
 
@@ -1090,9 +1092,9 @@ int MockSession::start(const bsls::TimeInterval& timeout)
 
 MockSession::MockSession(const bmqt::SessionOptions& options,
                          bslma::Allocator*           allocator)
-: d_blobBufferFactory(1024, allocator)
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(&d_blobBufferFactory, allocator))
+: d_blobPool_sp(bsl::allocate_shared<bmqp::BlobPool>(
+      bslma::Default::allocator(allocator),
+      1024))
 , d_eventHandler_mp(0)
 , d_calls(allocator)
 , d_eventsAndJobs(allocator)
@@ -1136,9 +1138,9 @@ MockSession::MockSession(const bmqt::SessionOptions& options,
 MockSession::MockSession(bslma::ManagedPtr<SessionEventHandler> eventHandler,
                          const bmqt::SessionOptions&            options,
                          bslma::Allocator*                      allocator)
-: d_blobBufferFactory(1024, allocator)
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(&d_blobBufferFactory, allocator))
+: d_blobPool_sp(bsl::allocate_shared<bmqp::BlobPool>(
+      bslma::Default::allocator(allocator),
+      1024))
 , d_eventHandler_mp(eventHandler)
 , d_calls(bslma::Default::allocator(allocator))
 , d_eventsAndJobs(bslma::Default::allocator(allocator))
@@ -1679,7 +1681,7 @@ void MockSession::loadConfirmEventBuilder(ConfirmEventBuilder* builder)
     }
 
     new (builderImplRef.d_buffer.buffer())
-        bmqp::ConfirmEventBuilder(d_blobSpPool_sp.get(), d_allocator_p);
+        bmqp::ConfirmEventBuilder(d_blobPool_sp->blobSpPool(), d_allocator_p);
 
     builderImplRef.d_builder_p = reinterpret_cast<bmqp::ConfirmEventBuilder*>(
         builderImplRef.d_buffer.buffer());
