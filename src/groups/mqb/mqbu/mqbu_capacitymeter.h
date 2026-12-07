@@ -374,6 +374,10 @@ class CapacityMeter {
     /// variable by the caller when possible.
     bsls::Types::Int64 messages() const;
 
+    /// Return the number of messages currently reserved on this meter and
+    /// not yet commited or released.
+    bsls::Types::Int64 messagesReserved() const;
+
     /// Return the number of bytes currently commited to this meter.  Note
     /// that for efficiency, this result should be cached in a local
     /// variable by the caller when possible.
@@ -447,6 +451,16 @@ inline bsls::Types::Int64 CapacityMeter::messages() const
 
     bsls::SpinLockGuard guard(&d_lock);  // d_lock LOCK
     return d_monitor.messages();
+}
+
+inline bsls::Types::Int64 CapacityMeter::messagesReserved() const
+{
+    if (d_isDisabled) {
+        return 0;  // RETURN
+    }
+
+    bsls::SpinLockGuard guard(&d_lock);  // d_lock LOCK
+    return d_nbMessagesReserved;
 }
 
 inline bsls::Types::Int64 CapacityMeter::bytes() const

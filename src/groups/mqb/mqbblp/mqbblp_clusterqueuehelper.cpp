@@ -6722,7 +6722,12 @@ int ClusterQueueHelper::gcExpiredQueues(bool               immediate,
             // no clients for this queue.
 
             if (immediate) {
-                queuesToGc.push_back(it);
+                // Skip a queue with outstanding messages.  This is to avoid
+                // unassigning a queue whose journal deletion the primary then
+                // refuses (the storage stays under the old queueKey).
+                if (d_storageManager_p->isStorageEmpty(it->first, pid)) {
+                    queuesToGc.push_back(it);
+                }
                 continue;  // CONTINUE
             }
 

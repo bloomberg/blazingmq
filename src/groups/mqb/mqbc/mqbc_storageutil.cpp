@@ -2024,8 +2024,8 @@ void StorageUtil::recoveredQueuesCb(
 
         // Ensure queueURI uniqueness, for this partition only though.
 
-        const StorageSp& rstorage = recordStore->storageMonitor()->find(
-            queueUri);
+        const StorageSp& rstorage =
+            recordStore->storageMonitor()->find(queueUri, partitionId);
         if (rstorage) {
             // Already created ReplicatedStorage for this queueURI.
             // This can happen in CSL mode so we will just log it after
@@ -2144,7 +2144,8 @@ void StorageUtil::recoveredQueuesCb(
         recordStore->createStorage(&rs_sp, queueUri, queueKey, domain);
         BSLS_ASSERT_SAFE(rs_sp);
 
-        BSLS_ASSERT_SAFE(!recordStore->storageMonitor()->find(queueUri));
+        BSLS_ASSERT_SAFE(
+            !recordStore->storageMonitor()->find(queueUri, partitionId));
 
         recordStore->storageMonitor()->onStorageRegistered(partitionId,
                                                            queueUri,
@@ -2751,7 +2752,8 @@ void StorageUtil::registerQueueAsPrimary(mqbs::RecordStore*      rs,
     BSLS_ASSERT_SAFE(storageDef.config().isInMemoryValue() ||
                      storageDef.config().isFileBackedValue());
 
-    const StorageSp& storageSp = rs->storageMonitor()->find(uri);
+    const StorageSp& storageSp = rs->storageMonitor()->find(uri,
+                                                            rs->partitionId());
     if (storageSp) {
         BSLS_ASSERT_SAFE(storageSp->queueKey() == queueKey);
         BSLS_ASSERT_SAFE(storageSp);
@@ -2843,7 +2845,8 @@ void StorageUtil::createQueueStorageAsPrimary(mqbs::RecordStore*      rs,
     if (storageSp) {
         if (0 == registerQueueDispatched(rs, storageSp.get(), appIdKeyPairs)) {
             // Only after everything succeeds, insert the storage
-            BSLS_ASSERT_SAFE(!rs->storageMonitor()->find(uri));
+            BSLS_ASSERT_SAFE(
+                !rs->storageMonitor()->find(uri, rs->partitionId()));
             rs->storageMonitor()->onStorageRegistered(rs->partitionId(),
                                                       uri,
                                                       storageSp,
@@ -2896,7 +2899,8 @@ void StorageUtil::unregisterQueueDispatched(mqbs::RecordStore*   rs,
         return;  // RETURN
     }
 
-    const StorageSp& storage = rs->storageMonitor()->find(uri);
+    const StorageSp& storage = rs->storageMonitor()->find(uri,
+                                                          rs->partitionId());
     if (!storage) {
         // This can occur in the following scenario: replica receives
         // open-queue request for an unknown queue, sends queue-assignment
@@ -3023,7 +3027,8 @@ int StorageUtil::updateQueuePrimary(mqbs::RecordStore* rs,
         return 0;  // RETURN
     }
 
-    const StorageSp& storage = rs->storageMonitor()->find(uri);
+    const StorageSp& storage = rs->storageMonitor()->find(uri,
+                                                          rs->partitionId());
     if (!storage) {
         bmqu::Printer<AppInfos> printer1(&addedIdKeyPairs);
         bmqu::Printer<AppInfos> printer2(&removedIdKeyPairs);
@@ -3065,7 +3070,8 @@ void StorageUtil::createQueueStorageAsReplica(
     // callback of Queue Assignment Advisory or Queue Update Advisory from the
     // leader.
 
-    const StorageSp& storage = rs->storageMonitor()->find(uri);
+    const StorageSp& storage = rs->storageMonitor()->find(uri,
+                                                          rs->partitionId());
     if (storage) {
         // In the transition phase, queue creation trigger can be either
         // storage event or CSL commit.  Moreover, some versions have a race.
@@ -3218,7 +3224,7 @@ void StorageUtil::removeQueueStorageDispatched(
     // callback of Queue Unassigned Advisory or Queue Update Advisory from the
     // leader.
 
-    StorageSp storageSp = rs->storageMonitor()->find(uri);
+    StorageSp storageSp = rs->storageMonitor()->find(uri, rs->partitionId());
     if (!storageSp) {
         // Storage manager is not aware of this uri.  This indicates a bug BMQ
         // replication.
@@ -3304,7 +3310,7 @@ void StorageUtil::updateQueueStorageDispatched(
     // stream.  In CSL mode, this is executed at follower nodes upon commit
     // callback of Queue Update Advisory from the leader.
 
-    StorageSp storage = rs->storageMonitor()->find(uri);
+    StorageSp storage = rs->storageMonitor()->find(uri, rs->partitionId());
     if (!storage) {
         // Cluster state and/or partition are out of sync at this replica.
 
@@ -3373,7 +3379,8 @@ int StorageUtil::configureStorage(
         rc_UNKNOWN_QUEUE = -1
     };
 
-    const StorageSp& storageSp = rs->storageMonitor()->find(uri);
+    const StorageSp& storageSp = rs->storageMonitor()->find(uri,
+                                                            rs->partitionId());
     if (!storageSp) {
         // This indicates a bug.  A queue must be registered with StorageMgr
         // before 'makeStorage' is invoked on the queue ('registerQueue'

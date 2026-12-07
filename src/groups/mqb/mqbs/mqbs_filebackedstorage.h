@@ -774,7 +774,13 @@ FileBackedStorage::numBytes(const mqbu::StorageKey& appKey) const
 inline bool FileBackedStorage::isEmpty() const
 {
     // executed by *ANY* thread
-    return 1 == d_isEmpty.loadRelaxed();
+
+    // On Raft, 'put' reserves capacity for a message until the record of the
+    // message commits ('processMessageRecord') or the proposal is undone
+    // ('undoCapacity').  This is to avoid reporting a queue as empty while a
+    // message for the queue is proposed.
+    return 1 == d_isEmpty.loadRelaxed() &&
+           0 == d_capacityMeter.messagesReserved();
 }
 
 inline bool
