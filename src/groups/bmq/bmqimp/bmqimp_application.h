@@ -38,6 +38,7 @@
 #include <bmqimp_brokersession.h>
 #include <bmqimp_eventqueue.h>
 #include <bmqimp_negotiatedchannelfactory.h>
+#include <bmqp_blobpoolutil.h>
 #include <bmqt_sessionoptions.h>
 
 #include <bmqio_channel.h>
@@ -55,7 +56,6 @@
 
 // BDE
 #include <ball_log.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlmt_eventscheduler.h>
 #include <bsl_memory.h>
 #include <bslma_allocator.h>
@@ -88,8 +88,7 @@ namespace bmqimp {
 class Application {
   public:
     // PUBLIC TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool   BlobSpPool;
-    typedef bmqp::BlobPoolUtil::BlobSpPoolSp BlobSpPoolSp;
+    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
 
   private:
     // PRIVATE TYPES
@@ -124,11 +123,8 @@ class Application {
 
     bmqst::BasicTableInfoProvider d_channelsTip;
 
-    /// Factory for blob buffers
-    bdlbb::PooledBlobBufferFactory d_blobBufferFactory;
-
-    /// Shared pointer to the pool of shared pointers to blobs.
-    BlobSpPoolSp d_blobSpPool_sp;
+    /// Pool of blobs and blob buffers.
+    bmqp::BlobPool d_blobPool;
 
     /// Scheduler
     bdlmt::EventScheduler d_scheduler;
@@ -350,7 +346,7 @@ inline const SessionId& Application::id() const
 
 inline Application::BlobSpPool* Application::blobSpPool()
 {
-    return d_blobSpPool_sp.get();
+    return d_blobPool.blobSpPool();
 }
 
 }  // close package namespace
