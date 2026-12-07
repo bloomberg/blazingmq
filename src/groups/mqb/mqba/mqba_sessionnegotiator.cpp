@@ -877,18 +877,21 @@ SessionNegotiator::createSession(mqbnet::InitialConnectionContext* context_p,
         bsl::shared_ptr<bmqst::StatContext> statContext(statContextMp,
                                                         d_allocator_p);
 
-        return bsl::allocate_shared<ClientSession>(d_allocator_p,
-                                                   channel,
-                                                   negoMsg,
-                                                   description,
-                                                   d_dispatcher_p,
-                                                   d_clusterCatalog_p,
-                                                   d_domainFactory_p,
-                                                   statContext,
-                                                   d_blobSpPool_p,
-                                                   d_bufferFactory_p,
-                                                   d_scheduler_p,
-                                                   d_authorizer_sp);  // RETURN
+        BSLS_ASSERT(context_p->authenticationContext());
+        return bsl::allocate_shared<ClientSession>(
+            d_allocator_p,
+            channel,
+            negoMsg,
+            description,
+            d_dispatcher_p,
+            d_clusterCatalog_p,
+            d_domainFactory_p,
+            statContext,
+            d_blobSpPool_p,
+            d_bufferFactory_p,
+            d_scheduler_p,
+            d_authorizer_sp,
+            context_p->authenticationContext());
     }
 
     const bmqp_ctrlmsg::ClientIdentity& peerIdentity =

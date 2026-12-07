@@ -38,6 +38,7 @@
 #include <ball_log.h>
 #include <bsl_functional.h>
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bslma_allocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
@@ -54,7 +55,11 @@ namespace mqbconfm {
 class DomainQualification;
 }
 namespace mqbi {
+class Authorizer;
 class DispatcherClient;
+}
+namespace mqbnet {
+class AuthenticationContext;
 }
 
 namespace mqbblp {
@@ -188,6 +193,16 @@ class QueueSessionManager {
     const bsl::shared_ptr<mqbi::QueueHandleRequesterContext>
         d_requesterContext_sp;
 
+    /// The authorizer used to check open queue requests.
+    bsl::shared_ptr<mqbi::Authorizer> d_authorizer_sp;
+
+    /// The peer authentication context, holding the latest authentication
+    /// result used to authorize requests.
+    bsl::shared_ptr<mqbnet::AuthenticationContext> d_authnContext_sp;
+
+    /// Allocator to use.
+    bslma::Allocator* d_allocator_p;
+
     // NOT IMPLEMENTED
     QueueSessionManager(const QueueSessionManager&) BSLS_CPP11_DELETED;
     QueueSessionManager&
@@ -281,26 +296,63 @@ class QueueSessionManager {
         const ErrorCallback&                      errorCallback,
         const bmqp_ctrlmsg::ControlMessage&       request);
 
+    /// @brief Call `errorCallback` from the client dispatcher thread.
+    ///
+    /// @param errorCallback The callback to call.
+    /// @param failureCategory The category of the failure.
+    /// @param errorDescription The description of the failure.
+    /// @param code The failure code.
     void
     dispatchErrorCallback(const ErrorCallback&                errorCallback,
                           bmqp_ctrlmsg::StatusCategory::Value failureCategory,
-                          const bsl::string&                  errorDescription,
-                          const int                           code);
+                          bsl::string_view                    errorDescription,
+                          int                                 code);
+
+    // PRIVATE ACCESSORS
+
+    /// @brief Check if the client is authorized to open the queue with the
+    ///        specified `uri` and `flags`.
+    ///
+    /// @param uri The qualified queue URI.
+    /// @param flags The requested queue flags.
+    ///
+    /// @return `true` if authorized, `false` otherwise.
+    bool authorizeOpenQueue(const bmqt::Uri&    uri,
+                            bsls::Types::Uint64 flags) const;
 
   public:
     // CREATORS
 
-    /// Create a `QueueSessionManager` object.
+    /// @brief Create a `QueueSessionManager` object.
+    ///
+    /// @param dispatcherClient The dispatcher client to use.
+    /// @param clientIdentity The identity of the client.
+    /// @param statContext_sp The stat context of the client.
+    /// @param domainFactory The domain factory to use.
+    /// @param authorizer The authorizer to check open queue requests.
+    /// @param authnContext The peer authentication context.  It must hold
+    ///                     an authentication result.
+    /// @param allocator The allocator to use.
     QueueSessionManager(
-        mqbi::DispatcherClient*                    dispatcherClient,
-        const bmqp_ctrlmsg::ClientIdentity&        clientIdentity,
-        const bsl::shared_ptr<bmqst::StatContext>& statContext_sp,
-        mqbi::DomainFactory*                       domainFactory,
-        bslma::Allocator*                          allocator);
+        mqbi::DispatcherClient*                               dispatcherClient,
+        const bmqp_ctrlmsg::ClientIdentity&                   clientIdentity,
+        const bsl::shared_ptr<bmqst::StatContext>&            statContext_sp,
+        mqbi::DomainFactory*                                  domainFactory,
+        const bsl::shared_ptr<mqbi::Authorizer>&              authorizer,
+        const bsl::shared_ptr<mqbnet::AuthenticationContext>& authnContext,
+        bslma::Allocator*                                     allocator);
 
     ~QueueSessionManager();
 
     // MANIPULATORS
+
+    /// @brief Open the queue requested in `request` if the request is valid
+    ///        and the client is authorized to use the queue with the
+    ///        requested flags.
+    ///
+    /// @param request The open queue request.
+    /// @param successCallback Called once the queue is opened.
+    /// @param errorCallback Called if the queue cannot be opened.
     void processOpenQueue(const bmqp_ctrlmsg::ControlMessage& request,
                           const GetHandleCallback&            successCallback,
                           const ErrorCallback&                errorCallback);
