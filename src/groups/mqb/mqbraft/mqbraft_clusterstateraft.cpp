@@ -38,6 +38,7 @@
 #include <bdls_filesystemutil.h>
 #include <bdls_pathutil.h>
 #include <bdlt_datetime.h>
+#include <bsl_algorithm.h>
 #include <bsls_assert.h>
 #include <bsls_timeinterval.h>
 
@@ -486,13 +487,17 @@ bool ClusterStateRaft::applyCommittedEntry(const LogEntry& entry)
         return isAdvisory;  // RETURN
     }
 
-    if (clusterMessage.choice().isPartitionPrimaryAdvisoryValue()) {
-        // A record legacy wrote.  Data-partition Raft, not the CSL, owns the
-        // partition primaries and leaseIds, so there is nothing to apply.
-        return isAdvisory;  // RETURN
-    }
-
     applyToState(d_clusterState_p, clusterMessage);
+
+    if ((clusterMessage.choice().isPartitionPrimaryAdvisoryValue() ||
+         clusterMessage.choice().isLeaderAdvisoryValue()) &&
+        bmqp_ctrlmsg::NodeStatus::E_STOPPING !=
+            d_clusterData_p->membership().selfNodeStatus()) {
+        // The entry may have raised a leaseId applied from the CSL.  Not
+        // while stopping.  This is to avoid activating a partition while
+        // shutting down.
+        d_clusterState_p->availability().evaluate();
+    }
 
     // A current-term 'LeaderAdvisory' is the leader's snapshot
     // ('installLeaderSnapshot'), its first entry in the term: committing the
@@ -508,6 +513,50 @@ bool ClusterStateRaft::applyCommittedEntry(const LogEntry& entry)
                   << ": " << clusterMessage;
 
     return isAdvisory;
+}
+
+void ClusterStateRaft::applyLeaseIds(
+    mqbc::ClusterState*                                    state,
+    const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions)
+{
+    BSLS_ASSERT_SAFE(state);
+
+    for (bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>::const_iterator it =
+             partitions.begin();
+         it != partitions.end();
+         ++it) {
+        const int pid = it->partitionId();
+        if (pid < 0 || pid >= static_cast<int>(state->partitions().size())) {
+            BALL_LOG_ERROR << "Ignoring leaseId " << it->primaryLeaseId()
+                           << " for invalid partition " << pid;
+            continue;  // CONTINUE
+        }
+
+        state->availability().setAppliedLeaseId(pid, it->primaryLeaseId());
+    }
+}
+
+void ClusterStateRaft::loadPartitions(
+    bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>* partitions,
+    mqbc::ClusterState&                              state)
+{
+    BSLS_ASSERT_SAFE(partitions);
+
+    for (int pid = 0; pid < static_cast<int>(state.partitions().size());
+         ++pid) {
+        const unsigned int leaseId = state.availability().appliedLeaseId(pid);
+        if (0 == leaseId) {
+            continue;  // CONTINUE
+        }
+
+        // No primary node: applying the entry uses only the leaseId
+        // ('applyLeaseIds'), and partition Raft sets the primary node.
+        bmqp_ctrlmsg::PartitionPrimaryInfo info;
+        info.partitionId()    = pid;
+        info.primaryNodeId()  = mqbnet::Cluster::k_INVALID_NODE_ID;
+        info.primaryLeaseId() = leaseId;
+        partitions->push_back(info);
+    }
 }
 
 void ClusterStateRaft::toCtrlMsg(bmqp_ctrlmsg::RaftMessage* out,
@@ -1217,10 +1266,53 @@ int ClusterStateRaft::rolloverCsl()
     // a 'LeaderAdvisory'.  This mirrors legacy
     // 'IncoreClusterStateLedger::onLogRolloverCb', which each node writes
     // locally on its own rollover (never broadcast).
+    //
+    // The state comes from replaying the log up to 'compactIndex' into a
+    // temporary state, the leaseIds included ('applyToState').  This is to
+    // avoid building a CSL entry from the leaseIds applied to
+    // 'd_clusterState_p'.
+    const bsls::Types::Uint64 snapshotIndex = d_cslLog_mp->snapshotIndex();
+    bsl::vector<LogEntry>     entries(d_allocator_p);
+    d_cslLog_mp->entries(snapshotIndex + 1, compactIndex + 1, &entries, 0, 0);
+    if (entries.size() != compactIndex - snapshotIndex) {
+        BALL_LOG_ERROR << "Failed to read CSL entries " << snapshotIndex + 1
+                       << " to " << compactIndex
+                       << " for the rollover snapshot";
+        return -1;  // RETURN
+    }
+
+    mqbc::ClusterState state(&d_clusterData_p->cluster(),
+                             d_partitionConfig.numPartitions(),
+                             true,  // isTemporary
+                             d_allocator_p);
+
+    for (bsl::vector<LogEntry>::const_iterator it = entries.begin();
+         it != entries.end();
+         ++it) {
+        bmqp_ctrlmsg::ClusterMessage message(d_allocator_p);
+        if (0 !=
+            mqbc::ClusterStateLedgerUtil::loadClusterMessage(&message,
+                                                             *it->d_data)) {
+            BALL_LOG_ERROR << "Failed to decode CSL entry " << it->d_index
+                           << " for the rollover snapshot";
+            return -1;  // RETURN
+        }
+
+        if (message.choice().isLeaderAdvisoryCommitValue()) {
+            // Nothing to apply: see 'applyCommittedEntry'.
+            continue;  // CONTINUE
+        }
+
+        applyToState(&state, message);
+    }
+
     bsl::shared_ptr<bdlbb::Blob> snapshotRecord =
         d_clusterData_p->blobSpPool().getObject();
+    bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo> partitions(d_allocator_p);
+    loadPartitions(&partitions, state);
     int rc = buildSnapshotRecord(snapshotRecord.get(),
-                                 *d_clusterState_p,
+                                 state,
+                                 partitions,
                                  compactIndex,
                                  compactTerm);
     if (rc != 0) {
@@ -1319,9 +1411,8 @@ int ClusterStateRaft::installLeaderSnapshot()
             return -2;  // RETURN
         }
 
-        // Does not change the queues: see 'applyCommittedEntry'.
-        if (message.choice().isPartitionPrimaryAdvisoryValue() ||
-            message.choice().isLeaderAdvisoryCommitValue()) {
+        if (message.choice().isLeaderAdvisoryCommitValue()) {
+            // Nothing to apply: see 'applyCommittedEntry'.
             continue;  // CONTINUE
         }
 
@@ -1333,7 +1424,18 @@ int ClusterStateRaft::installLeaderSnapshot()
 
     bsl::shared_ptr<bdlbb::Blob> record =
         d_clusterData_p->blobSpPool().getObject();
-    int rc = buildSnapshotRecord(record.get(), state, index, term);
+    // No partitions.  The log can hold legacy 'PartitionPrimaryAdvisory' and
+    // 'LeaderAdvisory' records, whose leaseIds can be above the partition Raft
+    // terms.  This is to avoid applying those leaseIds from the CSL (the
+    // partition waits for the leaseId to equal the term).  Once this node's
+    // 'LeaderAdvisory' applies, 'ClusterOrchestrator' proposes a
+    // 'PartitionPrimaryAdvisory' with the partition Raft terms.
+    int rc = buildSnapshotRecord(
+        record.get(),
+        state,
+        bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>(d_allocator_p),
+        index,
+        term);
     if (rc != 0) {
         BALL_LOG_ERROR << "Failed to build the leader snapshot, rc=" << rc;
         return rc;  // RETURN
@@ -1375,10 +1477,12 @@ int ClusterStateRaft::installLeaderSnapshot()
     return 0;
 }
 
-int ClusterStateRaft::buildSnapshotRecord(bdlbb::Blob*              record,
-                                          const mqbc::ClusterState& state,
-                                          bsls::Types::Uint64       index,
-                                          bsls::Types::Uint64       term)
+int ClusterStateRaft::buildSnapshotRecord(
+    bdlbb::Blob*                                           record,
+    const mqbc::ClusterState&                              state,
+    const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions,
+    bsls::Types::Uint64                                    index,
+    bsls::Types::Uint64                                    term)
 {
     BSLS_ASSERT_SAFE(record);
 
@@ -1387,6 +1491,7 @@ int ClusterStateRaft::buildSnapshotRecord(bdlbb::Blob*              record,
         clusterMessage.choice().makeLeaderAdvisory();
     advisory.sequenceNumber().electorTerm()    = term;
     advisory.sequenceNumber().sequenceNumber() = index;
+    advisory.partitions()                      = partitions;
     mqbc::ClusterUtil::loadQueuesInfo(&advisory.queues(), state);
 
     return mqbc::ClusterStateLedgerUtil::appendRecord(
@@ -1417,6 +1522,15 @@ void ClusterStateRaft::applyToState(
     }
 
     mqbc::ClusterUtil::apply(state, message, *d_clusterData_p);
+
+    if (message.choice().isPartitionPrimaryAdvisoryValue()) {
+        applyLeaseIds(
+            state,
+            message.choice().partitionPrimaryAdvisory().partitions());
+    }
+    else if (message.choice().isLeaderAdvisoryValue()) {
+        applyLeaseIds(state, message.choice().leaderAdvisory().partitions());
+    }
 }
 
 void ClusterStateRaft::applySnapshotChunk(const bdlbb::Blob&   event,

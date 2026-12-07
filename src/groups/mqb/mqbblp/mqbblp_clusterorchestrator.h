@@ -40,7 +40,6 @@
 #include <mqbi_clusterstatemanager.h>
 #include <mqbi_dispatcher.h>
 #include <mqbnet_elector.h>
-#include <mqbraft_clusteravailability.h>
 #include <mqbraft_clusterstateraft.h>
 #include <mqbraft_partitionraftmanager.h>
 
@@ -197,10 +196,6 @@ class ClusterOrchestrator {
     /// status advisories and their source.
     PrimaryStatusAdvisoryInfosVec d_bufferedPrimaryStatusAdvisoryInfosVec;
 
-    /// Per-partition facts that decide when a partition becomes `E_ACTIVE`
-    /// and when self becomes `E_AVAILABLE`.  Raft mode only.
-    mqbraft::ClusterAvailability d_availability;
-
   private:
     // NOT IMPLEMENTED
     ClusterOrchestrator(const ClusterOrchestrator&);             // = delete;
@@ -214,6 +209,10 @@ class ClusterOrchestrator {
 
     /// Return the dispatcher of the associated cluster.
     mqbi::Dispatcher* dispatcher();
+
+    /// Return the availability decisions held by the cluster state
+    /// (`ClusterState::availability`).  Raft mode only.
+    mqbc::ClusterAvailability& availability();
 
     void processRaftClusterEventDispatched(
         const bsl::shared_ptr<const bdlbb::Blob>& blob,
@@ -290,9 +289,9 @@ class ClusterOrchestrator {
     /// THREAD: Executed by the partition dispatcher thread.
     void onQueuesConvertedToRemote(int partitionId, unsigned int leaseId);
 
-    /// Record in `d_availability` that self has converted its queues of the
-    /// specified `partitionId` to remote, as asked at the specified
-    /// `leaseId`, and perform the resulting action.
+    /// Record in `ClusterState::availability` that self has converted its
+    /// queues of the specified `partitionId` to remote, as asked at the
+    /// specified `leaseId`, and perform the resulting action.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
@@ -304,11 +303,14 @@ class ClusterOrchestrator {
     /// `LeaderAdvisory` of `term` was applied:
     ///
     /// 1. record the CSL leader and term, and the `LeaderAdvisory`, in
-    ///    `d_availability`;
+    ///    `ClusterState::availability`;
     /// 2. if the CSL state is caught up, mark the CSL leader `e_ACTIVE` in
     ///    `ElectorInfo`;
-    /// 3. if the CSL state is caught up, evaluate every partition
-    ///    (`d_availability.evaluate`).
+    /// 3. if self is the CSL leader and its `LeaderAdvisory` was applied,
+    ///    propose the term of every partition that has a primary
+    ///    (`proposeLeaseIds`);
+    /// 4. if the CSL state is caught up, evaluate every partition
+    ///    (`mqbc::ClusterAvailability::evaluate`).
     ///
     /// Raft mode only.
     ///
@@ -318,19 +320,28 @@ class ClusterOrchestrator {
                                            bsls::Types::Uint64 term,
                                            bool                haveCommit);
 
+    /// Propose to the CSL one `PartitionPrimaryAdvisory` carrying the
+    /// specified `partitions`, unless `partitions` is empty.  Log an error if
+    /// the proposal fails.  Raft mode only.
+    ///
+    /// THREAD: This method is invoked in the associated cluster's
+    ///         dispatcher thread.
+    void proposeLeaseIds(
+        const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions);
+
     /// Activate the specified `partitionId`: if self is the primary, conform
     /// the partition to the cluster state
     /// (`PartitionRaftManager::conformToClusterState`), then mark the
-    /// partition `E_ACTIVE`.  Called by `d_availability`
-    /// (`mqbraft::ClusterAvailability::ActivateCb`).  Raft mode only.
+    /// partition `E_ACTIVE`.  Called by `ClusterState::availability`
+    /// (`mqbc::ClusterAvailability::ActivateCb`).  Raft mode only.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
     void activatePartition(int partitionId);
 
-    /// Transition self to `E_AVAILABLE`.  Called by `d_availability` the
-    /// first time every partition is active
-    /// (`mqbraft::ClusterAvailability::AvailableCb`).  Raft mode only.
+    /// Transition self to `E_AVAILABLE`.  Called by
+    /// `ClusterState::availability` the first time every partition is active
+    /// (`mqbc::ClusterAvailability::AvailableCb`).  Raft mode only.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
@@ -736,6 +747,11 @@ class ClusterOrchestrator {
 inline mqbi::Dispatcher* ClusterOrchestrator::dispatcher()
 {
     return d_clusterData_p->dispatcherClientData().dispatcher();
+}
+
+inline mqbc::ClusterAvailability& ClusterOrchestrator::availability()
+{
+    return d_clusterState_p->availability();
 }
 
 // PRIVATE ACCESSORS

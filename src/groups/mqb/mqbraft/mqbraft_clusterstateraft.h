@@ -185,6 +185,13 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
     /// reported through `d_availabilityCb`.
     bool applyCommittedEntry(const LogEntry& entry);
 
+    /// For each element of the specified `partitions`, record the element's
+    /// `primaryLeaseId` in the availability of the specified `state`
+    /// (`mqbc::ClusterAvailability::setAppliedLeaseId`).
+    void applyLeaseIds(
+        mqbc::ClusterState*                                    state,
+        const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions);
+
     /// Roll over the CSL log: snapshot the committed cluster state into a
     /// fresh file (preserving the uncommitted tail) and remove the old file.
     /// Invoked when the current log cannot fit the next record.  Mirrors the
@@ -200,17 +207,28 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
     int installLeaderSnapshot();
 
     /// Load into the specified `record` an `e_SNAPSHOT` record holding, as a
-    /// `LeaderAdvisory`, the queues of the specified `state`, stamped with
-    /// the specified `index` and `term`.  The record has no partitions.
+    /// `LeaderAdvisory`, the queues of the specified `state` and the
+    /// specified `partitions`, stamped with the specified `index` and `term`.
     /// Return 0 on success and a non-zero value otherwise.
-    int buildSnapshotRecord(bdlbb::Blob*              record,
-                            const mqbc::ClusterState& state,
-                            bsls::Types::Uint64       index,
-                            bsls::Types::Uint64       term);
+    int buildSnapshotRecord(
+        bdlbb::Blob*                                           record,
+        const mqbc::ClusterState&                              state,
+        const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions,
+        bsls::Types::Uint64                                    index,
+        bsls::Types::Uint64                                    term);
+
+    /// Load into the specified `partitions`, for each partition of the
+    /// specified `state` whose applied leaseId is not 0, that leaseId.
+    void
+    loadPartitions(bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>* partitions,
+                   mqbc::ClusterState&                              state);
 
     /// Apply the specified `message` to the specified `state`.  A
     /// `LeaderAdvisory` replaces the queues in `state`; `ClusterUtil::apply`
-    /// alone only adds and updates.
+    /// alone only adds and updates.  The leaseIds of a
+    /// `PartitionPrimaryAdvisory`, or of a `LeaderAdvisory`'s partitions, are
+    /// recorded in the availability of `state` (`applyLeaseIds`), without
+    /// evaluating it.
     void applyToState(mqbc::ClusterState*                 state,
                       const bmqp_ctrlmsg::ClusterMessage& message);
 
