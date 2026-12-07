@@ -398,7 +398,6 @@ DomainManager::upsertDomain(UpsertDomainValue*             out,
         bslma::ManagedPtr<mqbi::Domain> domainMp(
             new (*d_allocator_p) mqbblp::Domain(domain,
                                                 d_dispatcher_p,
-                                                d_blobBufferFactory_p,
                                                 cluster,
                                                 d_domainsStatContext_p,
                                                 queuesStatContext,
@@ -476,15 +475,13 @@ DomainManager::toDomainSp(const UpsertDomainSuccess& value)
     return value.first;
 }
 
-DomainManager::DomainManager(ConfigProvider*           configProvider,
-                             bdlbb::BlobBufferFactory* blobBufferFactory,
-                             mqbblp::ClusterCatalog*   clusterCatalog,
-                             mqbi::Dispatcher*         dispatcher,
-                             bmqst::StatContext*       domainsStatContext,
-                             bmqst::StatContext*       queuesStatContext,
-                             bslma::Allocator*         allocator)
+DomainManager::DomainManager(ConfigProvider*         configProvider,
+                             mqbblp::ClusterCatalog* clusterCatalog,
+                             mqbi::Dispatcher*       dispatcher,
+                             bmqst::StatContext*     domainsStatContext,
+                             bmqst::StatContext*     queuesStatContext,
+                             bslma::Allocator*       allocator)
 : d_configProvider_p(configProvider)
-, d_blobBufferFactory_p(blobBufferFactory)
 , d_domainResolver_mp()
 , d_clusterCatalog_p(clusterCatalog)
 , d_domainsStatContext_p(domainsStatContext)

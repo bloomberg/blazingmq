@@ -40,7 +40,6 @@
 #include <bmqvt_valueorerror.h>
 
 // BDE
-#include <bdlbb_blob.h>
 #include <bsl_functional.h>
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
@@ -118,7 +117,6 @@ class DomainManager BSLS_CPP11_FINAL : public mqbi::DomainFactory {
         const bsl::string&                     name,
         mqbi::Dispatcher*                      dispatcher,
         const bsl::shared_ptr<mqbi::Cluster>&  cluster,
-        bdlbb::BlobBufferFactory*              blobBufferFactory,
         bmqst::StatContext*                    domainsStatContext,
         bslma::ManagedPtr<bmqst::StatContext>& queuesStatContext,
         bslma::Allocator*                      allocator)>
@@ -158,9 +156,6 @@ class DomainManager BSLS_CPP11_FINAL : public mqbi::DomainFactory {
 
     /// ConfigProvider to use, held not owned.
     ConfigProvider* d_configProvider_p;
-
-    /// BlobBufferFactory to use, held not owned.
-    bdlbb::BlobBufferFactory* d_blobBufferFactory_p;
 
     /// DomainResolver
     DomainResolverMp d_domainResolver_mp;
@@ -302,15 +297,14 @@ class DomainManager BSLS_CPP11_FINAL : public mqbi::DomainFactory {
     // CREATORS
 
     /// Constructor for a new `DomainManager` using the specified
-    /// `blobBufferFactory`, `configProvider`, `clusterCatalog`,
-    /// `dispatcher`, `statContext` and `allocator`.
-    DomainManager(ConfigProvider*           configProvider,
-                  bdlbb::BlobBufferFactory* blobBufferFactory,
-                  mqbblp::ClusterCatalog*   clusterCatalog,
-                  mqbi::Dispatcher*         dispatcher,
-                  bmqst::StatContext*       domainsStatContext,
-                  bmqst::StatContext*       queuesstatContext,
-                  bslma::Allocator*         allocator);
+    /// `configProvider`, `clusterCatalog`, `dispatcher`, `statContext` and
+    /// `allocator`.
+    DomainManager(ConfigProvider*         configProvider,
+                  mqbblp::ClusterCatalog* clusterCatalog,
+                  mqbi::Dispatcher*       dispatcher,
+                  bmqst::StatContext*     domainsStatContext,
+                  bmqst::StatContext*     queuesstatContext,
+                  bslma::Allocator*       allocator);
 
     /// Destructor
     ~DomainManager() BSLS_KEYWORD_OVERRIDE;

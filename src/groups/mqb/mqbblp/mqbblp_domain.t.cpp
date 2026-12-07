@@ -38,7 +38,6 @@
 #include <bmqu_tempdirectory.h>
 
 // BDE
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
@@ -169,7 +168,6 @@ struct DomainTester {
     // DATA
     bslma::Allocator*                     d_allocator_p;
     bmqu::TempDirectory                   d_tempDir;
-    bdlbb::PooledBlobBufferFactory        d_bufferFactory;
     mqbmock::Dispatcher                   d_dispatcher;
     bsl::shared_ptr<mqbmock::Cluster>     d_cluster_sp;
     bsl::shared_ptr<bmqst::StatContext>   d_domainsStatContext_sp;
@@ -184,7 +182,6 @@ struct DomainTester {
     explicit DomainTester(bslma::Allocator* allocator)
     : d_allocator_p(allocator)
     , d_tempDir(allocator)
-    , d_bufferFactory(1024, allocator)
     , d_dispatcher(allocator)
     , d_cluster_sp(0)
     , d_domainsStatContext_sp(0)
@@ -240,7 +237,6 @@ struct DomainTester {
         d_domain_mp.load(new (*d_allocator_p)
                              mqbblp::Domain("domain-test",
                                             &d_dispatcher,
-                                            &d_bufferFactory,
                                             clusterBase,
                                             d_domainsStatContext_sp.get(),
                                             d_queuesStatContext_mp,
