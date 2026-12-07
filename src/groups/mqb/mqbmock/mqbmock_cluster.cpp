@@ -52,23 +52,12 @@ const bsls::Types::Uint64 k_KiB = 1024;          // 2^10
 const bsls::Types::Uint64 k_MiB = 1024 * k_KiB;  // 2^20
 const bsls::Types::Uint64 k_GiB = 1024 * k_MiB;  // 2^30
 
-const int k_BLOB_POOL_GROWTH_STRATEGY = 1024;
-
 // STATIC HELPER FUNCTIONS
 
 /// Post on the specified `sem`.
 static void schedulerWaitCb(bslmt::Semaphore* sem)
 {
     sem->post();
-}
-
-/// Create a new blob at the specified `arena` address, using the specified
-/// `bufferFactory` and `allocator`.
-static void createBlob(bdlbb::BlobBufferFactory* bufferFactory,
-                       void*                     arena,
-                       bslma::Allocator*         allocator)
-{
-    new (arena) bdlbb::Blob(bufferFactory, allocator);
 }
 
 }  // close unnamed namespace
@@ -138,7 +127,7 @@ void Cluster::_initializeNetcluster()
     // Create 'mqbnet::MockCluster'
     d_netCluster_mp.load(new (*d_allocator_p)
                              mqbnet::MockCluster(d_clusterDefinition,
-                                                 &d_bufferFactory,
+                                                 &d_blobPoolSource,
                                                  d_allocator_p),
                          d_allocator_p);
 
@@ -219,13 +208,8 @@ Cluster::Cluster(bslma::Allocator*        allocator,
                  const bslstl::StringRef& archive)
 : d_allocator_p(allocator)
 , d_name(name, allocator)
-, d_bufferFactory(1024, allocator)
-, d_blobSpPool(bdlf::BindUtil::bind(&createBlob,
-                                    &d_bufferFactory,
-                                    bdlf::PlaceHolders::_1,   // arena
-                                    bdlf::PlaceHolders::_2),  // allocator
-               k_BLOB_POOL_GROWTH_STRATEGY,
-               allocator)
+, d_blobPoolSource(1024, allocator)
+, d_blobPool_sp(d_blobPoolSource.getBlobPool("Cluster"))
 , d_dispatcher(allocator)
 , d_scheduler(bsls::SystemClockType::e_MONOTONIC, allocator)
 , d_timeSource(&d_scheduler)
@@ -237,8 +221,7 @@ Cluster::Cluster(bslma::Allocator*        allocator,
 , d_authenticator_mp()
 , d_negotiator_mp()
 , d_transportManager(&d_scheduler,
-                     &d_bufferFactory,
-                     &d_blobSpPool,
+                     &d_blobPoolSource,
                      d_authenticator_mp,
                      d_negotiator_mp,
                      0,  // mqbstat::StatController*
@@ -257,7 +240,7 @@ Cluster::Cluster(bslma::Allocator*        allocator,
 , d_isRestoringState(false)
 , d_processor()
 , d_putFunctor(bsl::allocator_arg, d_allocator_p)
-, d_resources(&d_scheduler, &d_bufferFactory, &d_blobSpPool)
+, d_resources(&d_scheduler, d_blobPool_sp)
 {
     // PRECONDITIONS
     if (isClusterMember) {

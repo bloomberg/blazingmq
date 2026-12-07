@@ -62,19 +62,17 @@ void Channel::Stats::reset()
 // class Channel
 // -------------
 
-Channel::Channel(bdlbb::BlobBufferFactory* blobBufferFactory,
-                 const bsl::string&        name,
-                 bslma::Allocator*         allocator)
+Channel::Channel(bmqp::BlobPoolSource* blobPoolSource,
+                 const bsl::string&    name,
+                 bslma::Allocator*     allocator)
 : d_allocators(allocator)
 , d_allocator_p(d_allocators.get("Channel"))
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(blobBufferFactory,
-                                         d_allocators.get("BlobSpPool")))
-, d_putBuilder(d_blobSpPool_sp.get(), d_allocator_p)
-, d_pushBuilder(d_blobSpPool_sp.get(), d_allocator_p)
-, d_ackBuilder(d_blobSpPool_sp.get(), d_allocator_p)
-, d_confirmBuilder(d_blobSpPool_sp.get(), d_allocator_p)
-, d_rejectBuilder(d_blobSpPool_sp.get(), d_allocator_p)
+, d_blobPool_sp(blobPoolSource->getBlobPool(name))
+, d_putBuilder(d_blobPool_sp->blobSpPool(), d_allocator_p)
+, d_pushBuilder(d_blobPool_sp->blobSpPool(), d_allocator_p)
+, d_ackBuilder(d_blobPool_sp->blobSpPool(), d_allocator_p)
+, d_confirmBuilder(d_blobPool_sp->blobSpPool(), d_allocator_p)
+, d_rejectBuilder(d_blobPool_sp->blobSpPool(), d_allocator_p)
 , d_itemPool(sizeof(Item),
              bsls::BlockGrowth::BSLS_CONSTANT,
              d_allocators.get("ItemPool"))
@@ -86,6 +84,8 @@ Channel::Channel(bdlbb::BlobBufferFactory* blobBufferFactory,
 , d_stats()
 , d_isStopping(false)
 {
+    BSLS_ASSERT_SAFE(d_blobPool_sp);
+
     bslmt::ThreadAttributes attr;
     bsl::string             threadName("bmqNet-");
     attr.setThreadName(threadName + d_name);

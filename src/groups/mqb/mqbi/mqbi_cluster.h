@@ -44,6 +44,7 @@
 #include <mqbi_queue.h>
 
 // BMQ
+#include <bmqp_blobpoolutil.h>
 #include <bmqp_requestmanager.h>
 
 #include <bmqio_status.h>
@@ -516,12 +517,8 @@ struct ClusterResources {
     /// EventScheduler to use
     bdlmt::EventScheduler* d_scheduler_p;
 
-    /// Blob buffer factory to use
-    bdlbb::BlobBufferFactory* d_bufferFactory_p;
-
-    /// Pool of shared pointers to blob to
-    /// use.
-    BlobSpPool* d_blobSpPool_p;
+    /// Pool of blobs and buffers to use.
+    bmqp::BlobPoolUtil::BlobPoolSp d_blobPool_sp;
 
     /// Pool of PushStream elements for Proxy/Replica QueueEngine.
     bsl::shared_ptr<bdlma::ConcurrentPool> d_pushElementsPool_sp;
@@ -529,14 +526,21 @@ struct ClusterResources {
   public:
     // CREATORS
 
-    explicit ClusterResources(bdlmt::EventScheduler*    scheduler,
-                              bdlbb::BlobBufferFactory* bufferFactory,
-                              BlobSpPool*               blobSpPool);
+    /// @brief Create resources without a pool of PushStream elements.
+    ///
+    /// @param scheduler The event scheduler to use.
+    /// @param blobPool  The pool of blobs and buffers to use.
+    explicit ClusterResources(bdlmt::EventScheduler*                scheduler,
+                              const bmqp::BlobPoolUtil::BlobPoolSp& blobPool);
 
+    /// @brief Create resources.
+    ///
+    /// @param scheduler           The event scheduler to use.
+    /// @param blobPool            The pool of blobs and buffers to use.
+    /// @param pushElementsPool_sp The pool of PushStream elements to use.
     explicit ClusterResources(
         bdlmt::EventScheduler*                        scheduler,
-        bdlbb::BlobBufferFactory*                     bufferFactory,
-        BlobSpPool*                                   blobSpPool,
+        const bmqp::BlobPoolUtil::BlobPoolSp&         blobPool,
         const bsl::shared_ptr<bdlma::ConcurrentPool>& pushElementsPool_sp);
 
     ClusterResources(const ClusterResources& copy);
@@ -546,10 +550,10 @@ struct ClusterResources {
     /// Returns a pointer to the event scheduler
     bdlmt::EventScheduler* scheduler() const;
 
-    /// Returns a pointer to the blob buffer factory
+    /// @brief Return the blob buffer factory of the blob pool.
     bdlbb::BlobBufferFactory* bufferFactory() const;
 
-    /// Returns a pointer to the shared blob objects pool
+    /// @brief Return the pool of shared pointers to blobs of the blob pool.
     BlobSpPool* blobSpPool() const;
 
     /// Returns a shared pointer to the concurrent pool for Push elements
@@ -571,39 +575,32 @@ inline bool Cluster::doesFSMwriteQLIST() const
 }
 
 inline ClusterResources::ClusterResources(
-    bdlmt::EventScheduler*    scheduler,
-    bdlbb::BlobBufferFactory* bufferFactory,
-    BlobSpPool*               blobSpPool)
+    bdlmt::EventScheduler*                scheduler,
+    const bmqp::BlobPoolUtil::BlobPoolSp& blobPool)
 : d_scheduler_p(scheduler)
-, d_bufferFactory_p(bufferFactory)
-, d_blobSpPool_p(blobSpPool)
+, d_blobPool_sp(blobPool)
 , d_pushElementsPool_sp()
 {
     BSLS_ASSERT_SAFE(d_scheduler_p);
-    BSLS_ASSERT_SAFE(d_bufferFactory_p);
-    BSLS_ASSERT_SAFE(d_blobSpPool_p);
+    BSLS_ASSERT_SAFE(d_blobPool_sp);
 }
 
 inline ClusterResources::ClusterResources(
     bdlmt::EventScheduler*                        scheduler,
-    bdlbb::BlobBufferFactory*                     bufferFactory,
-    BlobSpPool*                                   blobSpPool,
+    const bmqp::BlobPoolUtil::BlobPoolSp&         blobPool,
     const bsl::shared_ptr<bdlma::ConcurrentPool>& pushElementsPool_sp)
 : d_scheduler_p(scheduler)
-, d_bufferFactory_p(bufferFactory)
-, d_blobSpPool_p(blobSpPool)
+, d_blobPool_sp(blobPool)
 , d_pushElementsPool_sp(pushElementsPool_sp)
 {
     BSLS_ASSERT_SAFE(d_scheduler_p);
-    BSLS_ASSERT_SAFE(d_bufferFactory_p);
-    BSLS_ASSERT_SAFE(d_blobSpPool_p);
+    BSLS_ASSERT_SAFE(d_blobPool_sp);
     BSLS_ASSERT_SAFE(d_pushElementsPool_sp);
 }
 
 inline ClusterResources::ClusterResources(const ClusterResources& copy)
 : d_scheduler_p(copy.d_scheduler_p)
-, d_bufferFactory_p(copy.d_bufferFactory_p)
-, d_blobSpPool_p(copy.d_blobSpPool_p)
+, d_blobPool_sp(copy.d_blobPool_sp)
 , d_pushElementsPool_sp(copy.d_pushElementsPool_sp)
 {
     // NOTHING
@@ -617,16 +614,13 @@ inline bdlmt::EventScheduler* ClusterResources::scheduler() const
 
 inline bdlbb::BlobBufferFactory* ClusterResources::bufferFactory() const
 {
-    return d_bufferFactory_p;
+    return d_blobPool_sp->bufferFactory();
 }
-// Blob buffer factory to use
 
 inline ClusterResources::BlobSpPool* ClusterResources::blobSpPool() const
 {
-    return d_blobSpPool_p;
+    return d_blobPool_sp->blobSpPool();
 }
-// Pool of shared pointers to blob to
-// use.
 
 inline const bsl::shared_ptr<bdlma::ConcurrentPool>&
 ClusterResources::pushElementsPool() const

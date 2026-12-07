@@ -96,16 +96,16 @@ int TransportManager::createAndStartTcpInterface(
 
     bslma::Allocator* alloc = d_allocators.get("Interface" +
                                                bsl::to_string(config.port()));
-    d_tcpSessionFactory_mp.load(new (*alloc)
-                                    TCPSessionFactory(config,
-                                                      d_scheduler_p,
-                                                      d_blobBufferFactory_p,
-                                                      d_blobSpPool_p,
-                                                      d_authenticator_mp.get(),
-                                                      d_negotiator_mp.get(),
-                                                      d_statController_p,
-                                                      alloc),
-                                alloc);
+    d_tcpSessionFactory_mp.load(
+        new (*alloc) TCPSessionFactory(config,
+                                       d_scheduler_p,
+                                       d_blobPool_sp->bufferFactory(),
+                                       d_blobPool_sp->blobSpPool(),
+                                       d_authenticator_mp.get(),
+                                       d_negotiator_mp.get(),
+                                       d_statController_p,
+                                       alloc),
+        alloc);
 
     return d_tcpSessionFactory_mp->start(errorDescription);
 }
@@ -320,8 +320,7 @@ int TransportManager::selfNodeIdLocked(
 
 TransportManager::TransportManager(
     bdlmt::EventScheduler*            scheduler,
-    bdlbb::BlobBufferFactory*         blobBufferFactory,
-    bmqp::BlobPoolUtil::BlobSpPool*   blobSpPool,
+    bmqp::BlobPoolSource*             blobPoolSource,
     bslma::ManagedPtr<Authenticator>& authenticator,
     bslma::ManagedPtr<Negotiator>&    negotiator,
     mqbstat::StatController*          statController,
@@ -329,8 +328,8 @@ TransportManager::TransportManager(
 : d_allocators(allocator)
 , d_state(e_STOPPED)
 , d_scheduler_p(scheduler)
-, d_blobBufferFactory_p(blobBufferFactory)
-, d_blobSpPool_p(blobSpPool)
+, d_blobPoolSource_p(blobPoolSource)
+, d_blobPool_sp()
 , d_authenticator_mp(authenticator)
 , d_negotiator_mp(negotiator)
 , d_statController_p(statController)
@@ -340,6 +339,9 @@ TransportManager::TransportManager(
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(scheduler->clockType() ==
                      bsls::SystemClockType::e_MONOTONIC);
+    BSLS_ASSERT_SAFE(d_blobPoolSource_p);
+
+    d_blobPool_sp = d_blobPoolSource_p->getBlobPool("TransportManager");
 }
 
 TransportManager::~TransportManager()
@@ -511,7 +513,7 @@ int TransportManager::createCluster(
     bslma::Allocator*          alloc = d_allocators.get(name);
     bslma::ManagedPtr<Cluster> cluster(
         new (*alloc)
-            ClusterImp(name, nodes, myNodeId, d_blobBufferFactory_p, alloc),
+            ClusterImp(name, nodes, myNodeId, d_blobPoolSource_p, alloc),
         alloc);
 
     // At the moment, only TCP is supported, validate that

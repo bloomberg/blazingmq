@@ -758,7 +758,8 @@ static void test1_write()
     bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
         bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
-    mqbnet::Channel channel(&bufferFactory, "test", alloc);
+    bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
+    mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
         bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
@@ -841,7 +842,8 @@ static void test2_highWatermark()
     bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
         bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
-    mqbnet::Channel channel(&bufferFactory, "test", alloc);
+    bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
+    mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
         bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
@@ -949,7 +951,8 @@ static void test3_highWatermarkInWriteCb()
     bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
         bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
-    mqbnet::Channel channel(&bufferFactory, "test", alloc);
+    bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
+    mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
         bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
@@ -1055,7 +1058,8 @@ static void test4_controlBlob()
     bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
         bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
-    mqbnet::Channel channel(&bufferFactory, "test", alloc);
+    bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
+    mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
         bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
@@ -1142,7 +1146,8 @@ static void test5_reconnect()
     bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
         bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
-    mqbnet::Channel channel(&bufferFactory, "test", alloc);
+    bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
+    mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
         bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
@@ -1237,11 +1242,12 @@ static void test6_staleWatermark()
     bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
         bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
 
     {
         PVV("LWM from a reset channel");
 
-        mqbnet::Channel channel(&bufferFactory, "test", alloc);
+        mqbnet::Channel channel(&blobPoolSource, "test", alloc);
 
         bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
             bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
@@ -1270,7 +1276,7 @@ static void test6_staleWatermark()
     {
         PVV("HWM from a replaced channel");
 
-        mqbnet::Channel channel(&bufferFactory, "test", alloc);
+        mqbnet::Channel channel(&blobPoolSource, "test", alloc);
 
         bsl::shared_ptr<bmqio::TestChannelEx> oldChannel =
             bsl::allocate_shared<bmqio::TestChannelEx>(alloc,

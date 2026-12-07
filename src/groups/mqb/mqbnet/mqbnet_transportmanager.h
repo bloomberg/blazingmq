@@ -176,12 +176,11 @@ class TransportManager {
     bdlmt::EventScheduler* d_scheduler_p;
     // Event scheduler, held not owned
 
-    bdlbb::BlobBufferFactory* d_blobBufferFactory_p;
-    // BlobBufferFactory to use by the
-    // sessions
+    /// Source of blob pools, held not owned.
+    bmqp::BlobPoolSource* d_blobPoolSource_p;
 
-    /// Pool of blobs the session factory reads events into, held not owned
-    bmqp::BlobPoolUtil::BlobSpPool* d_blobSpPool_p;
+    /// Pool of blobs and buffers used by the sessions.
+    bmqp::BlobPoolUtil::BlobPoolSp d_blobPool_sp;
 
     /// Authenticator to use for authenticating a connection.
     bslma::ManagedPtr<mqbnet::Authenticator> d_authenticator_mp;
@@ -299,12 +298,16 @@ class TransportManager {
 
     // CREATORS
 
-    /// Create a new `TransportManager` using the specified `scheduler`,
-    /// `blobBufferFactory`, `blobSpPool`, `negotiator` and `statController`
-    /// and the specified `allocator` for any memory allocation.
+    /// @brief Create a new `TransportManager`.
+    ///
+    /// @param scheduler      The event scheduler to use.
+    /// @param blobPoolSource The source of blob pools.
+    /// @param authenticator  The authenticator for new connections.
+    /// @param negotiator     The negotiator for new connections.
+    /// @param statController The stat controller to use.
+    /// @param allocator      The allocator to use.
     TransportManager(bdlmt::EventScheduler*            scheduler,
-                     bdlbb::BlobBufferFactory*         blobBufferFactory,
-                     bmqp::BlobPoolUtil::BlobSpPool*   blobSpPool,
+                     bmqp::BlobPoolSource*             blobPoolSource,
                      bslma::ManagedPtr<Authenticator>& authenticator,
                      bslma::ManagedPtr<Negotiator>&    negotiator,
                      mqbstat::StatController*          statController,

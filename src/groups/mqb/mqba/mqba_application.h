@@ -30,13 +30,10 @@
 
 // BMQ
 #include <bmqma_countingallocatorstore.h>
+#include <bmqp_blobpoolutil.h>
 
 // BDE
 #include <ball_log.h>
-#include <bdlbb_blob.h>
-#include <bdlbb_pooledblobbufferfactory.h>
-#include <bdlcc_objectpool.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bdlmt_threadpool.h>
 #include <bsl_functional.h>
 #include <bsl_memory.h>
@@ -116,12 +113,7 @@ class Application {
         AuthenticationControllerMp;
     typedef bslma::ManagedPtr<mqbauthz::AuthorizationController>
         AuthorizationControllerMp;
-    typedef bslma::ManagedPtr<mqbnet::TransportManager> TransportManagerMp;
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-                                                           BlobSpPool;
+    typedef bslma::ManagedPtr<mqbnet::TransportManager>    TransportManagerMp;
     typedef bsl::vector<bsl::shared_ptr<mqbnet::Session> > Sessions;
 
     // Data members
@@ -143,9 +135,8 @@ class Application {
     /// blocked ("deadlock").  Note that rerouted commands never route again.
     bdlmt::ThreadPool d_adminRerouteExecutionPool;
 
-    bdlbb::PooledBlobBufferFactory d_bufferFactory;
-
-    BlobSpPool d_blobSpPool;
+    /// Source of blob pools.
+    bmqp::BlobPoolSource d_blobPoolSource;
 
     bsl::shared_ptr<bdlma::ConcurrentPool> d_pushElementsPool_sp;
 

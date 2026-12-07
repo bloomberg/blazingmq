@@ -21,10 +21,10 @@
 #include <mqbnet_mockcluster.h>
 
 // BMQ
+#include <bmqp_blobpoolutil.h>
 #include <bmqp_ctrlmsg_messages.h>
 
 // BDE
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_string.h>
 
 // TEST DRIVER
@@ -70,11 +70,10 @@ static void test2_activeNodeWithinDC()
     // Set up mock cluster
     mqbcfg::ClusterDefinition clusterConfig(
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    mqbnet::MockCluster mockCluster(clusterConfig,
-                                    &bufferFactory,
+    bmqp::BlobPoolSource blobPoolSource(1024,
+                                        bmqtst::TestHelperUtil::allocator());
+    mqbnet::MockCluster  mockCluster(clusterConfig,
+                                    &blobPoolSource,
                                     bmqtst::TestHelperUtil::allocator());
 
     // Populate cluster nodes
@@ -87,7 +86,7 @@ static void test2_activeNodeWithinDC()
     clusterNodeConfig.name()       = "east-1";
     mqbnet::MockClusterNode east1(&mockCluster,
                                   clusterNodeConfig,
-                                  &bufferFactory,
+                                  &blobPoolSource,
                                   bmqtst::TestHelperUtil::allocator());
     nodes.push_back(&east1);
 
@@ -95,7 +94,7 @@ static void test2_activeNodeWithinDC()
     clusterNodeConfig.name()       = "west-1";
     mqbnet::MockClusterNode west1(&mockCluster,
                                   clusterNodeConfig,
-                                  &bufferFactory,
+                                  &blobPoolSource,
                                   bmqtst::TestHelperUtil::allocator());
     nodes.push_back(&west1);
 
@@ -162,11 +161,10 @@ static void test3_activeNodeOutsideDC()
     // Set up mock cluster
     mqbcfg::ClusterDefinition clusterConfig(
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    mqbnet::MockCluster mockCluster(clusterConfig,
-                                    &bufferFactory,
+    bmqp::BlobPoolSource blobPoolSource(1024,
+                                        bmqtst::TestHelperUtil::allocator());
+    mqbnet::MockCluster  mockCluster(clusterConfig,
+                                    &blobPoolSource,
                                     bmqtst::TestHelperUtil::allocator());
 
     // Populate cluster nodes
@@ -179,7 +177,7 @@ static void test3_activeNodeOutsideDC()
     clusterNodeConfig.name()       = "east-1";
     mqbnet::MockClusterNode east1(&mockCluster,
                                   clusterNodeConfig,
-                                  &bufferFactory,
+                                  &blobPoolSource,
                                   bmqtst::TestHelperUtil::allocator());
     nodes.push_back(&east1);
 
@@ -187,7 +185,7 @@ static void test3_activeNodeOutsideDC()
     clusterNodeConfig.name()       = "west-1";
     mqbnet::MockClusterNode west1(&mockCluster,
                                   clusterNodeConfig,
-                                  &bufferFactory,
+                                  &blobPoolSource,
                                   bmqtst::TestHelperUtil::allocator());
     nodes.push_back(&west1);
 
@@ -240,11 +238,10 @@ static void test4_panicInExtendedMode()
     // Set up mock cluster
     mqbcfg::ClusterDefinition clusterConfig(
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    mqbnet::MockCluster mockCluster(clusterConfig,
-                                    &bufferFactory,
+    bmqp::BlobPoolSource blobPoolSource(1024,
+                                        bmqtst::TestHelperUtil::allocator());
+    mqbnet::MockCluster  mockCluster(clusterConfig,
+                                    &blobPoolSource,
                                     bmqtst::TestHelperUtil::allocator());
 
     // Populate cluster nodes
@@ -257,7 +254,7 @@ static void test4_panicInExtendedMode()
     clusterNodeConfig.name()       = "east-1";
     mqbnet::MockClusterNode east1(&mockCluster,
                                   clusterNodeConfig,
-                                  &bufferFactory,
+                                  &blobPoolSource,
                                   bmqtst::TestHelperUtil::allocator());
     nodes.push_back(&east1);
 
@@ -265,7 +262,7 @@ static void test4_panicInExtendedMode()
     clusterNodeConfig.name()       = "west-1";
     mqbnet::MockClusterNode west1(&mockCluster,
                                   clusterNodeConfig,
-                                  &bufferFactory,
+                                  &blobPoolSource,
                                   bmqtst::TestHelperUtil::allocator());
     nodes.push_back(&west1);
 
@@ -329,11 +326,10 @@ static void test5_noPanicWhenStopping()
     // Set up mock cluster
     mqbcfg::ClusterDefinition clusterConfig(
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    mqbnet::MockCluster mockCluster(clusterConfig,
-                                    &bufferFactory,
+    bmqp::BlobPoolSource blobPoolSource(1024,
+                                        bmqtst::TestHelperUtil::allocator());
+    mqbnet::MockCluster  mockCluster(clusterConfig,
+                                    &blobPoolSource,
                                     bmqtst::TestHelperUtil::allocator());
 
     // Populate cluster nodes
@@ -346,7 +342,7 @@ static void test5_noPanicWhenStopping()
     clusterNodeConfig.name()       = "east-1";
     mqbnet::MockClusterNode east1(&mockCluster,
                                   clusterNodeConfig,
-                                  &bufferFactory,
+                                  &blobPoolSource,
                                   bmqtst::TestHelperUtil::allocator());
     nodes.push_back(&east1);
 
@@ -354,7 +350,7 @@ static void test5_noPanicWhenStopping()
     clusterNodeConfig.name()       = "west-1";
     mqbnet::MockClusterNode west1(&mockCluster,
                                   clusterNodeConfig,
-                                  &bufferFactory,
+                                  &blobPoolSource,
                                   bmqtst::TestHelperUtil::allocator());
     nodes.push_back(&west1);
 

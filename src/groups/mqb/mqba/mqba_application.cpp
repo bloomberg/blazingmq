@@ -81,18 +81,8 @@ namespace BloombergLP {
 namespace mqba {
 
 namespace {
-const int                k_BLOBBUFFER_SIZE           = 4 * 1024;
-const int                k_BLOB_POOL_GROWTH_STRATEGY = 1024;
-const bsls::Types::Int64 k_STOP_REQUEST_TIMEOUT_MS   = 5000;
-
-/// Create a new blob at the specified `arena` address, using the specified
-/// `bufferFactory` and `allocator`.
-void createBlob(bdlbb::BlobBufferFactory* bufferFactory,
-                void*                     arena,
-                bslma::Allocator*         allocator)
-{
-    new (arena) bdlbb::Blob(bufferFactory, allocator);
-}
+const int                k_BLOBBUFFER_SIZE         = 4 * 1024;
+const bsls::Types::Int64 k_STOP_REQUEST_TIMEOUT_MS = 5000;
 
 }  // close unnamed namespace
 
@@ -146,16 +136,7 @@ Application::Application(bdlmt::EventScheduler* scheduler,
                               1,
                               bsls::TimeInterval(120).totalMilliseconds(),
                               allocator)
-, d_bufferFactory(k_BLOBBUFFER_SIZE,
-                  bsls::BlockGrowth::BSLS_CONSTANT,
-                  d_allocators.get("BufferFactory"))
-
-, d_blobSpPool(bdlf::BindUtil::bind(&createBlob,
-                                    &d_bufferFactory,
-                                    bdlf::PlaceHolders::_1,   // arena
-                                    bdlf::PlaceHolders::_2),  // allocator
-               k_BLOB_POOL_GROWTH_STRATEGY,
-               d_allocators.get("BlobSpPool"))
+, d_blobPoolSource(k_BLOBBUFFER_SIZE, d_allocators.get("BlobPoolSource"))
 , d_pushElementsPool_sp(bsl::allocate_shared<bdlma::ConcurrentPool>(
       d_allocators.get("PushElementsPool"),
       sizeof(mqbblp::PushStream::Element),
@@ -273,10 +254,10 @@ int Application::start(bsl::ostream& errorDescription)
         }
     }
 
-    mqbi::ClusterResources resources(d_scheduler_p,
-                                     &d_bufferFactory,
-                                     &d_blobSpPool,
-                                     d_pushElementsPool_sp);
+    mqbi::ClusterResources resources(
+        d_scheduler_p,
+        d_blobPoolSource.getBlobPool("ClusterResources"),
+        d_pushElementsPool_sp);
 
     // Start the StatController
     d_statController_mp.load(
@@ -288,7 +269,7 @@ int Application::start(bsl::ostream& errorDescription)
                                  bdlf::PlaceHolders::_3,  // os
                                  false),                  // fromReroute
             d_pluginManager_mp.get(),
-            &d_bufferFactory,
+            d_blobPoolSource.getBlobPool("StatController")->bufferFactory(),
             d_allocatorsStatContext_p,
             d_scheduler_p,
             d_allocators.get("StatController")),
@@ -344,10 +325,11 @@ int Application::start(bsl::ostream& errorDescription)
 
     // Start the transport manager
     bslma::ManagedPtr<mqbnet::Authenticator> authenticatorMp(
-        new (*d_allocator_p) Authenticator(d_authenticationController_mp.get(),
-                                           &d_blobSpPool,
-                                           d_scheduler_p,
-                                           d_allocators.get("Authenticator")),
+        new (*d_allocator_p) Authenticator(
+            d_authenticationController_mp.get(),
+            d_blobPoolSource.getBlobPool("Authenticator")->blobSpPool(),
+            d_scheduler_p,
+            d_allocators.get("Authenticator")),
         d_allocator_p);
 
     bsl::shared_ptr<mqbi::Authorizer> authorizer_sp =
@@ -355,11 +337,14 @@ int Application::start(bsl::ostream& errorDescription)
             d_allocators.get("Authorizer"),
             d_authorizationController_mp.get());
 
+    const bmqp::BlobPoolUtil::BlobPoolSp negotiatorBlobPool =
+        d_blobPoolSource.getBlobPool("SessionNegotiator");
+
     SessionNegotiator* sessionNegotiator = new (*d_allocator_p)
-        SessionNegotiator(&d_bufferFactory,
+        SessionNegotiator(negotiatorBlobPool->bufferFactory(),
                           d_dispatcher_mp.get(),
                           d_statController_mp->clientsStatContext(),
-                          &d_blobSpPool,
+                          negotiatorBlobPool->blobSpPool(),
                           d_scheduler_p,
                           authorizer_sp,
                           d_allocators.get("SessionNegotiator"));
@@ -378,8 +363,7 @@ int Application::start(bsl::ostream& errorDescription)
 
     d_transportManager_mp.load(new (*d_allocator_p) mqbnet::TransportManager(
                                    d_scheduler_p,
-                                   &d_bufferFactory,
-                                   &d_blobSpPool,
+                                   &d_blobPoolSource,
                                    authenticatorMp,
                                    negotiatorMp,
                                    d_statController_mp.get(),

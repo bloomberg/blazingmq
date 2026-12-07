@@ -19,13 +19,13 @@
 #include <mqbnet_mockcluster.h>
 
 // BMQ
+#include <bmqp_blobpoolutil.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
 
 #include <bmqio_testchannel.h>
 
 // BDE
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
 #include <bsl_string_view.h>
@@ -54,18 +54,17 @@ static void test1_BreathingTest()
 
     mqbcfg::ClusterDefinition clusterConfig(
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    mqbnet::MockCluster mockCluster(clusterConfig,
-                                    &bufferFactory,
+    bmqp::BlobPoolSource blobPoolSource(1024,
+                                        bmqtst::TestHelperUtil::allocator());
+    mqbnet::MockCluster  mockCluster(clusterConfig,
+                                    &blobPoolSource,
                                     bmqtst::TestHelperUtil::allocator());
 
     mqbcfg::ClusterNode clusterNodeConfig(bmqtst::TestHelperUtil::allocator());
     mqbnet::MockClusterNode mockClusterNode(
         &mockCluster,
         clusterNodeConfig,
-        &bufferFactory,
+        &blobPoolSource,
         bmqtst::TestHelperUtil::allocator());
 
     bsl::shared_ptr<bmqio::TestChannel> testChannel;
