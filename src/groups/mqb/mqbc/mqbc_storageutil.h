@@ -1101,7 +1101,8 @@ class StorageMonitor : public mqbs::StorageMonitor {
     /// Return the storage of the queue having the specified `uri` on the
     /// specified `partitionId`, or an empty pointer if there is none.  Safe
     /// to call from any thread.
-    StorageSp find(const bmqt::Uri& uri, int partitionId) const;
+    StorageSp find(const bmqt::Uri& uri,
+                   int              partitionId) const BSLS_KEYWORD_OVERRIDE;
 
     void loadAllStorages(bsl::vector<StorageSp>* result,
                          int partitionId) BSLS_KEYWORD_OVERRIDE;
