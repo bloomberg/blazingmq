@@ -49,6 +49,9 @@
 #include <mqbnet_cluster.h>
 #include <mqbnet_transportmanager.h>
 
+// BMQ
+#include <bmqp_blobpoolutil.h>
+
 // BDE
 #include <bdlbb_blob.h>
 #include <bdlbb_pooledblobbufferfactory.h>
@@ -171,11 +174,11 @@ class Cluster : public mqbi::Cluster {
     bsl::string d_name;
     // Cluster name
 
-    bdlbb::PooledBlobBufferFactory d_bufferFactory;
-    // Buffer factory to use
+    /// Source of blob pools.
+    bmqp::BlobPoolSource d_blobPoolSource;
 
-    BlobSpPool d_blobSpPool;
-    // Blob sp pool to use
+    /// Pool of blobs and buffers to use.
+    bmqp::BlobPoolUtil::BlobPoolSp d_blobPool_sp;
 
     mqbmock::Dispatcher d_dispatcher;
     // Event dispatcher to use
@@ -623,7 +626,7 @@ inline void Cluster::_setPutFunctor(const PutFunctor& f)
 
 inline Cluster::BlobSpPool* Cluster::_blobSpPool()
 {
-    return &d_blobSpPool;
+    return d_blobPool_sp->blobSpPool();
 }
 
 inline bdlmt::EventScheduler& Cluster::_scheduler()
@@ -648,7 +651,7 @@ inline mqbc::ClusterState* Cluster::_state()
 
 inline bdlbb::BlobBufferFactory* Cluster::bufferFactory()
 {
-    return &d_bufferFactory;
+    return d_blobPool_sp->bufferFactory();
 }
 
 inline void Cluster::advanceTime(int seconds)

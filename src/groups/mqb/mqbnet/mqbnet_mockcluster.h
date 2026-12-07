@@ -96,11 +96,15 @@ class MockClusterNode : public ClusterNode {
 
     // CREATORS
 
-    /// Create a new object, associated to the specified `cluster` with the
-    /// specified `config` and using the specified `allocator`.
+    /// @brief Create a new node of the `cluster`.
+    ///
+    /// @param cluster        The cluster this node belongs to.
+    /// @param config         The configuration of this node.
+    /// @param blobPoolSource The source of the blob pool of this node.
+    /// @param allocator      The allocator to use.
     MockClusterNode(MockCluster*               cluster,
                     const mqbcfg::ClusterNode& config,
-                    bdlbb::BlobBufferFactory*  blobBufferFactory,
+                    bmqp::BlobPoolSource*      blobPoolSource,
                     bslma::Allocator*          allocator);
 
     /// Destructor.
@@ -246,10 +250,13 @@ class MockCluster : public Cluster {
 
     // CREATORS
 
-    /// Create a new object with the specified `config`, using the specified
-    /// `allocator`.
+    /// @brief Create a new cluster.
+    ///
+    /// @param config         The configuration of this cluster.
+    /// @param blobPoolSource The source of blob pools for the nodes.
+    /// @param allocator      The allocator to use.
     MockCluster(const mqbcfg::ClusterDefinition& config,
-                bdlbb::BlobBufferFactory*        blobBufferFactory,
+                bmqp::BlobPoolSource*            blobPoolSource,
                 bslma::Allocator*                allocator);
 
     /// Destructor

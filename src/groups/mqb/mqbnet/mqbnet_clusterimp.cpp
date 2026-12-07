@@ -43,13 +43,13 @@ namespace mqbnet {
 
 ClusterNodeImp::ClusterNodeImp(ClusterImp*                cluster,
                                const mqbcfg::ClusterNode& config,
-                               bdlbb::BlobBufferFactory*  blobBufferFactory,
+                               bmqp::BlobPoolSource*      blobPoolSource,
                                bslma::Allocator*          allocator)
 : d_allocators(allocator)
 , d_cluster_p(cluster)
 , d_config(config, allocator)
 , d_description(allocator)
-, d_channel(blobBufferFactory, config.name(), d_allocators.get(config.name()))
+, d_channel(blobPoolSource, config.name(), d_allocators.get(config.name()))
 , d_identity(allocator)
 , d_isReading(false)
 {
@@ -192,8 +192,8 @@ void ClusterImp::notifyObserversOfNodeStateChange(ClusterNode* node,
 ClusterImp::ClusterImp(bsl::string_view                        name,
                        const bsl::vector<mqbcfg::ClusterNode>& nodesConfig,
                        int                                     selfNodeId,
-                       bdlbb::BlobBufferFactory* blobBufferFactory,
-                       bslma::Allocator*         allocator)
+                       bmqp::BlobPoolSource*                   blobPoolSource,
+                       bslma::Allocator*                       allocator)
 : d_name(name, allocator)
 , d_nodesConfig(nodesConfig, allocator)
 , d_selfNodeId(selfNodeId)
@@ -209,7 +209,7 @@ ClusterImp::ClusterImp(bsl::string_view                        name,
     bsl::vector<mqbcfg::ClusterNode>::const_iterator nodeIt;
     for (nodeIt = d_nodesConfig.begin(); nodeIt != d_nodesConfig.end();
          ++nodeIt) {
-        d_nodes.emplace_back(this, *nodeIt, blobBufferFactory);
+        d_nodes.emplace_back(this, *nodeIt, blobPoolSource);
         d_nodesList.emplace_back(&d_nodes.back());
         if (nodeIt->id() == selfNodeId) {
             d_selfNode = d_nodesList.back();

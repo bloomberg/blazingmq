@@ -310,6 +310,7 @@ class Tester {
     bsl::string                            d_clusterLocation;
     bsl::string                            d_clusterArchiveLocation;
     bmqp::BlobPoolUtil::BlobSpPoolSp       d_blobSpPool_sp;
+    bmqp::BlobPoolSource                   d_blobPoolSource;
     mqbcfg::PartitionConfig                d_partitionCfg;
     mqbcfg::ClusterDefinition              d_clusterCfg;
     bsl::vector<mqbcfg::ClusterNode>       d_clusterNodesCfg;
@@ -336,6 +337,7 @@ class Tester {
     , d_clusterArchiveLocation(d_clusterLocation, d_allocator_p)
     , d_blobSpPool_sp(
           bmqp::BlobPoolUtil::createBlobPool(&d_bufferFactory, d_allocator_p))
+    , d_blobPoolSource(1024, d_allocator_p)
     , d_partitionCfg(d_allocator_p)
     , d_clusterCfg(d_allocator_p)
     , d_clusterNodesCfg(d_allocator_p)
@@ -394,7 +396,7 @@ class Tester {
             bslma::ManagedPtrUtil::allocateManaged<mqbnet::MockCluster>(
                 d_allocator_p,
                 d_clusterCfg,
-                &d_bufferFactory);
+                &d_blobPoolSource);
         // This check is bugged:
         // https://github.com/llvm/llvm-project/issues/52837
         // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer)

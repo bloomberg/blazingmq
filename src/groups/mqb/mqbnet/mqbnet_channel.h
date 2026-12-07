@@ -71,6 +71,7 @@
 
 // BMQ
 #include <bmqp_ackeventbuilder.h>
+#include <bmqp_blobpoolutil.h>
 #include <bmqp_confirmeventbuilder.h>
 #include <bmqp_protocol.h>
 #include <bmqp_pusheventbuilder.h>
@@ -128,8 +129,6 @@ class Channel {
     typedef bmqc::MonitoredQueue<
         bdlcc::SingleConsumerQueue<bslma::ManagedPtr<Item> > >
         ItemQueue;
-
-    typedef bmqp::BlobPoolUtil::BlobSpPoolSp BlobSpPoolSp;
 
     /// Const references to everything needed to writeBufferedItem PUT.
     /// This is template parameter to generalized writing code.
@@ -374,7 +373,8 @@ class Channel {
     /// Counting allocator
     bslma::Allocator* d_allocator_p;
 
-    BlobSpPoolSp d_blobSpPool_sp;
+    /// Pool of blobs used by the event builders.
+    bmqp::BlobPoolUtil::BlobPoolSp d_blobPool_sp;
 
     bmqp::PutEventBuilder d_putBuilder;
 
@@ -534,10 +534,14 @@ class Channel {
 
     // CREATORS
 
-    /// Create a new object using the specified `allocator`.
-    Channel(bdlbb::BlobBufferFactory* blobBufferFactory,
-            const bsl::string&        name,
-            bslma::Allocator*         allocator);
+    /// @brief Create a new channel.
+    ///
+    /// @param blobPoolSource The source of the blob pool of this channel.
+    /// @param name           The name of this channel.
+    /// @param allocator      The allocator to use.
+    Channel(bmqp::BlobPoolSource* blobPoolSource,
+            const bsl::string&    name,
+            bslma::Allocator*     allocator);
 
     ~Channel();
 

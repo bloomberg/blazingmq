@@ -115,11 +115,15 @@ class ClusterNodeImp : public ClusterNode {
 
     // CREATORS
 
-    /// Create a new object, associated to the specified `cluster` with the
-    /// specified `config` and using the specified `allocator`.
+    /// @brief Create a new node of the `cluster`.
+    ///
+    /// @param cluster        The cluster this node belongs to.
+    /// @param config         The configuration of this node.
+    /// @param blobPoolSource The source of the blob pool of this node.
+    /// @param allocator      The allocator to use.
     ClusterNodeImp(ClusterImp*                cluster,
                    const mqbcfg::ClusterNode& config,
-                   bdlbb::BlobBufferFactory*  blobBufferFactory,
+                   bmqp::BlobPoolSource*      blobPoolSource,
                    bslma::Allocator*          allocator);
 
     /// Destructor.
@@ -278,13 +282,13 @@ class ClusterImp : public Cluster {
     /// @param name The name of this cluster.
     /// @param nodesConfig The configuration of the cluster nodes.
     /// @param selfNodeId The id of the current node.
-    /// @param blobBufferFactory The blob buffer factory to use.
+    /// @param blobPoolSource The source of blob pools for the nodes.
     /// @param allocator The allocator to use.
     explicit ClusterImp(bsl::string_view                        name,
                         const bsl::vector<mqbcfg::ClusterNode>& nodesConfig,
                         int                                     selfNodeId,
-                        bdlbb::BlobBufferFactory* blobBufferFactory,
-                        bslma::Allocator*         allocator);
+                        bmqp::BlobPoolSource*                   blobPoolSource,
+                        bslma::Allocator*                       allocator);
 
     /// Destructor
     ~ClusterImp() BSLS_KEYWORD_OVERRIDE;
