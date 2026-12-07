@@ -400,7 +400,6 @@ class Tester {
         d_dsCfg
             .setScheduler(&d_scheduler)
             // provide a scheduler which has not been started
-            .setBufferFactory(&d_bufferFactory)
             .setPreallocate(d_partitionCfg.preallocate())
             .setPrefaultPages(d_partitionCfg.prefaultPages())
             .setLocation(d_partitionCfg.location())

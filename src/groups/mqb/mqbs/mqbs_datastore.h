@@ -408,8 +408,6 @@ class DataStoreConfig {
 
   private:
     // DATA
-    bdlbb::BlobBufferFactory* d_bufferFactory_p;
-
     bdlmt::EventScheduler* d_scheduler_p;
 
     bool d_preallocate;
@@ -451,7 +449,6 @@ class DataStoreConfig {
     DataStoreConfig();
 
     // MANIPULATORS
-    DataStoreConfig& setBufferFactory(bdlbb::BlobBufferFactory* value);
     DataStoreConfig& setScheduler(bdlmt::EventScheduler* value);
     DataStoreConfig& setPreallocate(bool value);
     DataStoreConfig& setPrefaultPages(bool value);
@@ -472,7 +469,6 @@ class DataStoreConfig {
     DataStoreConfig& setMaxArchivedFileSets(int value);
 
     // ACCESSORS
-    bdlbb::BlobBufferFactory* bufferFactory() const;
     bdlmt::EventScheduler*    scheduler() const;
     bool                      hasPreallocate() const;
     bool                      hasPrefaultPages() const;
@@ -993,13 +989,6 @@ inline bool DataStoreConfigQueueInfo::isRecorded() const
 
 // MANIPULATORS
 inline DataStoreConfig&
-DataStoreConfig::setBufferFactory(bdlbb::BlobBufferFactory* value)
-{
-    d_bufferFactory_p = value;
-    return *this;
-}
-
-inline DataStoreConfig&
 DataStoreConfig::setScheduler(bdlmt::EventScheduler* value)
 {
     // PRECONDITIONS
@@ -1103,11 +1092,6 @@ inline DataStoreConfig& DataStoreConfig::setMaxArchivedFileSets(int value)
 }
 
 // ACCESSORS
-inline bdlbb::BlobBufferFactory* DataStoreConfig::bufferFactory() const
-{
-    return d_bufferFactory_p;
-}
-
 inline bdlmt::EventScheduler* DataStoreConfig::scheduler() const
 {
     return d_scheduler_p;

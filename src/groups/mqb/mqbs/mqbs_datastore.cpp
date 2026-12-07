@@ -110,8 +110,7 @@ unsigned int DataStoreConfigQueueInfo::advanceAndCount(
 
 // CREATORS
 DataStoreConfig::DataStoreConfig()
-: d_bufferFactory_p(0)
-, d_scheduler_p(0)
+: d_scheduler_p(0)
 , d_preallocate(false)
 , d_prefaultPages(false)
 , d_location()
