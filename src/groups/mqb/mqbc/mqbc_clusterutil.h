@@ -294,6 +294,12 @@ struct ClusterUtil {
     populateAppInfos(bsl::vector<bmqp_ctrlmsg::AppIdInfo>* appIdInfos,
                      const mqbconfm::QueueMode&            domainConfig);
 
+    /// Append to the specified `appIdInfos` one element per appId/key pair
+    /// of the specified `appInfos`.
+    static void
+    loadAppIdInfos(bsl::vector<bmqp_ctrlmsg::AppIdInfo>* appIdInfos,
+                   const AppInfos&                       appInfos);
+
     /// Unregister the specified 'removed' and register the specified `added`
     /// for the specified  `domainName` and the specified `uri`.  if the `uri`
     /// is empty, update all queues in the domain.

@@ -519,8 +519,7 @@ bool ClusterQueueHelper::assignQueue(const QueueContextSp& queueContext)
     }
     else if (d_clusterData_p->electorInfo().hasActiveLeader()) {
         if (d_clusterData_p->electorInfo().isSelfLeader()) {
-            if (bmqp_ctrlmsg::NodeStatus::E_AVAILABLE !=
-                d_clusterData_p->membership().selfNodeStatus()) {
+            if (!isSelfAvailable()) {
                 // Self is the leader but has not finished recovering its own
                 // cluster state yet (not AVAILABLE).  Assigning now would act
                 // on a not-yet-replayed cluster state -- e.g. mint a fresh
@@ -753,6 +752,34 @@ void ClusterQueueHelper::onQueueUnassignmentResponse(
                          << (responder ? responder->nodeDescription()
                                        : "** none **")
                          << " did not succeed: " << response;
+
+    if (status.category() != bmqp_ctrlmsg::StatusCategory::E_REFUSED ||
+        (status.code() != mqbi::ClusterErrorCode::e_SOURCE_NOT_PRIMARY &&
+         status.code() != mqbi::ClusterErrorCode::e_UNKNOWN_QUEUE)) {
+        // An unassignment requested earlier may still commit: the request
+        // timed out, or the leader is not active ('e_NOT_LEADER') or failed
+        // to propose ('e_CSL_FAILURE').
+        return;  // RETURN
+    }
+
+    // An active leader refused the request as stale.  Any unassignment
+    // requested earlier has committed or will never commit.  Clear the marker
+    // of this request and process the open requests parked behind the marker.
+    // This is to avoid parking them until a later GC request commits.
+    const unsigned int requestLeaseId = requestContext->request()
+                                            .choice()
+                                            .clusterMessage()
+                                            .choice()
+                                            .queueUnassignmentRequest()
+                                            .primaryLeaseId();
+    QueueLiveState& liveQInfo = queueContext->d_liveQInfo;
+    if (liveQInfo.d_unassignmentRequestLeaseId == requestLeaseId) {
+        liveQInfo.d_unassignmentRequestLeaseId = 0;
+
+        if (isQueueAssigned(*queueContext)) {
+            onQueueContextAssigned(queueContext);
+        }
+    }
 }
 
 void ClusterQueueHelper::processQueueUnassignmentRequest(
@@ -1043,8 +1070,7 @@ void ClusterQueueHelper::onQueueContextAssigned(
         const ClusterStatePartitionInfo& pinfo = d_clusterState_p->partition(
             pid);
 
-        if (bmqp_ctrlmsg::NodeStatus::E_AVAILABLE !=
-            d_clusterData_p->membership().selfNodeStatus()) {
+        if (!isSelfAvailable()) {
             // Self is not available, we have to postpone processing the queue
             // opening.
 
@@ -1573,10 +1599,7 @@ void ClusterQueueHelper::processOpenQueueRequest(
         return;  // RETURN
     }
 
-    const int  pid = context->queueContext()->partitionId();
-    const bool isSelfAvailable =
-        d_clusterData_p->membership().selfNodeStatus() ==
-        bmqp_ctrlmsg::NodeStatus::E_AVAILABLE;
+    const int pid = context->queueContext()->partitionId();
 
     if (hasPendingUnassignmentRequest(*context->queueContext())) {
         // Self asked the leader to unassign this idle queue.  Serving the open
@@ -1595,7 +1618,7 @@ void ClusterQueueHelper::processOpenQueueRequest(
         context->queueContext()->d_liveQInfo.d_pending.push_back(context);
         return;  // RETURN
     }
-    if (hasActiveAvailablePrimary(pid) && isSelfAvailable) {
+    if (hasActiveAvailablePrimary(pid) && isSelfAvailable()) {
         if (d_clusterState_p->isSelfPrimary(pid)) {
             // At primary.
 
@@ -4295,8 +4318,7 @@ void ClusterQueueHelper::reconcileDomainQueuesAppIdsDispatched(
 
     // Leadership/availability may have changed since the (asynchronous) domain
     // load was kicked off; only the caught-up active leader may reconcile.
-    if (bmqp_ctrlmsg::NodeStatus::E_AVAILABLE !=
-            d_clusterData_p->membership().selfNodeStatus() ||
+    if (!isSelfAvailable() ||
         !d_clusterData_p->electorInfo().isSelfActiveLeader()) {
         return;  // RETURN
     }
@@ -4373,8 +4395,7 @@ void ClusterQueueHelper::restoreStateCluster(int partitionId)
 
     // A node cannot go out of AVAILABLE state other than by stopping.
     // A node should not attempt to reopen queues if it is not AVAILABLE.
-    if (d_clusterData_p->membership().selfNodeStatus() !=
-        bmqp_ctrlmsg::NodeStatus::E_AVAILABLE) {
+    if (!isSelfAvailable()) {
         BALL_LOG_INFO << d_cluster_p->description()
                       << ": Not going ahead with restoring partition state "
                       << "because self is not AVAILABLE.  Self status: "
@@ -4981,6 +5002,24 @@ void ClusterQueueHelper::onQueueAssigned(
 
     BMQ_LOGTHROTTLE_INFO << d_cluster_p->description()
                          << ": Assigned queue: " << *info;
+
+    if (d_cluster_p->isRaftEnabled() &&
+        d_clusterData_p->electorInfo().isSelfActiveLeader() &&
+        isSelfAvailable() && domainState.domain()) {
+        // Correct queues which assignments were pending at the time of domain
+        // update proposal
+        mqbi::Domain*            domain = domainState.domain();
+        bsl::vector<bsl::string> added(d_allocator_p);
+        bsl::vector<bsl::string> removed(d_allocator_p);
+        match(&added, &removed, *info, domain->config()->mode());
+
+        if (!added.empty() || !removed.empty()) {
+            d_clusterStateManager_p->updateAppIds(added,
+                                                  removed,
+                                                  domain->name(),
+                                                  info->uri().asString());
+        }
+    }
 
     // NOTE: Even if it is not needed to invoke 'onQueueContextAssigned' in the
     //       case we just created it (because there are no pending

@@ -363,14 +363,7 @@ void ClusterOrchestrator::registerQueueInfo(const bmqt::Uri& uri,
     advisory.partitionId() = partitionId;
     queueKey.loadBinary(&advisory.key());
 
-    advisory.appIds().resize(appIdInfos.size());
-    int i = 0;
-    for (AppInfos::const_iterator cit = appIdInfos.cbegin();
-         cit != appIdInfos.cend();
-         ++cit, ++i) {
-        advisory.appIds()[i].appId() = cit->first;
-        cit->second.loadBinary(&advisory.appIds()[i].appKey());
-    }
+    mqbc::ClusterUtil::loadAppIdInfos(&advisory.appIds(), appIdInfos);
 
     d_stateManager_mp->registerQueueInfo(advisory, forceUpdate);
 }

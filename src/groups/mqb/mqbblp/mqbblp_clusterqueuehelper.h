@@ -986,6 +986,9 @@ class ClusterQueueHelper BSLS_KEYWORD_FINAL
     bool isQueuePrimaryAvailable(const QueueContext&  queueContext,
                                  mqbnet::ClusterNode* otherThan = 0) const;
 
+    /// Return true if the self node status is AVAILABLE.
+    bool isSelfAvailable() const;
+
     /// Return true if self is primary for the specified `partitionId` *and*
     /// the self node status is AVAILABLE.
     bool isSelfAvailablePrimary(int partitionId) const;
@@ -1559,6 +1562,12 @@ inline bool ClusterQueueHelper::isQueuePrimaryAvailable(
            hasActiveAvailablePrimary(queueContext.partitionId(), otherThan);
 }
 
+inline bool ClusterQueueHelper::isSelfAvailable() const
+{
+    return bmqp_ctrlmsg::NodeStatus::E_AVAILABLE ==
+           d_clusterData_p->membership().selfNodeStatus();
+}
+
 inline bool ClusterQueueHelper::isSelfAvailablePrimary(int partitionId) const
 {
     if (!d_clusterState_p->isSelfPrimary(partitionId)) {
@@ -1569,8 +1578,7 @@ inline bool ClusterQueueHelper::isSelfAvailablePrimary(int partitionId) const
         return true;  // RETURN
     }
 
-    return bmqp_ctrlmsg::NodeStatus::E_AVAILABLE ==
-           d_clusterData_p->membership().selfNodeStatus();
+    return isSelfAvailable();
 }
 
 inline void

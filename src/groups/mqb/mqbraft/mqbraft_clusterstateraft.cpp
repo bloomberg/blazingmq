@@ -20,6 +20,7 @@
 #include <mqbc_clusterstateledgerprotocol.h>
 #include <mqbc_clusterstateledgerutil.h>
 #include <mqbc_clusterutil.h>
+#include <mqbc_storageutil.h>
 #include <mqbnet_cluster.h>
 #include <mqbnet_controlmessagetransmitter.h>
 #include <mqbs_storageutil.h>
@@ -1503,6 +1504,83 @@ int ClusterStateRaft::buildSnapshotRecord(
         d_allocator_p);
 }
 
+void ClusterStateRaft::updateApps(
+    mqbc::ClusterState*                         state,
+    const bsl::vector<bmqp_ctrlmsg::QueueInfo>& queues)
+{
+    BSLS_ASSERT_SAFE(state);
+
+    typedef mqbc::ClusterStateQueueInfo::AppInfos AppInfos;
+
+    for (bsl::vector<bmqp_ctrlmsg::QueueInfo>::const_iterator cit =
+             queues.cbegin();
+         cit != queues.cend();
+         ++cit) {
+        const bmqt::Uri uri(cit->uri(), d_allocator_p);
+
+        mqbc::ClusterState::DomainStatesCIter domCit =
+            state->domainStates().find(uri.qualifiedDomain());
+        if (domCit == state->domainStates().cend()) {
+            continue;  // CONTINUE
+        }
+
+        mqbc::ClusterState::UriToQueueInfoMapCIter qCit =
+            domCit->second->queuesInfo().find(uri);
+        if (qCit == domCit->second->queuesInfo().cend()) {
+            continue;  // CONTINUE
+        }
+
+        const mqbc::ClusterStateQueueInfo& existing = *qCit->second;
+        const mqbc::ClusterStateQueueInfo  fromAdvisory(*cit, d_allocator_p);
+
+        if (existing.state() !=
+                mqbc::ClusterStateQueueInfo::State::k_ASSIGNED ||
+            existing.key() != fromAdvisory.key() ||
+            existing.partitionId() != fromAdvisory.partitionId()) {
+            continue;  // CONTINUE
+        }
+
+        AppInfos added(d_allocator_p);
+        AppInfos removed(d_allocator_p);
+        mqbc::StorageUtil::loadAddedAndRemovedEntries(&added,
+                                                      &removed,
+                                                      existing.appInfos(),
+                                                      fromAdvisory.appInfos());
+
+        // An appId with a different key is an App removed and added again.
+        for (AppInfos::const_iterator it = existing.appInfos().cbegin();
+             it != existing.appInfos().cend();
+             ++it) {
+            AppInfos::const_iterator newIt = fromAdvisory.appInfos().find(
+                it->first);
+            if (newIt != fromAdvisory.appInfos().cend() &&
+                newIt->second != it->second) {
+                removed.insert(*it);
+                added.insert(*newIt);
+            }
+        }
+
+        bmqp_ctrlmsg::QueueInfoUpdate update(d_allocator_p);
+        update.uri()         = cit->uri();
+        update.partitionId() = cit->partitionId();
+        update.key()         = cit->key();
+        update.domain()      = uri.qualifiedDomain();
+
+        // Remove first: 'ClusterState::updateQueue' adds before it removes
+        // and refuses to add an appId that exists.
+        if (!removed.empty()) {
+            mqbc::ClusterUtil::loadAppIdInfos(&update.removedAppIds(),
+                                              removed);
+            state->updateQueue(update);
+            update.removedAppIds().clear();
+        }
+        if (!added.empty()) {
+            mqbc::ClusterUtil::loadAppIdInfos(&update.addedAppIds(), added);
+            state->updateQueue(update);
+        }
+    }
+}
+
 void ClusterStateRaft::applyToState(
     mqbc::ClusterState*                 state,
     const bmqp_ctrlmsg::ClusterMessage& message)
@@ -1519,6 +1597,12 @@ void ClusterStateRaft::applyToState(
             state,
             message.choice().leaderAdvisory().queues(),
             d_allocator_p);
+
+        // Update the Apps of the queues that stay, before the apply.  This is
+        // to avoid a live queue missing an App change that reaches this node
+        // only in the 'LeaderAdvisory': 'ClusterState::assignQueue' replaces
+        // the Apps without notifying 'onQueueUpdated'.
+        updateApps(state, message.choice().leaderAdvisory().queues());
     }
 
     mqbc::ClusterUtil::apply(state, message, *d_clusterData_p);
