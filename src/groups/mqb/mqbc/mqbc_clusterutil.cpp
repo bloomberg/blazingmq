@@ -197,7 +197,7 @@ void applyQueueUpdate(mqbc::ClusterState* clusterState,
                     << ": Received QueueUpdateAdvisory for a domain and queue "
                     << "that were not found: " << queueUpdate << "]"
                     << BMQTSK_ALARMLOG_END;
-                return;  // RETURN
+                continue;  // CONTINUE
             }
 
             ClusterState::UriToQueueInfoMapCIter cit =
@@ -210,7 +210,7 @@ void applyQueueUpdate(mqbc::ClusterState* clusterState,
                     << ": Received QueueUpdateAdvisory for a queue that was "
                     << "not found: " << queueUpdate << "]"
                     << BMQTSK_ALARMLOG_END;
-                return;  // RETURN
+                continue;  // CONTINUE
             }
 
             if (cit->second->partitionId() != partitionId) {
@@ -221,7 +221,7 @@ void applyQueueUpdate(mqbc::ClusterState* clusterState,
                     << "[expected: " << cit->second->partitionId()
                     << ", received: " << partitionId << "]: " << queueUpdate
                     << BMQTSK_ALARMLOG_END;
-                return;  // RETURN
+                continue;  // CONTINUE
             }
 
             if (cit->second->key() != queueKey) {
@@ -232,7 +232,7 @@ void applyQueueUpdate(mqbc::ClusterState* clusterState,
                     << "[expected: " << cit->second->key()
                     << ", received: " << queueKey << "]: " << queueUpdate
                     << BMQTSK_ALARMLOG_END;
-                return;  // RETURN
+                continue;  // CONTINUE
             }
         }
         else {
@@ -251,7 +251,7 @@ void applyQueueUpdate(mqbc::ClusterState* clusterState,
                            << "], but failed to update appIds, "
                            << "rc : " << rc
                            << ". queueUpdate: " << queueUpdate;
-            return;  // RETURN
+            continue;  // CONTINUE
         }
     }
 }
@@ -1379,6 +1379,22 @@ void ClusterUtil::registerQueueInfo(ClusterState*        clusterState,
                   << ", appInfos: " << printer << "]";
 }
 
+void ClusterUtil::loadAppIdInfos(
+    bsl::vector<bmqp_ctrlmsg::AppIdInfo>* appIdInfos,
+    const AppInfos&                       appInfos)
+{
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(appIdInfos);
+
+    for (AppInfosCIter cit = appInfos.cbegin(); cit != appInfos.cend();
+         ++cit) {
+        bmqp_ctrlmsg::AppIdInfo appIdInfo;
+        appIdInfo.appId() = cit->first;
+        cit->second.loadBinary(&appIdInfo.appKey());
+        appIdInfos->push_back(appIdInfo);
+    }
+}
+
 void ClusterUtil::populateAppInfos(
     bsl::vector<bmqp_ctrlmsg::AppIdInfo>* appInfos,
     const mqbconfm::QueueMode&            domainConfig)
@@ -1515,6 +1531,16 @@ ClusterUtil::startQueueUpdate(bmqp_ctrlmsg::QueueUpdateAdvisory* queueAdvisory,
              ++qinfoCit) {
             BSLS_ASSERT_SAFE(qinfoCit->second->uri().qualifiedDomain() ==
                              domainName);
+
+            if (qinfoCit->second->state() ==
+                ClusterStateQueueInfo::State::k_NONE) {
+                // Skip a queue whose assignment has not committed.  This is
+                // to avoid an entry with no partitionId and no key, which
+                // every node skips once the assignment commits.  The
+                // committed assignment gets the Apps from the CSL leader's
+                // 'ClusterQueueHelper::onQueueAssigned'.
+                continue;  // CONTINUE
+            }
 
             const bool success = populateQueueUpdate(queueAdvisory,
                                                      added,
@@ -2333,15 +2359,7 @@ void ClusterUtil::loadQueuesInfo(bsl::vector<bmqp_ctrlmsg::QueueInfo>* out,
             BSLS_ASSERT_SAFE(!infoSp->key().isNull());
             infoSp->key().loadBinary(&queueInfo.key());
 
-            queueInfo.appIds().resize(infoSp->appInfos().size());
-            size_t i = 0;
-            for (AppInfosCIter appCIt = infoSp->appInfos().cbegin();
-                 appCIt != infoSp->appInfos().cend();
-                 ++appCIt) {
-                queueInfo.appIds().at(i).appId() = appCIt->first;
-                appCIt->second.loadBinary(&queueInfo.appIds().at(i).appKey());
-                ++i;
-            }
+            loadAppIdInfos(&queueInfo.appIds(), infoSp->appInfos());
 
             out->push_back(queueInfo);
         }

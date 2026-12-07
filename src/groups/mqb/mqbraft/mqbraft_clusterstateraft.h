@@ -192,6 +192,14 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
         mqbc::ClusterState*                                    state,
         const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions);
 
+    /// For each element of the specified `queues` that the specified `state`
+    /// holds as assigned with the same key and partitionId but different
+    /// Apps, update the Apps in `state` with
+    /// `mqbc::ClusterState::updateQueue`, which notifies observers
+    /// (`onQueueUpdated`).
+    void updateApps(mqbc::ClusterState*                         state,
+                    const bsl::vector<bmqp_ctrlmsg::QueueInfo>& queues);
+
     /// Roll over the CSL log: snapshot the committed cluster state into a
     /// fresh file (preserving the uncommitted tail) and remove the old file.
     /// Invoked when the current log cannot fit the next record.  Mirrors the
