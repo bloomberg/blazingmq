@@ -13,8 +13,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// mqbraft_clusteravailability.t.cpp -*-C++-*-
-#include <mqbraft_clusteravailability.h>
+// mqbc_clusteravailability.t.cpp -*-C++-*-
+#include <mqbc_clusteravailability.h>
 
 // BDE
 #include <bdlf_bind.h>
@@ -26,7 +26,7 @@
 #include <bmqtst_testhelper.h>
 
 using namespace BloombergLP;
-using namespace BloombergLP::mqbraft;
+using namespace BloombergLP::mqbc;
 using namespace bsl;
 
 // ============================================================================
@@ -92,13 +92,13 @@ struct Tester {
 
     explicit Tester(int numPartitions)
     : d_recorder()
-    , d_obj(numPartitions,
-            bdlf::BindUtil::bind(&Recorder::onActivate,
-                                 &d_recorder,
-                                 bdlf::PlaceHolders::_1),
-            bdlf::BindUtil::bind(&Recorder::onAvailable, &d_recorder),
-            bmqtst::TestHelperUtil::allocator())
+    , d_obj(numPartitions, bmqtst::TestHelperUtil::allocator())
     {
+        d_obj.setCallbacks(bdlf::BindUtil::bind(&Recorder::onActivate,
+                                                &d_recorder,
+                                                bdlf::PlaceHolders::_1),
+                           bdlf::BindUtil::bind(&Recorder::onAvailable,
+                                                &d_recorder));
     }
 };
 
@@ -149,6 +149,7 @@ static void test2_waitReasons()
 
     // No primary.
     setCsl(&obj, true);
+    obj.onLeaseIdApplied(0, 5);
     obj.evaluate();
     BMQTST_ASSERT(rec.isNone());
 
@@ -186,6 +187,7 @@ static void test3_selfPrimary()
     Recorder&            rec = t.d_recorder;
 
     setCsl(&obj, true);
+    obj.onLeaseIdApplied(0, 5);
     obj.onPartitionPrimary(0, 5, true);
     BMQTST_ASSERT(rec.isNone());
 
@@ -198,6 +200,7 @@ static void test3_selfPrimary()
 
     // A new leaseId makes the partition not active; becoming active again
     // does not make self available again.
+    obj.onLeaseIdApplied(0, 6);
     obj.onPartitionPrimary(0, 6, true);
     BMQTST_ASSERT(rec.isNone());
     BMQTST_ASSERT(!obj.isActive(0));
@@ -216,6 +219,7 @@ static void test4_syncPointAppliedFirst()
     Recorder&            rec = t.d_recorder;
 
     setCsl(&obj, false);
+    obj.onLeaseIdApplied(0, 5);
     obj.onPartitionPrimary(0, 5, true);
     BMQTST_ASSERT(rec.isNone());
     obj.onSyncPointApplied(0, 5);
@@ -238,6 +242,7 @@ static void test5_otherRoles()
         ClusterAvailability& obj = t.d_obj;
         Recorder&            rec = t.d_recorder;
         setCsl(&obj, false);
+        obj.onLeaseIdApplied(0, 5);
         obj.onPartitionPrimary(0, 5, false);
         BMQTST_ASSERT(rec.isNone());
 
@@ -251,6 +256,7 @@ static void test5_otherRoles()
         ClusterAvailability& obj = t.d_obj;
         Recorder&            rec = t.d_recorder;
         setCsl(&obj, true);
+        obj.onLeaseIdApplied(0, 5);
         obj.onPartitionPrimary(0, 5, false);
         BMQTST_ASSERT(rec.activates(0, true));
 
@@ -265,6 +271,7 @@ static void test5_otherRoles()
         ClusterAvailability& obj = t.d_obj;
         Recorder&            rec = t.d_recorder;
         setCsl(&obj, true);
+        obj.onLeaseIdApplied(0, 5);
         obj.onPartitionPrimary(0, 5, false);
         BMQTST_ASSERT(rec.activates(0, true));
 
@@ -287,6 +294,8 @@ static void test6_cslEventSeveralPartitions()
         Recorder&            rec = t.d_recorder;
 
         setCsl(&obj, false);
+        obj.onLeaseIdApplied(0, 3);
+        obj.onLeaseIdApplied(1, 4);
         obj.onPartitionPrimary(0, 3, false);
         obj.onPartitionPrimary(1, 4, true);
         BMQTST_ASSERT(rec.isNone());
@@ -305,6 +314,8 @@ static void test6_cslEventSeveralPartitions()
         Recorder&            rec = t.d_recorder;
 
         setCsl(&obj, false);
+        obj.onLeaseIdApplied(0, 3);
+        obj.onLeaseIdApplied(1, 4);
         obj.onPartitionPrimary(0, 3, false);
         obj.onPartitionPrimary(1, 4, false);
         obj.onLeaderAdvisoryApplied();
@@ -357,6 +368,7 @@ static void test8_conversionToRemote()
     Recorder&            rec = t.d_recorder;
 
     setCsl(&obj, true);
+    obj.onLeaseIdApplied(0, 6);
     obj.onConversionToRemoteRequested(0, 6);
     obj.onPartitionPrimary(0, 6, false);
     BMQTST_ASSERT(rec.isNone());
@@ -364,6 +376,7 @@ static void test8_conversionToRemote()
 
     // A second stepdown before the first conversion is done: the first
     // conversion does not activate the partition.
+    obj.onLeaseIdApplied(0, 8);
     obj.onConversionToRemoteRequested(0, 8);
     obj.onPartitionPrimary(0, 8, false);
     obj.onQueuesConvertedToRemote(0, 6);
@@ -376,8 +389,93 @@ static void test8_conversionToRemote()
     BMQTST_ASSERT(obj.isActive(0));
 
     // A later primary does not wait for a conversion already done.
+    obj.onLeaseIdApplied(0, 9);
     obj.onPartitionPrimary(0, 9, false);
     BMQTST_ASSERT(rec.activates(0, false));
+}
+
+static void test9_leaseIdApplied()
+{
+    bmqtst::TestHelper::printTestName("LEASEID APPLIED");
+
+    {
+        // Not the primary: the partition waits for self to apply the
+        // primary's leaseId from the CSL.
+        Tester               t(1);
+        ClusterAvailability& obj = t.d_obj;
+        Recorder&            rec = t.d_recorder;
+
+        setCsl(&obj, true);
+        obj.onPartitionPrimary(0, 5, false);
+        BMQTST_ASSERT(rec.isNone());
+
+        // A leaseId below the primary's does not activate the partition.
+        obj.onLeaseIdApplied(0, 4);
+        BMQTST_ASSERT(rec.isNone());
+        BMQTST_ASSERT_EQ(4U, obj.appliedLeaseId(0));
+
+        obj.onLeaseIdApplied(0, 5);
+        BMQTST_ASSERT(rec.activates(0, true));
+
+        // A leaseId applied from the CSL ahead of the partition leadership
+        // event leaves the active partition active.
+        obj.onLeaseIdApplied(0, 7);
+        BMQTST_ASSERT(rec.isNone());
+        BMQTST_ASSERT(obj.isActive(0));
+        BMQTST_ASSERT_EQ(7U, obj.appliedLeaseId(0));
+
+        // A lower leaseId is ignored.
+        obj.onLeaseIdApplied(0, 6);
+        BMQTST_ASSERT_EQ(7U, obj.appliedLeaseId(0));
+
+        // A primary below the applied leaseId waits; the primary at the
+        // applied leaseId activates the partition at once.
+        obj.onPartitionPrimary(0, 6, false);
+        BMQTST_ASSERT(rec.isNone());
+        BMQTST_ASSERT(!obj.isActive(0));
+        obj.onPartitionPrimary(0, 7, false);
+        BMQTST_ASSERT(rec.activates(0, false));
+
+        // 'setAppliedLeaseId' records without evaluating.
+        obj.onPartitionPrimary(0, 8, false);
+        BMQTST_ASSERT(rec.isNone());
+        obj.setAppliedLeaseId(0, 8);
+        BMQTST_ASSERT_EQ(8U, obj.appliedLeaseId(0));
+        BMQTST_ASSERT(rec.isNone());
+        obj.evaluate();
+        BMQTST_ASSERT(rec.activates(0, false));
+    }
+    {
+        // Self is the primary: the partition waits for both the sync point and
+        // the applied leaseId, in either order.
+        Tester               t(1);
+        ClusterAvailability& obj = t.d_obj;
+        Recorder&            rec = t.d_recorder;
+
+        setCsl(&obj, true);
+        obj.onPartitionPrimary(0, 5, true);
+        obj.onSyncPointApplied(0, 5);
+        BMQTST_ASSERT(rec.isNone());
+        obj.onLeaseIdApplied(0, 5);
+        BMQTST_ASSERT(rec.activates(0, true));
+
+        obj.onPartitionPrimary(0, 6, true);
+        obj.onLeaseIdApplied(0, 6);
+        BMQTST_ASSERT(rec.isNone());
+        obj.onSyncPointApplied(0, 6);
+        BMQTST_ASSERT(rec.activates(0, false));
+    }
+    {
+        // The leaseId of the last partition leadership event.
+        Tester               t(2);
+        ClusterAvailability& obj = t.d_obj;
+
+        BMQTST_ASSERT_EQ(0U, obj.leaseId(1));
+        obj.onPartitionPrimary(1, 3, false);
+        BMQTST_ASSERT_EQ(3U, obj.leaseId(1));
+        obj.onPartitionNoPrimary(1);
+        BMQTST_ASSERT_EQ(3U, obj.leaseId(1));
+    }
 }
 
 // ============================================================================
@@ -390,6 +488,7 @@ int main(int argc, char* argv[])
 
     switch (_testCase) {
     case 0:
+    case 9: test9_leaseIdApplied(); break;
     case 8: test8_conversionToRemote(); break;
     case 7: test7_cslCaughtUp(); break;
     case 6: test6_cslEventSeveralPartitions(); break;
