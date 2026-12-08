@@ -92,17 +92,26 @@ class ClusterStateUpdater {
     /// Assign a queue key, partition, and appIds to the queue with the
     /// specified `uri`, applying the corresponding advisory.  Return false
     /// on permanent failure, true on success or retriable failure.
+    ///
+    /// THREAD: This method is invoked in the associated cluster's
+    ///
     virtual bool assignQueue(const bmqt::Uri&      uri,
                              bmqp_ctrlmsg::Status* status) = 0;
 
     /// Unassign the queue in the specified `advisory`.  Return 0 if the
     /// advisory was proposed/applied, non-zero if it was not and no commit
     /// is to be expected for it.
+    ///
+    /// THREAD: This method is invoked in the associated cluster's
+    ///         dispatcher thread.
     virtual int
     unassignQueue(const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory) = 0;
 
     /// Register/unregister the specified `added`/`removed` appIds for
     /// the specified `domainName` and `uri`.  Return 0 on success.
+    ///
+    /// THREAD: This method is invoked in the associated cluster's
+    ///         dispatcher thread.
     virtual mqbi::ClusterErrorCode::Enum
     updateAppIds(const bsl::vector<bsl::string>& added,
                  const bsl::vector<bsl::string>& removed,
