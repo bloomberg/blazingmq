@@ -33,6 +33,7 @@
 #include <bsl_ios.h>
 #include <bsl_limits.h>
 #include <bsl_map.h>
+#include <bsl_string_view.h>
 #include <bsl_utility.h>
 #include <bsl_vector.h>
 #include <bslmf_assert.h>
@@ -40,7 +41,6 @@
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
-#include <bsl_cstring.h>
 #include <bsl_ostream.h>
 
 #ifdef BMQTST_BENCHMARK_ENABLED
@@ -487,6 +487,10 @@ static void test1_breathingTest()
     bmqtst::TestHelper::printTestName("BREATHING TEST");
     PV("Testing MessageProperties");
 
+    const bsl::string_view k_FOOBAR    = "foobar";
+    const bsl::string_view k_CATEGORY  = "category";
+    const bsl::string_view k_TIMESTAMP = "timestamp";
+
     bdlbb::PooledBlobBufferFactory bufferFactory(
         128,
         bmqtst::TestHelperUtil::allocator());
@@ -497,13 +501,13 @@ static void test1_breathingTest()
     // Empty instance.
     BMQTST_ASSERT_EQ(0, p.numProperties());
     BMQTST_ASSERT_EQ(0, p.totalSize());
-    BMQTST_ASSERT_EQ(false, p.remove("foobar"));
+    BMQTST_ASSERT_EQ(false, p.remove(k_FOOBAR));
 
     bmqt::PropertyType::Enum ptype = bmqt::PropertyType::e_UNDEFINED;
     BMQTST_ASSERT_EQ(false, p.remove("none", &ptype));
     BMQTST_ASSERT_EQ(ptype, bmqt::PropertyType::e_UNDEFINED);
 
-    BMQTST_ASSERT_EQ(false, p.hasProperty("foobar"));
+    BMQTST_ASSERT_EQ(false, p.hasProperty(k_FOOBAR));
 
     BMQTST_ASSERT_EQ(0, p.streamOut(&bufferFactory, logic).length());
 
@@ -511,57 +515,56 @@ static void test1_breathingTest()
     p.clear();
 
     BMQTST_ASSERT_EQ(0, p.numProperties());
-    BMQTST_ASSERT_EQ(false, p.remove("foobar"));
+    BMQTST_ASSERT_EQ(false, p.remove(k_FOOBAR));
     BMQTST_ASSERT_EQ(false, p.remove("none", &ptype));
     BMQTST_ASSERT_EQ(ptype, bmqt::PropertyType::e_UNDEFINED);
-    BMQTST_ASSERT_EQ(false, p.hasProperty("foobar"));
+    BMQTST_ASSERT_EQ(false, p.hasProperty(k_FOOBAR));
     BMQTST_ASSERT_EQ(0, p.streamOut(&bufferFactory, logic).length());
 
     // Add a property.
-    BMQTST_ASSERT_EQ(0, p.setPropertyAsChar("category", 'Q'));
+    BMQTST_ASSERT_EQ(0, p.setPropertyAsChar(k_CATEGORY, 'Q'));
 
     // Update 'totalLen'.  Since this is first property, add size of overall
     // properties header as well.
     totalLen += sizeof(bmqp::MessagePropertiesHeader) +
-                sizeof(bmqp::MessagePropertyHeader) + bsl::strlen("category") +
-                +1;
+                sizeof(bmqp::MessagePropertyHeader) + k_CATEGORY.length() + +1;
 
     BMQTST_ASSERT_EQ(p.numProperties(), 1);
-    BMQTST_ASSERT_EQ(p.hasProperty("category"), true);
-    BMQTST_ASSERT_EQ(p.propertyType("category"), bmqt::PropertyType::e_CHAR);
-    BMQTST_ASSERT_EQ(p.getPropertyAsChar("category"), 'Q');
+    BMQTST_ASSERT_EQ(p.hasProperty(k_CATEGORY), true);
+    BMQTST_ASSERT_EQ(p.propertyType(k_CATEGORY), bmqt::PropertyType::e_CHAR);
+    BMQTST_ASSERT_EQ(p.getPropertyAsChar(k_CATEGORY), 'Q');
     BMQTST_ASSERT_EQ(p.totalSize(), totalLen);
     BMQTST_ASSERT_GT(p.streamOut(&bufferFactory, logic).length(), totalLen);
 
-    BMQTST_ASSERT_EQ(p.remove("foobar"), false);
-    BMQTST_ASSERT_EQ(p.hasProperty("foobar"), false);
+    BMQTST_ASSERT_EQ(p.remove(k_FOOBAR), false);
+    BMQTST_ASSERT_EQ(p.hasProperty(k_FOOBAR), false);
 
     // Add another property.
 
-    BMQTST_ASSERT_EQ(p.setPropertyAsInt64("timestamp", 123456789LL), 0);
-    totalLen += sizeof(bmqp::MessagePropertyHeader) +
-                bsl::strlen("timestamp") + sizeof(bsls::Types::Int64);
+    BMQTST_ASSERT_EQ(p.setPropertyAsInt64(k_TIMESTAMP, 123456789LL), 0);
+    totalLen += sizeof(bmqp::MessagePropertyHeader) + k_TIMESTAMP.length() +
+                sizeof(bsls::Types::Int64);
 
     BMQTST_ASSERT_EQ(p.numProperties(), 2);
-    BMQTST_ASSERT_EQ(p.hasProperty("timestamp"), true);
-    BMQTST_ASSERT_EQ(p.propertyType("timestamp"), bmqt::PropertyType::e_INT64);
-    BMQTST_ASSERT_EQ(p.getPropertyAsInt64("timestamp"), 123456789LL);
+    BMQTST_ASSERT_EQ(p.hasProperty(k_TIMESTAMP), true);
+    BMQTST_ASSERT_EQ(p.propertyType(k_TIMESTAMP), bmqt::PropertyType::e_INT64);
+    BMQTST_ASSERT_EQ(p.getPropertyAsInt64(k_TIMESTAMP), 123456789LL);
     BMQTST_ASSERT_EQ(p.totalSize(), totalLen);
     BMQTST_ASSERT_GT(p.streamOut(&bufferFactory, logic).length(), totalLen);
 
     // Delete a property.
 
-    BMQTST_ASSERT_EQ(true, p.remove("timestamp", &ptype));
+    BMQTST_ASSERT_EQ(true, p.remove(k_TIMESTAMP, &ptype));
     BMQTST_ASSERT_EQ(bmqt::PropertyType::e_INT64, ptype);
 
     totalLen -= static_cast<int>(sizeof(bmqp::MessagePropertyHeader) +
-                                 bsl::strlen("timestamp") +
+                                 k_TIMESTAMP.length() +
                                  sizeof(bsls::Types::Int64));
 
     BMQTST_ASSERT_EQ(p.numProperties(), 1);
-    BMQTST_ASSERT_EQ(p.hasProperty("category"), true);
-    BMQTST_ASSERT_EQ(p.propertyType("category"), bmqt::PropertyType::e_CHAR);
-    BMQTST_ASSERT_EQ(p.getPropertyAsChar("category"), 'Q');
+    BMQTST_ASSERT_EQ(p.hasProperty(k_CATEGORY), true);
+    BMQTST_ASSERT_EQ(p.propertyType(k_CATEGORY), bmqt::PropertyType::e_CHAR);
+    BMQTST_ASSERT_EQ(p.getPropertyAsChar(k_CATEGORY), 'Q');
     BMQTST_ASSERT_EQ(p.totalSize(), totalLen);
     BMQTST_ASSERT_GT(p.streamOut(&bufferFactory, logic).length(), totalLen);
 
@@ -907,6 +910,9 @@ static void test5_streamInTest()
 
     verify(&pmap, p);
 
+    const bsl::string_view k_TABLE_NAME = "tableName";
+    const bsl::string_view k_TABLE      = "mytable";
+
     // Verify that string accessors work after 'streamIn' with contiguous blob
     // data.  A large buffer forces 'streamInPropertyValue' to store strings as
     // 'bsl::string_view'; the accessors must convert before returning.
@@ -917,14 +923,14 @@ static void test5_streamInTest()
             4096,
             bmqtst::TestHelperUtil::allocator());
         bmqp::MessageProperties src(bmqtst::TestHelperUtil::allocator());
-        BMQTST_ASSERT_EQ(0, src.setPropertyAsString("tableName", "mytable"));
+        BMQTST_ASSERT_EQ(0, src.setPropertyAsString(k_TABLE_NAME, k_TABLE));
 
         const bdlbb::Blob& wire = src.streamOut(&bigFactory, logic);
 
         bmqp::MessageProperties dst(bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(0, dst.streamIn(wire, logic.isExtended()));
 
-        BMQTST_ASSERT_EQ(dst.getPropertyAsString("tableName"), "mytable");
+        BMQTST_ASSERT_EQ(dst.getPropertyAsString(k_TABLE_NAME), k_TABLE);
     }
 
     {
@@ -934,15 +940,14 @@ static void test5_streamInTest()
             4096,
             bmqtst::TestHelperUtil::allocator());
         bmqp::MessageProperties src(bmqtst::TestHelperUtil::allocator());
-        BMQTST_ASSERT_EQ(0, src.setPropertyAsString("tableName", "mytable"));
+        BMQTST_ASSERT_EQ(0, src.setPropertyAsString(k_TABLE_NAME, k_TABLE));
 
         const bdlbb::Blob& wire = src.streamOut(&bigFactory, logic);
 
         bmqp::MessageProperties dst(bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(0, dst.streamIn(wire, logic.isExtended()));
 
-        BMQTST_ASSERT_EQ(dst.getPropertyAsStringOr("tableName", ""),
-                         "mytable");
+        BMQTST_ASSERT_EQ(dst.getPropertyAsStringOr(k_TABLE_NAME, ""), k_TABLE);
         BMQTST_ASSERT_EQ(dst.getPropertyAsStringOr("noSuchProp", "fallback"),
                          "fallback");
     }
@@ -1322,26 +1327,29 @@ static void test11_binaryPropertyRvalueTest()
 {
     bmqtst::TestHelper::printTestName("BINARY PROPERTY RVALUE TEST");
 
+    const bsl::string_view k_RVALUE    = "rvalue";
+    const bsl::string_view k_FROM_FUNC = "fromFunc";
+
     bmqp::MessageProperties p(bmqtst::TestHelperUtil::allocator());
 
     // Case 1: temporary vector (rvalue)
     BMQTST_ASSERT_EQ(
         0,
         p.setPropertyAsBinary(
-            "rvalue",
+            k_RVALUE,
             bsl::vector<char>(5, 'x', bmqtst::TestHelperUtil::allocator())));
 
-    const bsl::vector<char>& out1 = p.getPropertyAsBinary("rvalue");
+    const bsl::vector<char>& out1 = p.getPropertyAsBinary(k_RVALUE);
     BMQTST_ASSERT_EQ(5u, out1.size());
     BMQTST_ASSERT_EQ('x', out1[0]);
 
     // Case 2: return value from function (rvalue)
     BMQTST_ASSERT_EQ(
         0,
-        p.setPropertyAsBinary("fromFunc",
+        p.setPropertyAsBinary(k_FROM_FUNC,
                               makeBytes(bmqtst::TestHelperUtil::allocator())));
 
-    const bsl::vector<char>& out2 = p.getPropertyAsBinary("fromFunc");
+    const bsl::vector<char>& out2 = p.getPropertyAsBinary(k_FROM_FUNC);
     BMQTST_ASSERT_EQ(10u, out2.size());
     BMQTST_ASSERT_EQ('z', out2[0]);
 }
@@ -1373,12 +1381,15 @@ static void test12_emptyPropertyValueStreamOutTest()
     bmqp::MessagePropertiesInfo logic =
         bmqp::MessagePropertiesInfo::makeNoSchema();
 
+    const bsl::string_view k_EMPTY_STR_NAME = "emptyStr";
+    const bsl::string_view k_EMPTY_BIN_NAME = "emptyBin";
+
     // Set an empty string property.
-    BMQTST_ASSERT_EQ(0, p.setPropertyAsString("emptyStr", ""));
+    BMQTST_ASSERT_EQ(0, p.setPropertyAsString(k_EMPTY_STR_NAME, ""));
 
     // Set an empty binary property.
     bsl::vector<char> emptyBin(bmqtst::TestHelperUtil::allocator());
-    BMQTST_ASSERT_EQ(0, p.setPropertyAsBinary("emptyBin", emptyBin));
+    BMQTST_ASSERT_EQ(0, p.setPropertyAsBinary(k_EMPTY_BIN_NAME, emptyBin));
 
     BMQTST_ASSERT_EQ(2, p.numProperties());
 
@@ -1391,9 +1402,9 @@ static void test12_emptyPropertyValueStreamOutTest()
     BMQTST_ASSERT_EQ(0, p2.streamIn(wireRep, logic.isExtended()));
 
     BMQTST_ASSERT_EQ(2, p2.numProperties());
-    BMQTST_ASSERT_EQ(p2.getPropertyAsString("emptyStr"),
+    BMQTST_ASSERT_EQ(p2.getPropertyAsString(k_EMPTY_STR_NAME),
                      bsl::string("", bmqtst::TestHelperUtil::allocator()));
-    BMQTST_ASSERT_EQ(p2.getPropertyAsBinary("emptyBin"), emptyBin);
+    BMQTST_ASSERT_EQ(p2.getPropertyAsBinary(k_EMPTY_BIN_NAME), emptyBin);
 }
 
 static void test13_streamInMalformedHeaderTest()

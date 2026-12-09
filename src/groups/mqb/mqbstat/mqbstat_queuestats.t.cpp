@@ -32,6 +32,7 @@
 
 // BDE
 #include <bsl_memory.h>
+#include <bsl_string.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
@@ -583,9 +584,9 @@ static void test5_appIdMetrics()
                                bmqtst::TestHelperUtil::allocator());
 
     // Reconfigure the domain with appIds and enabled appId metrics
-    const char* k_APPID_FOO = "foo";
-    const char* k_APPID_BAR = "bar";
-    const char* k_APPID_BAZ = "baz";
+    const bsl::string k_APPID_FOO("foo", bmqtst::TestHelperUtil::allocator());
+    const bsl::string k_APPID_BAR("bar", bmqtst::TestHelperUtil::allocator());
+    const bsl::string k_APPID_BAZ("baz", bmqtst::TestHelperUtil::allocator());
 
     mqbconfm::Domain domainConfig(bmqtst::TestHelperUtil::allocator());
     mqbconfm::QueueModeFanout& mode = domainConfig.mode().makeFanout();

@@ -24,6 +24,7 @@
 #include <bdlma_localsequentialallocator.h>
 #include <bsl_functional.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_utility.h>
 #include <bsl_vector.h>
 #include <bslh_defaulthashalgorithm.h>
@@ -126,7 +127,7 @@ static void test1_breathingTest()
 
     PV("Test assignment operator")
     {
-        const char k_URI[] = "bmq://my.domain.~tst/queue";
+        const bsl::string_view k_URI = "bmq://my.domain.~tst/queue";
         bmqt::Uri  objCopy(bmqtst::TestHelperUtil::allocator());
 
         {
@@ -153,7 +154,7 @@ static void test1_breathingTest()
 
     PV("Testing comparison operators")
     {
-        const char k_URI[] = "bmq://my.domain/queue";
+        const bsl::string_view k_URI = "bmq://my.domain/queue";
         bmqt::Uri  obj1(bmqtst::TestHelperUtil::allocator());
 
         bmqt::UriParser::parse(&obj1, &error, k_URI);
@@ -171,7 +172,7 @@ static void test1_breathingTest()
     PV("Testing valid URI parsing")
     {
         {
-            const char k_URI[] = "bmq://ts.trades.myapp/my.queue";
+            const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue";
             bmqt::Uri  obj(bmqtst::TestHelperUtil::allocator());
             rc = bmqt::UriParser::parse(&obj, &error, k_URI);
             BMQTST_ASSERT_EQ(rc, 0);
@@ -187,7 +188,8 @@ static void test1_breathingTest()
                              "bmq://ts.trades.myapp/my.queue");
         }
         {
-            const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+            const bsl::string_view k_URI =
+                "bmq://ts.trades.myapp/my.queue?id=my.app";
             bmqt::Uri  obj(bmqtst::TestHelperUtil::allocator());
             rc = bmqt::UriParser::parse(&obj, &error, k_URI);
             BMQTST_ASSERT_EQ(rc, 0);
@@ -202,7 +204,8 @@ static void test1_breathingTest()
                              "bmq://ts.trades.myapp/my.queue");
         }
         {
-            const char k_URI[] = "bmq://ts.trades.myapp.~tst/my.queue";
+            const bsl::string_view k_URI =
+                "bmq://ts.trades.myapp.~tst/my.queue";
             bmqt::Uri  obj(bmqtst::TestHelperUtil::allocator());
             rc = bmqt::UriParser::parse(&obj, &error, k_URI);
             BMQTST_ASSERT_EQ(rc, 0);
@@ -219,7 +222,8 @@ static void test1_breathingTest()
                              "/my.queue");
         }
         {
-            const char k_URI[] = "bmq://ts.trades.myapp.~lcl-fooBar/my.queue";
+            const bsl::string_view k_URI =
+                "bmq://ts.trades.myapp.~lcl-fooBar/my.queue";
             bmqt::Uri  obj(bmqtst::TestHelperUtil::allocator());
             rc = bmqt::UriParser::parse(&obj, &error, k_URI);
             BMQTST_ASSERT_EQ(rc, 0);

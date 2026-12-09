@@ -38,6 +38,7 @@
 #include <bmqtst_testhelper.h>
 #include <bsl_cstring.h>
 #include <bsl_limits.h>
+#include <bsl_string_view.h>
 
 // CONVENIENCE
 using namespace BloombergLP;
@@ -360,7 +361,7 @@ static void test2_setterGetterTest()
         bsl::allocate_shared<bmqimp::Queue, bslma::Allocator>(
             bmqtst::TestHelperUtil::allocator());
 
-    const char         k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
     bmqt::Uri          uri(k_URI, bmqtst::TestHelperUtil::allocator());
     const unsigned int k_SQID         = 2U;
     const unsigned int k_ID           = 12345;
@@ -1122,8 +1123,8 @@ static void test8_putEventBuilder()
     const unsigned int       k_CRC32                 = 123;
     const bsls::Types::Int64 k_TIME_STAMP            = 1234567890LL;
     const int                k_NUM_PROPERTIES        = 3;
-    const char*              k_PAYLOAD     = "abcdefghijklmnopqrstuvwxyz";
-    const int                k_PAYLOAD_LEN = bsl::strlen(k_PAYLOAD);
+    const bsl::string_view   k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
+    const int k_PAYLOAD_LEN            = static_cast<int>(k_PAYLOAD.length());
     const char*              k_HEX_GUID1 = "40000000000000000000000000000001";
     const char*              k_HEX_GUID2 = "40000000000000000000000000000002";
     const char*              k_HEX_GUID3 = "40000000000000000000000000000003";
@@ -1145,7 +1146,7 @@ static void test8_putEventBuilder()
     bmqp::PutEventBuilder& builder = *(obj.putEventBuilder());
 
     builder.startMessage();
-    builder.setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+    builder.setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setMessageProperties(&msgProps);
 
     struct Test {
@@ -1180,7 +1181,7 @@ static void test8_putEventBuilder()
             builder.clearMessageProperties();
         }
         expectedCrc32[idx] = findExpectedCrc32(
-            k_PAYLOAD,
+            k_PAYLOAD.data(),
             k_PAYLOAD_LEN,
             &msgProps,
             test.d_hasProperties,
@@ -1239,7 +1240,7 @@ static void test8_putEventBuilder()
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
-                                             k_PAYLOAD,
+                                             k_PAYLOAD.data(),
                                              k_PAYLOAD_LEN);
 
         BMQTST_ASSERT_EQ(res, 0);

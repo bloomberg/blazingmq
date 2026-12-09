@@ -24,6 +24,7 @@
 #include <bsl_cstdlib.h>
 #include <bsl_ctime.h>
 #include <bsl_functional.h>
+#include <bsl_string_view.h>
 #include <bslh_defaulthashalgorithm.h>
 
 // TEST DRIVER
@@ -141,7 +142,7 @@ static void test2_print()
     out.clear();
     obj.print(out, 0, -1);
 
-    const char* expected = "[ qId = 5 subId = 10 ]";
+    const bsl::string_view expected = "[ qId = 5 subId = 10 ]";
     BMQTST_ASSERT_EQ(out.str(), expected);
 
     // operator<<

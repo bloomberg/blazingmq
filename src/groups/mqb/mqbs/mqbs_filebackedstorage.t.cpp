@@ -47,6 +47,7 @@
 #include <bsl_algorithm.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_utility.h>
 #include <bsla_annotations.h>
 #include <bslma_allocator.h>
@@ -109,7 +110,7 @@ const bsls::Types::Int64 k_DEFAULT_MSG          = 20;
 const bsls::Types::Int64 k_DEFAULT_BYTES        = 2048;
 const double             k_MSG_WATERMARK_RATIO  = 0.8;
 const double             k_BYTE_WATERMARK_RATIO = 0.8;
-const char               k_URI_STR[]            = "bmq://mydomain/testqueue";
+const bsl::string_view   k_URI_STR              = "bmq://mydomain/testqueue";
 const char               k_APP_ID1[]            = "app1";
 const char               k_APP_ID2[]            = "app2";
 const char               k_APP_ID3[]            = "app3";

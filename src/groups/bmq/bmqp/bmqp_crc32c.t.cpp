@@ -35,6 +35,7 @@
 #include <bsl_iostream.h>
 #include <bsl_iterator.h>
 #include <bsl_numeric.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bslmt_barrier.h>
 #include <bslmt_threadgroup.h>
@@ -308,13 +309,13 @@ static void test1_breathingTest()
     {
         PV("BUFFER");
 
-        const char*        buffer        = "12345678";
-        const unsigned int length        = strlen(buffer);
+        const bsl::string_view buffer        = "12345678";
+        const unsigned int     length        = buffer.length();
         const unsigned int expectedCrc   = 0x6087809A;
         unsigned int       crc32cDefault = 0;
 
         // Default
-        crc32cDefault = bmqp::Crc32c::calculate(buffer, length);
+        crc32cDefault = bmqp::Crc32c::calculate(buffer.data(), length);
 
         BMQTST_ASSERT_EQ(crc32cDefault, expectedCrc);
     }
@@ -334,23 +335,23 @@ static void test1_breathingTest()
     {
         PV("LENGTH PARAMETER EQUAL TO 0");
 
-        const char*  buffer        = "12345678";
+        const bsl::string_view buffer        = "12345678";
         unsigned int length        = 0;
         unsigned int expectedCrc   = 0;  // because length = 0
         unsigned int crc32cDefault = 0;
 
         // Default
-        crc32cDefault = bmqp::Crc32c::calculate(buffer, length);
+        crc32cDefault = bmqp::Crc32c::calculate(buffer.data(), length);
 
         BMQTST_ASSERT_EQ(crc32cDefault, expectedCrc);
 
         // Compute value for whole buffer
-        length        = strlen(buffer);
+        length        = buffer.length();
         expectedCrc   = 0x6087809A;
         crc32cDefault = 0;
 
         // Default
-        crc32cDefault = bmqp::Crc32c::calculate(buffer, length);
+        crc32cDefault = bmqp::Crc32c::calculate(buffer.data(), length);
 
         BMQTST_ASSERT_EQ(crc32cDefault, expectedCrc);
 
@@ -361,7 +362,9 @@ static void test1_breathingTest()
         unsigned int prevCrc = crc32cDefault;
 
         // Default
-        crc32cDefault = bmqp::Crc32c::calculate(buffer, length, prevCrc);
+        crc32cDefault = bmqp::Crc32c::calculate(buffer.data(),
+                                                length,
+                                                prevCrc);
 
         BMQTST_ASSERT_EQ(crc32cDefault, expectedCrc);
     }
@@ -370,19 +373,19 @@ static void test1_breathingTest()
         PV("SPLIT BUFFER WITH PREVIOUS CRC")
         // Prefix of a buffer, then the rest using the previous crc as the
         // starting point
-        const char*        buffer        = "12345678";
+        const bsl::string_view buffer        = "12345678";
         const unsigned int expectedCrc   = 0x6087809A;
         unsigned int       crc32cDefault = 0;
 
         const unsigned int prefixLength = 3;
 
         // Default
-        crc32cDefault = bmqp::Crc32c::calculate(buffer, prefixLength);
+        crc32cDefault = bmqp::Crc32c::calculate(buffer.data(), prefixLength);
 
-        const unsigned int restLength = strlen(buffer) - prefixLength;
+        const unsigned int restLength = buffer.length() - prefixLength;
 
         // Default
-        crc32cDefault = bmqp::Crc32c::calculate(buffer + prefixLength,
+        crc32cDefault = bmqp::Crc32c::calculate(buffer.data() + prefixLength,
                                                 restLength,
                                                 crc32cDefault);
         BMQTST_ASSERT_EQ(crc32cDefault, expectedCrc);

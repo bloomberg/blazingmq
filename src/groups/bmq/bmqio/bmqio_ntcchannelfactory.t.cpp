@@ -31,6 +31,7 @@
 #include <bdlf_bind.h>
 #include <bsl_deque.h>
 #include <bsl_memory.h>
+#include <bsl_string.h>
 #include <bsla_annotations.h>
 #include <bslmt_latch.h>
 #include <bslmt_threadutil.h>
@@ -315,11 +316,14 @@ class Tester {
     /// supporting objects.
     void init(int line);
 
-    /// Listen for connections at the specified `endpoint` and assign the
-    /// returned handle to the specified `handleName`, verifying that the
-    /// status of the operation has the specified `resultStatus`.
+    /// @brief Listen for connections at `endpoint` and check the status.
+    ///
+    /// @param line         The line number of the caller.
+    /// @param handleName   The name to assign to the returned handle.
+    /// @param endpoint     The endpoint to listen at.
+    /// @param resultStatus The expected status of the operation.
     void listen(int                      line,
-                const bslstl::StringRef& handleName,
+                const bsl::string&       handleName,
                 const bslstl::StringRef& endpoint,
                 StatusCategory::Enum resultStatus = StatusCategory::e_SUCCESS);
 
@@ -578,7 +582,7 @@ void Tester::setPreCreateCb(bool value)
 
 int Tester::findFreeEphemeralPort()
 {
-    const char* k_HANDLE_NAME = "listenHandle";
+    const bsl::string k_HANDLE_NAME("listenHandle", d_allocator_p);
     listen(L_, k_HANDLE_NAME, "127.0.0.1:0", CAT_SUCCESS);
 
     bslmt::LockGuard<bslmt::Mutex> lock(&d_mutex);  // LOCK
@@ -618,15 +622,13 @@ void Tester::init(int line)
 }
 
 void Tester::listen(int                      line,
-                    const bslstl::StringRef& handleName,
+                    const bsl::string&       handleName,
                     const bslstl::StringRef& endpoint,
                     StatusCategory::Enum     resultStatus)
 {
-    bsl::string handleNameStr(handleName);
-
     bslmt::LockGuard<bslmt::Mutex> guard(&d_mutex);  // LOCK
 
-    HandleInfo& info = d_handleMap[handleNameStr];
+    HandleInfo& info = d_handleMap[handleName];
 
     ListenOptions options(d_allocator_p);
     options.setEndpoint(endpoint);
@@ -639,7 +641,7 @@ void Tester::listen(int                      line,
         bdlf::BindUtil::bindS(d_allocator_p,
                               &Tester::resultCb,
                               this,
-                              handleNameStr,
+                              handleName,
                               bdlf::PlaceHolders::_1,
                               bdlf::PlaceHolders::_2,
                               bdlf::PlaceHolders::_3));
@@ -654,7 +656,7 @@ void Tester::listen(int                      line,
             NtcChannelFactoryUtil::listenPortProperty());
     }
     else {
-        d_handleMap.erase(handleNameStr);
+        d_handleMap.erase(handleName);
     }
 
     BMQTST_ASSERT_EQ_D(line << ", " << status,

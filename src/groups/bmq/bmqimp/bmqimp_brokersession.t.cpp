@@ -51,6 +51,7 @@
 #include <bdlf_memfn.h>
 #include <bdlmt_eventscheduler.h>
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bslma_managedptr.h>
 #include <bslmt_lockguard.h>
 #include <bslmt_mutex.h>
@@ -94,7 +95,7 @@ consumerInfo(const bmqp_ctrlmsg::StreamParameters& from)
 }
 
 // CONSTANTS
-const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
 /// Struct to initialize system time component
 struct TestClock {
@@ -589,9 +590,15 @@ struct TestSession BSLS_CPP11_FINAL {
                                         const LateResponseTestStep     step,
                                         const bsls::TimeInterval& timeout);
 
-    /// Return a new queue object
+    /// @brief Create a new queue object.
+    ///
+    /// @param name    The queue URI.
+    /// @param flags   The queue flags.
+    /// @param options The queue options.
+    ///
+    /// @return The new queue object.
     bsl::shared_ptr<bmqimp::Queue>
-    createQueue(const char*               name,
+    createQueue(bsl::string_view          name,
                 bsls::Types::Uint64       flags,
                 const bmqt::QueueOptions& options = bmqt::QueueOptions());
 
@@ -1711,12 +1718,10 @@ void TestSession::arriveAtLateResponseStepWriter(
 }
 
 bsl::shared_ptr<bmqimp::Queue>
-TestSession::createQueue(const char*               name,
+TestSession::createQueue(bsl::string_view          name,
                          bsls::Types::Uint64       flags,
                          const bmqt::QueueOptions& options)
 {
-    BMQTST_ASSERT(name);
-
     bmqt::Uri uri(name, bmqtst::TestHelperUtil::allocator());
     bsl::shared_ptr<bmqimp::Queue> pQueue;
 
@@ -4341,11 +4346,11 @@ static void test21_post_Limit()
     PVV_SAFE("Step 4. Create and post PUT message");
     bmqp::PutEventBuilder builder(&obj.blobSpPool(), obj.allocator());
 
-    const char* k_PAYLOAD     = "abcdefghijklmnopqrstuvwxyz";
-    const int   k_PAYLOAD_LEN = bsl::strlen(k_PAYLOAD);
+    const bsl::string_view k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
+    const int k_PAYLOAD_LEN          = static_cast<int>(k_PAYLOAD.length());
 
     builder.startMessage();
-    builder.setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+    builder.setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setMessageGUID(bmqp::MessageGUIDGenerator::testGUID());
     BMQTST_ASSERT_EQ(bmqt::EventBuilderResult::e_SUCCESS,
                      builder.packMessage(pQueue->id()));
@@ -5962,8 +5967,10 @@ static void test31_queueDoubleOpenUri()
 
 static void queueDoubleOpenCorrelationId(bsls::Types::Uint64 queueFlags)
 {
-    const char k_URI1[] = "bmq://ts.trades.myapp/my.queue1?id=my.app";
-    const char k_URI2[] = "bmq://ts.trades.myapp/my.queue2?id=my.app";
+    const bsl::string_view k_URI1 =
+        "bmq://ts.trades.myapp/my.queue1?id=my.app";
+    const bsl::string_view k_URI2 =
+        "bmq://ts.trades.myapp/my.queue2?id=my.app";
 
     const bsls::TimeInterval  timeout = bsls::TimeInterval(500);
     const bmqt::CorrelationId corId   = bmqt::CorrelationId::autoValue();
@@ -6077,8 +6084,8 @@ static void test33_queueNackTest()
 {
     bmqtst::TestHelper::printTestName("QUEUE NACK TEST");
 
-    const char* k_PAYLOAD     = "abcdefghijklmnopqrstuvwxyz";
-    const int   k_PAYLOAD_LEN = bsl::strlen(k_PAYLOAD);
+    const bsl::string_view k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
+    const int k_PAYLOAD_LEN          = static_cast<int>(k_PAYLOAD.length());
 
     const bsls::TimeInterval       timeout = bsls::TimeInterval(5);
     bmqt::SessionOptions           sessionOptions;
@@ -6132,7 +6139,7 @@ static void test33_queueNackTest()
     // Create the event blob
     eventBuilder.startMessage();
     eventBuilder.setMessageGUID(guid)
-        .setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+        .setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setFlags(phFlags);
 
     bmqt::EventBuilderResult::Enum rc = eventBuilder.packMessage(pQueue->id());
@@ -8503,8 +8510,8 @@ static void test50_putRetransmittingTest()
 {
     bmqtst::TestHelper::printTestName("QUEUE RETRANSMITTING TEST");
 
-    const char* k_PAYLOAD     = "abcdefghijklmnopqrstuvwxyz";
-    const int   k_PAYLOAD_LEN = bsl::strlen(k_PAYLOAD);
+    const bsl::string_view k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
+    const int k_PAYLOAD_LEN          = static_cast<int>(k_PAYLOAD.length());
 
     const int k_ACK_STATUS_SUCCESS = bmqp::ProtocolUtil::ackResultToCode(
         bmqt::AckResult::e_SUCCESS);
@@ -8579,7 +8586,7 @@ static void test50_putRetransmittingTest()
     // Create the event blob with two messages
     putEventBuilder.startMessage();
     putEventBuilder.setMessageGUID(guidFirst)
-        .setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+        .setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setFlags(phFlags);
 
     bmqt::EventBuilderResult::Enum rc = putEventBuilder.packMessage(
@@ -8589,7 +8596,7 @@ static void test50_putRetransmittingTest()
 
     putEventBuilder.startMessage();
     putEventBuilder.setMessageGUID(guidSecond)
-        .setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+        .setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setFlags(phFlags);
     rc = putEventBuilder.packMessage(pQueue->id());
 
@@ -8635,7 +8642,7 @@ static void test50_putRetransmittingTest()
     putEventBuilder.reset();
     putEventBuilder.startMessage();
     putEventBuilder.setMessageGUID(guidThird)
-        .setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+        .setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setFlags(phFlags);
     rc = putEventBuilder.packMessage(pQueue->id());
 
@@ -8708,7 +8715,7 @@ static void test50_putRetransmittingTest()
     putEventBuilder.reset();
     putEventBuilder.startMessage();
     putEventBuilder.setMessageGUID(guidFourth)
-        .setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+        .setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setFlags(phFlags);
     rc = putEventBuilder.packMessage(pQueue->id());
 
@@ -8799,8 +8806,8 @@ static void test51_putRetransmittingNoAckTest()
 {
     bmqtst::TestHelper::printTestName("PUT RETRANSMITTING NO ACK TEST");
 
-    const char* k_PAYLOAD     = "abcdefghijklmnopqrstuvwxyz";
-    const int   k_PAYLOAD_LEN = bsl::strlen(k_PAYLOAD);
+    const bsl::string_view k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
+    const int k_PAYLOAD_LEN          = static_cast<int>(k_PAYLOAD.length());
 
     const int k_ACK_STATUS_UNKNOWN = bmqp::ProtocolUtil::ackResultToCode(
         bmqt::AckResult::e_UNKNOWN);
@@ -8862,7 +8869,7 @@ static void test51_putRetransmittingNoAckTest()
     // Create the event blob with two messages, the first one without
     // associated CorrelationId and ACK_REQUESTED flag
     putEventBuilder.startMessage();
-    putEventBuilder.setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+    putEventBuilder.setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setMessageGUID(guid1);
 
     bmqt::EventBuilderResult::Enum rc = putEventBuilder.packMessage(
@@ -8873,7 +8880,7 @@ static void test51_putRetransmittingNoAckTest()
     // The second message has associated CorrelationId and ACK_REQUESTED flag
     putEventBuilder.startMessage();
     putEventBuilder.setMessageGUID(guid2)
-        .setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+        .setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setFlags(phFlags);
     rc = putEventBuilder.packMessage(pQueue->id());
 
@@ -8897,7 +8904,7 @@ static void test51_putRetransmittingNoAckTest()
     PVV_SAFE("Step 6. Send one more PUT message while the channel is down");
     putEventBuilder.reset();
     putEventBuilder.startMessage();
-    putEventBuilder.setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN)
+    putEventBuilder.setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN)
         .setMessageGUID(guid3);
 
     rc = putEventBuilder.packMessage(pQueue->id());

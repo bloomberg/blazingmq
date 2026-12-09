@@ -30,7 +30,8 @@ namespace mqbmock {
 // --------------------
 
 // CREATORS
-LogIdGenerator::LogIdGenerator(const char* prefix, bslma::Allocator* allocator)
+LogIdGenerator::LogIdGenerator(bsl::string_view  prefix,
+                               bslma::Allocator* allocator)
 : d_logPrefix(prefix, allocator)
 , d_logIds(allocator)
 , d_nextId(0)

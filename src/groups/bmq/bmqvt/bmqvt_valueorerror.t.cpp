@@ -25,6 +25,7 @@
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
+#include <bsl_string_view.h>
 #include <bsl_type_traits.h>
 
 // CONVENIENCE
@@ -38,7 +39,8 @@ using namespace bsl;
 namespace {
 
 // A long string to trigger allocation.
-const char* k_LONG_STRING = "12345678901234567890123456789001234567890";
+const bsl::string_view k_LONG_STRING =
+    "12345678901234567890123456789001234567890";
 
 class CustomValueType {
   public:

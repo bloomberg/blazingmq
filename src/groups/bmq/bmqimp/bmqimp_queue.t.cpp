@@ -28,6 +28,7 @@
 
 // BDE
 #include <bsl_ios.h>
+#include <bsl_string_view.h>
 #include <bslmf_assert.h>
 #include <bsls_assert.h>
 
@@ -121,7 +122,7 @@ static void test2_settersTest()
     bmqimp::Queue obj(bmqtst::TestHelperUtil::allocator());
 
     // Check setters
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri uri(k_URI, bmqtst::TestHelperUtil::allocator());
 
@@ -273,7 +274,7 @@ static void test4_printTest()
 
     PV("Testing bmqimp::Queue print");
 
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri uri(k_URI, bmqtst::TestHelperUtil::allocator());
 
@@ -306,7 +307,7 @@ static void test4_printTest()
         .setPendingConfigureId(k_PENDING_ID)
         .setRequestGroupId(k_GROUP_ID);
 
-    const char* k_PATTERN =
+    const bsl::string_view k_PATTERN =
         "[ uri = bmq://ts.trades.myapp/my.queue?id=my.app "
         "flags = \"READ,WRITE\" atMostOnce = true hasMultipleSubStreams "
         "= true id = 12345 subQueueId = 2 appId = \"my.app\" correlationId = "
@@ -363,7 +364,7 @@ static void test5_comparisonTest()
     BMQTST_ASSERT(obj1 == obj2);
 
     // Check setters
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri uri(k_URI, bmqtst::TestHelperUtil::allocator());
 
@@ -421,7 +422,7 @@ static void test6_statTest()
 
     bmqtst::TestHelper::printTestName("STAT TEST");
 
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri                uri(k_URI, bmqtst::TestHelperUtil::allocator());
     bmqimp::QueueState::Enum k_STATE = bmqimp::QueueState::e_OPENED;

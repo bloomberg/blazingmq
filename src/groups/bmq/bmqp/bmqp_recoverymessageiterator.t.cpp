@@ -25,6 +25,7 @@
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
 #include <bsl_cstring.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 
 // CONVENIENCE
@@ -130,8 +131,8 @@ void appendMessage(bdlbb::Blob*                      blob,
                             sizeof(bmqp::EventHeader));
     eventLength += sizeof(bmqp::EventHeader);
 
-    const char*  p    = "abcdefgh";
-    unsigned int pLen = bsl::strlen(p);  // Must be word aligned
+    const bsl::string_view p    = "abcdefgh";
+    unsigned int           pLen = p.length();  // Must be word aligned
 
     // RecoveryHeader
     bmqp::RecoveryHeader rh;
@@ -149,7 +150,7 @@ void appendMessage(bdlbb::Blob*                      blob,
     bdlbb::BlobUtil::append(blob,
                             reinterpret_cast<const char*>(&rh),
                             rh.headerWords() * bmqp::Protocol::k_WORD_SIZE);
-    bdlbb::BlobUtil::append(blob, p, pLen);
+    bdlbb::BlobUtil::append(blob, p.data(), pLen);
 
     eventLength += (rh.messageWords() * bmqp::Protocol::k_WORD_SIZE);
 
@@ -376,8 +377,8 @@ static void test3_corruptHeader()
         bmqtst::TestHelperUtil::allocator());
     bdlbb::Blob eventBlob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
 
-    const char*  p    = "abcdefgh";
-    unsigned int pLen = bsl::strlen(p);
+    const bsl::string_view p    = "abcdefgh";
+    unsigned int           pLen = p.length();
 
     // BUILD the event blob ...
     // EventHeader

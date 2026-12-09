@@ -28,6 +28,7 @@
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bsls_assert.h>
 #include <bsls_types.h>
@@ -106,7 +107,7 @@ static void test1_breathingTest()
 
     bmqimp::QueueManager obj(bmqtst::TestHelperUtil::allocator());
 
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri                 uri(k_URI, bmqtst::TestHelperUtil::allocator());
     const bmqt::CorrelationId k_CORID;
@@ -159,7 +160,7 @@ static void test2_generateQueueIdTest()
 {
     bmqtst::TestHelper::printTestName("GENERATE QUEUE ID TEST");
 
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri            uri(k_URI, bmqtst::TestHelperUtil::allocator());
     bmqimp::QueueManager obj(bmqtst::TestHelperUtil::allocator());
@@ -308,7 +309,7 @@ static void test3_insertQueueTest()
 
     bmqimp::QueueManager obj(bmqtst::TestHelperUtil::allocator());
 
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri                 uri(k_URI, bmqtst::TestHelperUtil::allocator());
     const bmqt::CorrelationId k_CORID = bmqt::CorrelationId::autoValue();
@@ -395,8 +396,8 @@ static void test4_lookupQueueByUri()
 
     bmqimp::QueueManager obj(bmqtst::TestHelperUtil::allocator());
 
-    const char k_URI1[] = "bmq://ts.trades.myapp/my.queue?id=foo";
-    const char k_URI2[] = "bmq://ts.trades.myapp/my.queue?id=bar";
+    const bsl::string_view k_URI1 = "bmq://ts.trades.myapp/my.queue?id=foo";
+    const bsl::string_view k_URI2 = "bmq://ts.trades.myapp/my.queue?id=bar";
 
     bmqt::Uri uri1(k_URI1, bmqtst::TestHelperUtil::allocator());
     bmqt::Uri uri2(k_URI2, bmqtst::TestHelperUtil::allocator());
@@ -448,7 +449,7 @@ static void test6_removeQueueTest()
 
     bmqimp::QueueManager obj(bmqtst::TestHelperUtil::allocator());
 
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri                 uri(k_URI, bmqtst::TestHelperUtil::allocator());
     const bmqt::CorrelationId k_CORID = bmqt::CorrelationId::autoValue();
@@ -506,7 +507,7 @@ static void test8_substreamCountTest()
 
     bmqimp::QueueManager obj(bmqtst::TestHelperUtil::allocator());
 
-    const char k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
 
     bmqt::Uri uri(k_URI, bmqtst::TestHelperUtil::allocator());
     bmqimp::QueueManager::QueueSp queueSp;
@@ -585,8 +586,8 @@ static void test9_pushStatsTest()
 {
     bmqtst::TestHelper::printTestName("BASIC PUSH EVENT STATISTICS");
 
-    const char  k_URI[] = "bmq://ts.trades.myapp/my.queue?id=my.app";
-    const char* buffer  = "abcdefghijklmnopqrstuvwxyz";
+    const bsl::string_view k_URI  = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view buffer = "abcdefghijklmnopqrstuvwxyz";
 
     const bmqt::CorrelationId k_CORID = bmqt::CorrelationId::autoValue();
     const bmqt::MessageGUID   k_GUID;
@@ -623,7 +624,7 @@ static void test9_pushStatsTest()
 
     // Make a valid iterator
     obj.generateQueueAndSubQueueId(&queueId, uri, flags);
-    bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
+    bdlbb::BlobUtil::append(&payload, buffer.data(), buffer.length());
 
     int rc = peb.packMessage(payload,
                              queueId.id(),
@@ -701,10 +702,10 @@ static void test10_putStatsTest()
 {
     bmqtst::TestHelper::printTestName("BASIC PUT EVENT STATISTICS");
 
-    const char  k_URI[]   = "bmq://ts.trades.myapp/my.queue?id=my.app";
-    const char* k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
+    const bsl::string_view k_URI = "bmq://ts.trades.myapp/my.queue?id=my.app";
+    const bsl::string_view k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
 
-    const int k_PAYLOAD_LEN = bsl::strlen(k_PAYLOAD);
+    const int k_PAYLOAD_LEN = static_cast<int>(k_PAYLOAD.length());
 
     const bmqt::CorrelationId k_CORID = bmqt::CorrelationId::autoValue();
     const bmqt::MessageGUID   k_GUID;
@@ -736,7 +737,7 @@ static void test10_putStatsTest()
     obj.generateQueueAndSubQueueId(&queueId, uri, flags);
 
     peb.startMessage();
-    peb.setMessagePayload(k_PAYLOAD, k_PAYLOAD_LEN);
+    peb.setMessagePayload(k_PAYLOAD.data(), k_PAYLOAD_LEN);
 
     int rc = peb.packMessage(queueId.id());
 

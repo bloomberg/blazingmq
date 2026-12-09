@@ -523,8 +523,9 @@ static void test1_breathingTest()
                                bmqtst::TestHelperUtil::allocator());
         bdlbb::Blob decompressed(&bufferFactory,
                                  bmqtst::TestHelperUtil::allocator());
-        const char* expectedCompressed = "\x78\x9c\x3\x0\x0"
-                                         "\x0\x0\x1";
+        const bsl::string_view expectedCompressed("\x78\x9c\x3\x0\x0"
+                                                  "\x0\x0\x1",
+                                                  8);
 
         int rc = bmqp::Compression_Impl::compressZlib(
             &compressed,
@@ -541,7 +542,7 @@ static void test1_breathingTest()
         char* receivedBuffer = compressed.buffer(0).data();
 
         BMQTST_ASSERT_EQ(
-            bsl::memcmp(expectedCompressed, receivedBuffer, bufferSize),
+            bsl::memcmp(expectedCompressed.data(), receivedBuffer, bufferSize),
             0);
 
         rc = bmqp::Compression_Impl::decompressZlib(
@@ -568,33 +569,35 @@ static void test1_breathingTest()
                                bmqtst::TestHelperUtil::allocator());
         bdlbb::Blob decompressed(&bufferFactory,
                                  bmqtst::TestHelperUtil::allocator());
-        char        one[] = "one";
-        bsl::shared_ptr<char> onePtr;
-        onePtr.reset(one,
+        const bsl::string_view one = "one";
+        bsl::shared_ptr<char>  onePtr;
+        onePtr.reset(const_cast<char*>(one.data()),
                      bslstl::SharedPtrNilDeleter(),
                      bmqtst::TestHelperUtil::allocator());
-        bdlbb::BlobBuffer buf1(onePtr, bsl::strlen(one));
+        bdlbb::BlobBuffer buf1(onePtr, one.length());
         input.appendDataBuffer(buf1);
 
-        char                  two[] = "two";
-        bsl::shared_ptr<char> twoPtr;
-        twoPtr.reset(two,
+        const bsl::string_view two = "two";
+        bsl::shared_ptr<char>  twoPtr;
+        twoPtr.reset(const_cast<char*>(two.data()),
                      bslstl::SharedPtrNilDeleter(),
                      bmqtst::TestHelperUtil::allocator());
-        bdlbb::BlobBuffer buf2(twoPtr, bsl::strlen(two));
+        bdlbb::BlobBuffer buf2(twoPtr, two.length());
         input.appendDataBuffer(buf2);
 
-        char                  three[] = "three";
-        bsl::shared_ptr<char> threePtr;
-        threePtr.reset(three,
+        const bsl::string_view three = "three";
+        bsl::shared_ptr<char>  threePtr;
+        threePtr.reset(const_cast<char*>(three.data()),
                        bslstl::SharedPtrNilDeleter(),
                        bmqtst::TestHelperUtil::allocator());
-        bdlbb::BlobBuffer buf3(threePtr, bsl::strlen(three));
+        bdlbb::BlobBuffer buf3(threePtr, three.length());
         input.appendDataBuffer(buf3);
 
-        const char* expectedCompressed = "\x78\x9c\xcb\xcf\x4b\x2d\x29\xcf\x2f"
-                                         "\xc9\x28\x4a\x4d\x5\x0\x1c\x8d\x4"
-                                         "\xb5";
+        const bsl::string_view expectedCompressed(
+            "\x78\x9c\xcb\xcf\x4b\x2d\x29\xcf\x2f"
+            "\xc9\x28\x4a\x4d\x5\x0\x1c\x8d\x4"
+            "\xb5",
+            19);
 
         int rc = bmqp::Compression_Impl::compressZlib(
             &compressed,
@@ -611,7 +614,7 @@ static void test1_breathingTest()
         char* receivedBuffer = compressed.buffer(0).data();
 
         BMQTST_ASSERT_EQ(
-            bsl::memcmp(expectedCompressed, receivedBuffer, bufferSize),
+            bsl::memcmp(expectedCompressed.data(), receivedBuffer, bufferSize),
             0);
 
         rc = bmqp::Compression_Impl::decompressZlib(

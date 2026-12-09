@@ -19,6 +19,7 @@
 
 // BDE
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsls_types.h>
 
 // TEST DRIVER
@@ -107,12 +108,12 @@ static void test1_breathingTest()
     // Print
     PV("Print");
 
-    const char* expected = "[ dataFile = \"data\""
-                           " dataFileSize = 1,048,576"
-                           " qlistFile = \"qlist\""
-                           " qlistFileSize = 1,024"
-                           " journalFile = \"journal\""
-                           " journalFileSize = 2,048 ]";
+    const bsl::string_view expected = "[ dataFile = \"data\""
+                                      " dataFileSize = 1,048,576"
+                                      " qlistFile = \"qlist\""
+                                      " qlistFileSize = 1,024"
+                                      " journalFile = \"journal\""
+                                      " journalFileSize = 2,048 ]";
     {
         PVV("Print (print function)");
         bmqu::MemOutStream out(bmqtst::TestHelperUtil::allocator());

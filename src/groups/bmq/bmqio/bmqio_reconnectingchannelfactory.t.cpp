@@ -30,6 +30,7 @@
 #include <bsl_ctime.h>
 #include <bsl_deque.h>
 #include <bsl_memory.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bsla_annotations.h>
 #include <bslma_allocator.h>
@@ -126,9 +127,11 @@ class Tester : public bmqtst::Test {
     /// channel.
     TestChannel& testChannel();
 
-    /// Set the list of endpoints the resolverFn should next return to the
-    /// `count` number of endpoints starting at `endpoints`.
-    void setResolverResults(const char** endpoints, size_t count);
+    /// @brief Set the endpoints the resolverFn should return next.
+    ///
+    /// @param endpoints The first of the endpoints to return.
+    /// @param count     The number of endpoints to return.
+    void setResolverResults(const bsl::string_view* endpoints, size_t count);
 
     /// Advance the scheduler by the specified `value`; this scheduler is
     /// the one used for scheduling the reconnection.
@@ -276,7 +279,8 @@ TestChannel& Tester::testChannel()
     return d_channel;
 }
 
-void Tester::setResolverResults(const char** endpoints, size_t count)
+void Tester::setResolverResults(const bsl::string_view* endpoints,
+                                size_t                  count)
 {
     d_resolverResults.clear();
 
@@ -387,7 +391,7 @@ BMQTST_TEST_F(Tester, SingleHost)
 //    perform 3 failing attempts before giving up for ever
 // ------------------------------------------------------------------------
 {
-    const char* k_ENDPOINT[] = {"singleHost:123"};
+    const bsl::string_view k_ENDPOINT[] = {"singleHost:123"};
     setResolverResults(k_ENDPOINT, 1);
 
     ConnectOptions options(bmqtst::TestHelperUtil::allocator());
@@ -467,7 +471,9 @@ BMQTST_TEST_F(Tester, MultipleHosts)
 //    perform 3 failing attempts of all 3 hosts before giving up for ever
 // ------------------------------------------------------------------------
 {
-    const char* k_ENDPOINTS[] = {"first:123", "second:456", "third:789"};
+    const bsl::string_view k_ENDPOINTS[] = {"first:123",
+                                            "second:456",
+                                            "third:789"};
     setResolverResults(k_ENDPOINTS, 3);
 
     ConnectOptions options(bmqtst::TestHelperUtil::allocator());
@@ -586,7 +592,7 @@ BMQTST_TEST_F(Tester, EmptyAndChangingResolvingList)
 {
     // This will be used to temporarily change the resolver list, to ensure
     // the `EndpointResolveFn` was only called at expected time.
-    const char* k_GARBAGE_ENDPOINTS[] = {"garbage:123"};
+    const bsl::string_view k_GARBAGE_ENDPOINTS[] = {"garbage:123"};
 
     ConnectOptions options(bmqtst::TestHelperUtil::allocator());
     options.setEndpoint("dummyWillBeResolved:123")
@@ -597,7 +603,7 @@ BMQTST_TEST_F(Tester, EmptyAndChangingResolvingList)
     {
         PV("Resolving to two hosts, connect [{fail x 2}]");
 
-        const char* k_ENDPOINTS[] = {"first:123", "second:456"};
+        const bsl::string_view k_ENDPOINTS[] = {"first:123", "second:456"};
         setResolverResults(k_ENDPOINTS, 2);
 
         connect(options);
@@ -620,7 +626,9 @@ BMQTST_TEST_F(Tester, EmptyAndChangingResolvingList)
         // resolving hosts
         advanceSchedulerTime(k_RECONNECT_INTERVAL - 1);
 
-        const char* k_ENDPOINTS[] = {"third:123", "fourth:456", "fifth:789"};
+        const bsl::string_view k_ENDPOINTS[] = {"third:123",
+                                                "fourth:456",
+                                                "fifth:789"};
         setResolverResults(k_ENDPOINTS, 3);
 
         advanceSchedulerTime(1);
@@ -647,7 +655,7 @@ BMQTST_TEST_F(Tester, EmptyAndChangingResolvingList)
         // resolving hosts
         advanceSchedulerTime(k_RECONNECT_INTERVAL - 1);
 
-        const char* k_ENDPOINTS[] = {"dummy"};
+        const bsl::string_view k_ENDPOINTS[] = {"dummy"};
         setResolverResults(k_ENDPOINTS, 0);
 
         advanceSchedulerTime(1);
@@ -667,7 +675,7 @@ BMQTST_TEST_F(Tester, EmptyAndChangingResolvingList)
         // resolving hosts
         advanceSchedulerTime(k_RECONNECT_INTERVAL - 1);
 
-        const char* k_ENDPOINTS[] = {"sixth:123", "seventh:456"};
+        const bsl::string_view k_ENDPOINTS[] = {"sixth:123", "seventh:456"};
         setResolverResults(k_ENDPOINTS, 2);
 
         advanceSchedulerTime(1);
@@ -711,7 +719,7 @@ BMQTST_TEST_F(Tester, NonReconnecting)
     {
         PV("Non-reconnecting connect, single host: [Fail x 3]");
 
-        const char* k_ENDPOINT[] = {"singleHost:123"};
+        const bsl::string_view k_ENDPOINT[] = {"singleHost:123"};
         setResolverResults(k_ENDPOINT, 1);
 
         connect(options);
@@ -744,7 +752,7 @@ BMQTST_TEST_F(Tester, NonReconnecting)
     {
         PV("Non-reconnecting connect, single host: [Fail, Connect, Close");
 
-        const char* k_ENDPOINT[] = {"singleHost:123"};
+        const bsl::string_view k_ENDPOINT[] = {"singleHost:123"};
         setResolverResults(k_ENDPOINT, 1);
 
         connect(options);
@@ -773,7 +781,9 @@ BMQTST_TEST_F(Tester, NonReconnecting)
     {
         PV("Non-reconnecting connect, multiple hosts: [{Fail * 3} * 3]");
 
-        const char* k_ENDPOINTS[] = {"first:123", "second:456", "third:789"};
+        const bsl::string_view k_ENDPOINTS[] = {"first:123",
+                                                "second:456",
+                                                "third:789"};
         setResolverResults(k_ENDPOINTS, 3);
 
         connect(options);
@@ -831,7 +841,9 @@ BMQTST_TEST_F(Tester, NonReconnecting)
         PV("Non-reconnecting connect, multiple hosts: "
            "[{Fail * 3} {Fail, Success} Close");
 
-        const char* k_ENDPOINTS[] = {"first:123", "second:456", "third:789"};
+        const bsl::string_view k_ENDPOINTS[] = {"first:123",
+                                                "second:456",
+                                                "third:789"};
         setResolverResults(k_ENDPOINTS, 3);
 
         connect(options);
