@@ -22,6 +22,7 @@
 #include <bslma_default.h>
 #include <bslmt_lockguard.h>
 #include <bsls_assert.h>
+#include <bsls_blockgrowth.h>
 
 namespace BloombergLP {
 namespace bmqp {
@@ -79,40 +80,6 @@ BlobPoolUtil::createBlobPool(bdlbb::BlobBufferFactory* blobBufferFactory_p,
     return bsl::allocate_shared<BlobSpPool>(alloc,
                                             BlobCreator(blobBufferFactory_p),
                                             k_BLOB_POOL_GROWTH_STRATEGY);
-}
-
-// --------------
-// class BlobPool
-// --------------
-
-BlobPool::BlobPool(int bufferSize, bslma::Allocator* allocator)
-: d_bufferFactory(bufferSize, allocator)
-, d_blobSpPool(BlobCreator(&d_bufferFactory),
-               k_BLOB_POOL_GROWTH_STRATEGY,
-               allocator)
-{
-    // NOTHING
-}
-
-BlobPool::BlobPool(int                         bufferSize,
-                   bsls::BlockGrowth::Strategy growthStrategy,
-                   bslma::Allocator*           allocator)
-: d_bufferFactory(bufferSize, growthStrategy, allocator)
-, d_blobSpPool(BlobCreator(&d_bufferFactory),
-               k_BLOB_POOL_GROWTH_STRATEGY,
-               allocator)
-{
-    // NOTHING
-}
-
-BlobPool::PoolType* BlobPool::blobSpPool()
-{
-    return &d_blobSpPool;
-}
-
-bdlbb::BlobBufferFactory* BlobPool::bufferFactory()
-{
-    return &d_bufferFactory;
 }
 
 // --------------------

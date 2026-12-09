@@ -28,7 +28,7 @@
 #include <bmqimp_queue.h>
 #include <bmqimp_stat.h>
 #include <bmqp_ackeventbuilder.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_confirmeventbuilder.h>
 #include <bmqp_confirmmessageiterator.h>
 #include <bmqp_crc32c.h>

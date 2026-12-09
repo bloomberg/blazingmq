@@ -242,85 +242,6 @@ static void test1_breathingTest()
 // BREATHING TEST
 //
 // Concerns:
-//   - A blob from the pool is empty and uses buffers of the specified size.
-//   - The buffer factory creates buffers of the specified size.
-//   - A blob returned to the pool is available again.
-//
-// Testing:
-//   BlobPool::getBlob
-//   BlobPool::blobSpPool
-//   BlobPool::bufferFactory
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("BREATHING TEST");
-
-    bmqp::BlobPool pool(k_BUFFER_SIZE, bmqtst::TestHelperUtil::allocator());
-
-    bsl::shared_ptr<bdlbb::Blob> blob = pool.getBlob();
-    BMQTST_ASSERT(blob);
-    BMQTST_ASSERT_EQ(blob->length(), 0);
-    BMQTST_ASSERT_EQ(blob->numBuffers(), 0);
-
-    blob->setLength(k_BUFFER_SIZE + 1);
-    BMQTST_ASSERT_EQ(blob->length(), k_BUFFER_SIZE + 1);
-    BMQTST_ASSERT_EQ(blob->numDataBuffers(), 2);
-    BMQTST_ASSERT_EQ(blob->buffer(0).size(), k_BUFFER_SIZE);
-
-    bdlbb::BlobBuffer buffer;
-    pool.bufferFactory()->allocate(&buffer);
-    BMQTST_ASSERT_EQ(buffer.size(), k_BUFFER_SIZE);
-
-    bmqp::BlobPool::PoolType* blobSpPool = pool.blobSpPool();
-    BMQTST_ASSERT_EQ(blobSpPool->numAvailableObjects(),
-                     blobSpPool->numObjects() - 1);
-
-    blob.reset();
-    BMQTST_ASSERT_EQ(blobSpPool->numAvailableObjects(),
-                     blobSpPool->numObjects());
-}
-
-static void test2_blobIsClearedOnRelease()
-// ------------------------------------------------------------------------
-// BLOB IS CLEARED ON RELEASE
-//
-// Concerns:
-//   - A reused blob holds no data and no buffers.
-//
-// Testing:
-//   BlobPool::getBlob
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelper::printTestName("BLOB IS CLEARED ON RELEASE");
-
-    bmqp::BlobPool pool(k_BUFFER_SIZE, bmqtst::TestHelperUtil::allocator());
-
-    const size_t k_NUM_BLOBS = 8;
-
-    bsl::vector<bsl::shared_ptr<bdlbb::Blob> > blobs(
-        bmqtst::TestHelperUtil::allocator());
-
-    // 1. Get blobs and fill them
-    for (size_t i = 0; i < k_NUM_BLOBS; ++i) {
-        blobs.emplace_back(pool.getBlob());
-        blobs.back()->setLength(static_cast<int>(i + 1) * k_BUFFER_SIZE);
-    }
-
-    // 2. Return the blobs to the pool
-    blobs.clear();
-
-    // 3. Get blobs again and check that they are empty
-    for (size_t i = 0; i < k_NUM_BLOBS; ++i) {
-        blobs.emplace_back(pool.getBlob());
-        BMQTST_ASSERT_EQ_D(i, blobs.back()->length(), 0);
-        BMQTST_ASSERT_EQ_D(i, blobs.back()->numBuffers(), 0);
-    }
-}
-
-static void test3_blobPoolSource()
-// ------------------------------------------------------------------------
-// BLOB POOL SOURCE
-//
-// Concerns:
 //   - The same name gives the same pool.
 //   - Different names give different pools.
 //   - The pools use buffers of the specified size.
@@ -329,7 +250,7 @@ static void test3_blobPoolSource()
 //   BlobPoolSource::getBlobPool
 // ------------------------------------------------------------------------
 {
-    bmqtst::TestHelper::printTestName("BLOB POOL SOURCE");
+    bmqtst::TestHelper::printTestName("BREATHING TEST");
 
     bmqp::BlobPoolSource source(k_BUFFER_SIZE,
                                 bmqtst::TestHelperUtil::allocator());
@@ -347,9 +268,9 @@ static void test3_blobPoolSource()
     BMQTST_ASSERT_EQ(blob->buffer(0).size(), k_BUFFER_SIZE);
 }
 
-static void test4_blobPoolSourceMultithreaded()
+static void test2_multithreaded()
 // ------------------------------------------------------------------------
-// BLOB POOL SOURCE MULTITHREADED
+// MULTITHREADED
 //
 // Concerns:
 //   - Threads getting a pool by the same name at the same time all get the
@@ -359,7 +280,7 @@ static void test4_blobPoolSourceMultithreaded()
 //   BlobPoolSource::getBlobPool
 // ------------------------------------------------------------------------
 {
-    bmqtst::TestHelper::printTestName("BLOB POOL SOURCE MULTITHREADED");
+    bmqtst::TestHelper::printTestName("MULTITHREADED");
 
     const size_t           k_NUM_THREADS = 8;
     const bsl::string_view k_NAME        = "pool";
@@ -424,9 +345,7 @@ int main(int argc, char* argv[])
 
     switch (guard.testCase()) {
     case 0:
-    case 4: test4_blobPoolSourceMultithreaded(); break;
-    case 3: test3_blobPoolSource(); break;
-    case 2: test2_blobIsClearedOnRelease(); break;
+    case 2: test2_multithreaded(); break;
     case 1: test1_breathingTest(); break;
     case -1: testN1_benchmark(); break;
     default: guard.caseNotFound(); break;
