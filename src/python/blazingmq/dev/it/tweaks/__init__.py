@@ -24,7 +24,7 @@ Tweak = Callable[[Configurator], None]
 TWEAK_ATTRIBUTE = "__tweaks__"
 SNAKE_RE = re.compile("([A-Z]+[a-z0-9]+)")
 
-logger = logging.getLogger(__name__).parent
+logger = logging.getLogger(__name__)
 
 
 def decorator(tweak: Callable[[Configurator], None]):
