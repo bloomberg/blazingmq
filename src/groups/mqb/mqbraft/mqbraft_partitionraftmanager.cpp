@@ -767,6 +767,26 @@ void PartitionRaftManager::convertQueuesToRemote(int partitionId)
         bdlf::BindUtil::bind(&PartitionRaft::convertQueuesToRemote, raft));
 }
 
+void PartitionRaftManager::transferLeadership(
+    int                partitionId,
+    const bsl::string& targetHostName)
+{
+    // executed by the *CLUSTER DISPATCHER* thread
+
+    if (!validate(static_cast<unsigned int>(partitionId))) {
+        return;  // RETURN
+    }
+
+    PartitionRaft* raft = d_partitionRafts[partitionId].get();
+    if (0 == raft) {
+        return;  // RETURN
+    }
+
+    raft->execute(bdlf::BindUtil::bind(&PartitionRaft::transferLeadership,
+                                       raft,
+                                       targetHostName));
+}
+
 void PartitionRaftManager::onPeerNodeStopping(
     int                                     peerId,
     const PartitionRaft::StopContextHolder& stopContext)

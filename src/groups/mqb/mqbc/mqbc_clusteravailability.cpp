@@ -22,6 +22,15 @@
 namespace BloombergLP {
 namespace mqbc {
 
+namespace {
+
+/// Calls of `ClusterAvailability::tick` a partition whose primary is self
+/// stays not active before `ClusterAvailability::tick` calls the
+/// `ActivationTimeoutCb`.
+const int k_ACTIVATION_TIMEOUT_TICKS = 10;
+
+}  // close unnamed namespace
+
 // -------------------------------------------
 // struct ClusterAvailability::PartitionState
 // -------------------------------------------
@@ -34,6 +43,7 @@ ClusterAvailability::PartitionState::PartitionState()
 , d_isActive(false)
 , d_syncPointLeaseId(0)
 , d_pendingConversionLeaseId(0)
+, d_inactiveTicks(0)
 {
     // NOTHING
 }
@@ -115,6 +125,7 @@ ClusterAvailability::ClusterAvailability(int               numPartitions,
 : d_partitions(numPartitions, PartitionState(), allocator)
 , d_activateCb(bsl::allocator_arg, allocator)
 , d_availableCb(bsl::allocator_arg, allocator)
+, d_activationTimeoutCb(bsl::allocator_arg, allocator)
 , d_hasCslLeader(false)
 , d_cslTerm(0)
 , d_activeTerm(0)
@@ -124,14 +135,35 @@ ClusterAvailability::ClusterAvailability(int               numPartitions,
 }
 
 // MANIPULATORS
-void ClusterAvailability::setCallbacks(const ActivateCb&  activateCb,
-                                       const AvailableCb& availableCb)
+void ClusterAvailability::setCallbacks(
+    const ActivateCb&          activateCb,
+    const AvailableCb&         availableCb,
+    const ActivationTimeoutCb& activationTimeoutCb)
 {
     BSLS_ASSERT_SAFE(activateCb);
     BSLS_ASSERT_SAFE(availableCb);
+    BSLS_ASSERT_SAFE(activationTimeoutCb);
 
-    d_activateCb  = activateCb;
-    d_availableCb = availableCb;
+    d_activateCb          = activateCb;
+    d_availableCb         = availableCb;
+    d_activationTimeoutCb = activationTimeoutCb;
+}
+
+void ClusterAvailability::tick()
+{
+    for (bsl::size_t pid = 0; pid < d_partitions.size(); ++pid) {
+        PartitionState& state = d_partitions[pid];
+        if (!state.d_hasPrimary || !state.d_isSelfPrimary ||
+            state.d_isActive) {
+            state.d_inactiveTicks = 0;
+            continue;  // CONTINUE
+        }
+
+        if (++state.d_inactiveTicks >= k_ACTIVATION_TIMEOUT_TICKS) {
+            state.d_inactiveTicks = 0;
+            d_activationTimeoutCb(static_cast<int>(pid));
+        }
+    }
 }
 
 void ClusterAvailability::onCslLeader(bool hasLeader, bsls::Types::Uint64 term)
@@ -162,6 +194,7 @@ void ClusterAvailability::onPartitionPrimary(int          partitionId,
     state.d_hasPrimary    = true;
     state.d_isSelfPrimary = isSelf;
     state.d_isActive      = false;
+    state.d_inactiveTicks = 0;
 
     evaluatePartition(partitionId);
 }
@@ -175,17 +208,6 @@ void ClusterAvailability::onPartitionNoPrimary(int partitionId)
     state.d_hasPrimary    = false;
     state.d_isSelfPrimary = false;
     state.d_isActive      = false;
-}
-
-void ClusterAvailability::onLeaseIdApplied(int          partitionId,
-                                           unsigned int leaseId)
-{
-    BSLS_ASSERT_SAFE(0 <= partitionId &&
-                     partitionId < static_cast<int>(d_partitions.size()));
-
-    setAppliedLeaseId(partitionId, leaseId);
-
-    evaluatePartition(partitionId);
 }
 
 void ClusterAvailability::setAppliedLeaseId(int          partitionId,

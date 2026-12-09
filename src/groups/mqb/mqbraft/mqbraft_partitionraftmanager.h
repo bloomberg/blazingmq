@@ -370,6 +370,15 @@ class PartitionRaftManager : public mqbi::StorageProvider,
     /// THREAD: May be called from the cluster dispatcher thread.
     void convertQueuesToRemote(int partitionId);
 
+    /// Transfer partition Raft leadership of the specified `partitionId` to
+    /// the node with the specified `targetHostName`
+    /// (`PartitionRaft::transferLeadership`), on the partition's dispatcher
+    /// thread.
+    ///
+    /// THREAD: May be called from the cluster dispatcher thread.
+    void transferLeadership(int                partitionId,
+                            const bsl::string& targetHostName);
+
     /// Called when a peer node has announced it is stopping ('StopRequest' or
     /// 'NodeStatusAdvisory{E_STOPPING}').  For every partition this node
     /// leads, propose one more sync point (a no-op on partitions this node
