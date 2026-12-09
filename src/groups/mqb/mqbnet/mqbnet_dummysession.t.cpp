@@ -19,7 +19,7 @@
 #include <mqbnet_mockcluster.h>
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpoolsource.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
 

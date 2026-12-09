@@ -37,6 +37,7 @@
 #include <mqbu_storagekey.h>
 
 // BMQ
+#include <bmqp_blobpoolsource.h>
 #include <bmqp_blobpoolutil.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_ctrlmsg_messages.h>

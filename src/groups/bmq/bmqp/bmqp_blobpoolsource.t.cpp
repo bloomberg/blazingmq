@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpoolsource.h>
 
 // BMQ
 #include <bmqtst_table.h>

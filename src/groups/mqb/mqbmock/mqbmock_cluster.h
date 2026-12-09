@@ -50,6 +50,7 @@
 #include <mqbnet_transportmanager.h>
 
 // BMQ
+#include <bmqp_blobpoolsource.h>
 #include <bmqp_blobpoolutil.h>
 
 // BDE
