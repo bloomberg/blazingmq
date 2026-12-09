@@ -63,6 +63,9 @@ namespace mqbblp {
 
 namespace {
 
+/// Interval of `ClusterOrchestrator::onAvailabilityTick`.
+const int k_AVAILABILITY_TICK_MS = 1000;
+
 /// Do nothing.  Bound with the specified `contextSp`, so each copy of the
 /// bound functor holds a reference to the stop context.
 void holdStopContext(
@@ -117,8 +120,7 @@ void ClusterOrchestrator::processElectorEventDispatched(
     BSLS_ASSERT_SAFE(event.isValid());
     BSLS_ASSERT_SAFE(source);
 
-    if (d_clusterData_p->membership().selfNodeStatus() ==
-        bmqp_ctrlmsg::NodeStatus::E_STOPPING) {
+    if (d_clusterData_p->isSelfStopping()) {
         // No need to process the event since self is stopping.
         BALL_LOG_INFO << d_cluster_p->description()
                       << ": Not processing elector event from node "
@@ -384,8 +386,7 @@ void ClusterOrchestrator::onPartitionPrimaryStatusDispatched(
     BSLS_ASSERT_SAFE(static_cast<size_t>(partitionId) <
                      clusterState()->partitions().size());
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         return;  // RETURN
     }
 
@@ -693,7 +694,11 @@ void ClusterOrchestrator::init(mqbc::ClusterState* clusterState)
             bdlf::BindUtil::bind(&ClusterOrchestrator::activatePartition,
                                  this,
                                  bdlf::PlaceHolders::_1),  // partitionId
-            bdlf::BindUtil::bind(&ClusterOrchestrator::onAvailable, this));
+            bdlf::BindUtil::bind(&ClusterOrchestrator::onAvailable, this),
+            bdlf::BindUtil::bind(
+                &ClusterOrchestrator::transferPartitionLeadership,
+                this,
+                bdlf::PlaceHolders::_1));  // partitionId
 
         d_partitionRaftManager_mp.load(
             new (*d_allocator_p) mqbraft::PartitionRaftManager(
@@ -797,6 +802,14 @@ int ClusterOrchestrator::start(bsl::ostream& errorDescription)
             return rc * 10 + rc_CLUSTER_STATE_MANAGER_FAILURE;  // RETURN
         }
 
+        bsls::TimeInterval tickInterval;
+        tickInterval.addMilliseconds(k_AVAILABILITY_TICK_MS);
+        d_clusterData_p->scheduler().scheduleRecurringEvent(
+            &d_availabilityTickHandle,
+            tickInterval,
+            bdlf::BindUtil::bind(&ClusterOrchestrator::onAvailabilityTick,
+                                 this));
+
         d_isStarted = true;
         return rc_SUCCESS;
     }
@@ -873,6 +886,8 @@ void ClusterOrchestrator::stop()
         &d_consumptionMonitorEventHandle);
 
     if (d_cluster_p->isRaftEnabled()) {
+        d_clusterData_p->scheduler().cancelEventAndWait(
+            &d_availabilityTickHandle);
         if (d_clusterStateRaft_mp) {
             d_clusterStateRaft_mp->stop();
         }
@@ -1041,8 +1056,7 @@ void ClusterOrchestrator::processClusterStateFSMMessage(
                     .choice()
                     .isClusterStateFSMMessageValue());
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         BALL_LOG_INFO << d_clusterData_p->identity().description()
                       << ": Not processing cluster state FSM message : "
                       << message << " from " << source->nodeDescription()
@@ -1098,8 +1112,7 @@ void ClusterOrchestrator::processPartitionMessage(
     BSLS_ASSERT(
         message.choice().clusterMessage().choice().isPartitionMessageValue());
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         BALL_LOG_INFO << d_clusterData_p->identity().description()
                       << ": Not processing partition message : " << message
                       << " from " << source->nodeDescription()
@@ -1574,8 +1587,7 @@ void ClusterOrchestrator::processClusterStateEvent(
     BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
     BSLS_ASSERT_SAFE(event.clusterNode());
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         BALL_LOG_INFO << d_clusterData_p->identity().description()
                       << ": Not processing cluster state record event from "
                       << event.clusterNode()->nodeDescription()
@@ -1798,8 +1810,7 @@ void ClusterOrchestrator::processPrimaryStatusAdvisoryImpl(
     // This routine is invoked when the status of a primary 'source' node has
     // changed.
 
-    if (d_clusterData_p->membership().selfNodeStatus() ==
-        bmqp_ctrlmsg::NodeStatus::E_STOPPING) {
+    if (d_clusterData_p->isSelfStopping()) {
         // No need to process the advisory since self is stopping.
         BALL_LOG_INFO << d_cluster_p->description() << " Partition ["
                       << primaryAdv.partitionId() << "]: "
@@ -2076,8 +2087,7 @@ void ClusterOrchestrator::processLeaderPassiveNotification(
         return;  // RETURN
     }
 
-    if (d_clusterData_p->membership().selfNodeStatus() ==
-        bmqp_ctrlmsg::NodeStatus::E_STOPPING) {
+    if (d_clusterData_p->isSelfStopping()) {
         // This node is the ACTIVE leader, but is stopping.  So no need to do
         // anything now.
         BALL_LOG_INFO << d_clusterData_p->identity().description()
@@ -2207,8 +2217,7 @@ void ClusterOrchestrator::onPrimaryLeaseIdBelowWriteHeadDispatched(
     BSLS_ASSERT_SAFE(static_cast<size_t>(partitionId) <
                      clusterState()->partitions().size());
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         return;  // RETURN
     }
 
@@ -2341,8 +2350,7 @@ void ClusterOrchestrator::onPartitionRaftLeadershipDispatched(
         << ", " << d_clusterState_p->partition(partitionId).primaryStatus()
         << "]";
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         return;  // RETURN
     }
 
@@ -2543,35 +2551,8 @@ void ClusterOrchestrator::onClusterRaftLeadershipDispatched(
         electorInfo.setLeaderStatus(mqbc::ElectorInfoLeaderStatus::e_ACTIVE);
     }
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         return;  // RETURN (shutting down; do not activate partitions)
-    }
-
-    if (haveCommit && d_clusterStateRaft_mp->isLeader()) {
-        // Propose the term of every partition that has a primary.  The leader
-        // snapshot carries no partitions
-        // ('mqbraft::ClusterStateRaft::installLeaderSnapshot').  This is to
-        // avoid leaving a partition inactive on a node that has not applied
-        // the partition's term from the CSL.
-        bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo> partitions(
-            d_allocator_p);
-        for (int pid = 0;
-             pid < static_cast<int>(d_clusterState_p->partitions().size());
-             ++pid) {
-            const mqbc::ClusterStatePartitionInfo& pinfo =
-                d_clusterState_p->partition(pid);
-            if (0 == pinfo.primaryNode()) {
-                continue;  // CONTINUE
-            }
-
-            bmqp_ctrlmsg::PartitionPrimaryInfo info;
-            info.partitionId()    = pid;
-            info.primaryNodeId()  = pinfo.primaryNodeId();
-            info.primaryLeaseId() = pinfo.primaryLeaseId();
-            partitions.push_back(info);
-        }
-        proposeLeaseIds(partitions);
     }
 
     // A CSL event changes a fact every partition depends on: whether the CSL
@@ -2603,6 +2584,78 @@ void ClusterOrchestrator::proposeLeaseIds(
                        << partitions.size()
                        << " partition(s) to the CSL, rc: " << rc;
     }
+}
+
+void ClusterOrchestrator::onAvailabilityTick()
+{
+    // executed by the *SCHEDULER* thread
+
+    d_cluster_p->dispatcher()->execute(
+        bdlf::BindUtil::bind(
+            &ClusterOrchestrator::onAvailabilityTickDispatched,
+            this),
+        d_cluster_p);
+}
+
+void ClusterOrchestrator::onAvailabilityTickDispatched()
+{
+    // executed by the cluster *DISPATCHER* thread
+
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
+
+    if (!d_isStarted || d_clusterData_p->isSelfStopping()) {
+        return;  // RETURN
+    }
+
+    availability().tick();
+}
+
+void ClusterOrchestrator::transferPartitionLeadership(int partitionId)
+{
+    // executed by the cluster *DISPATCHER* thread
+
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
+    BSLS_ASSERT_SAFE(d_partitionRaftManager_mp);
+
+    BALL_LOG_WARN << d_clusterData_p->identity().description()
+                  << " Partition [" << partitionId << "]: self is the primary "
+                  << "and the partition is not active.  Transferring "
+                  << "partition leadership.";
+
+    const mqbnet::ClusterNode* self = d_clusterData_p->membership().selfNode();
+    const mqbnet::Cluster::NodesList& nodes =
+        d_clusterData_p->membership().netCluster()->nodes();
+
+    mqbnet::Cluster::NodesList::const_iterator selfIt = nodes.begin();
+    while (selfIt != nodes.end() && *selfIt != self) {
+        ++selfIt;
+    }
+    if (selfIt == nodes.end()) {
+        return;  // RETURN
+    }
+
+    // The first available node after self, wrapping around the list.
+    mqbnet::Cluster::NodesList::const_iterator it = selfIt;
+    for (++it;; ++it) {
+        if (it == nodes.end()) {
+            it = nodes.begin();
+        }
+        if (it == selfIt) {
+            BALL_LOG_WARN << d_clusterData_p->identity().description()
+                          << " Partition [" << partitionId
+                          << "]: no available node to transfer partition "
+                          << "leadership to.";
+            return;  // RETURN
+        }
+        if ((*it)->isAvailable()) {
+            break;  // BREAK
+        }
+    }
+
+    d_partitionRaftManager_mp->transferLeadership(partitionId,
+                                                  (*it)->hostName());
 }
 
 void ClusterOrchestrator::activatePartition(int partitionId)

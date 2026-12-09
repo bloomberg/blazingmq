@@ -196,8 +196,7 @@ void ClusterStateManager::onLeaderSyncStateQueryResponse(
         return;  // RETURN
     }
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         // Nothing to do if self is stopping
         return;  // RETURN
     }
@@ -394,8 +393,7 @@ void ClusterStateManager::onLeaderSyncDataQueryResponse(
             .leaderSyncDataQueryResponse()
             .leaderSyncData();
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         // Nothing to do if self is stopping.
         return;  // RETURN
     }

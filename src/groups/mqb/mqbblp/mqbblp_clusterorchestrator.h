@@ -196,6 +196,9 @@ class ClusterOrchestrator {
     /// status advisories and their source.
     PrimaryStatusAdvisoryInfosVec d_bufferedPrimaryStatusAdvisoryInfosVec;
 
+    /// Recurring `onAvailabilityTick`.  Raft mode only.
+    RecurringEventHandle d_availabilityTickHandle;
+
   private:
     // NOT IMPLEMENTED
     ClusterOrchestrator(const ClusterOrchestrator&);             // = delete;
@@ -306,11 +309,7 @@ class ClusterOrchestrator {
     ///    `ClusterState::availability`;
     /// 2. if the CSL state is caught up, mark the CSL leader `e_ACTIVE` in
     ///    `ElectorInfo`;
-    /// 3. if self is the CSL leader and its `LeaderAdvisory` was applied,
-    ///    propose the term of every partition that has a primary
-    ///    (`proposeLeaseIds`);
-    /// 4. if the CSL state is caught up, evaluate every partition
-    ///    (`mqbc::ClusterAvailability::evaluate`).
+    /// 3. evaluate every partition (`mqbc::ClusterAvailability::evaluate`).
     ///
     /// Raft mode only.
     ///
@@ -328,6 +327,27 @@ class ClusterOrchestrator {
     ///         dispatcher thread.
     void proposeLeaseIds(
         const bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>& partitions);
+
+    /// Call `onAvailabilityTickDispatched` on the cluster dispatcher thread.
+    /// Raft mode only.
+    ///
+    /// THREAD: This method is invoked in the scheduler's thread.
+    void onAvailabilityTick();
+
+    /// Call `mqbc::ClusterAvailability::tick`, unless self is stopping.
+    /// Raft mode only.
+    ///
+    /// THREAD: This method is invoked in the associated cluster's
+    ///         dispatcher thread.
+    void onAvailabilityTickDispatched();
+
+    /// Transfer partition Raft leadership of the specified `partitionId` to
+    /// the first available node after self in the cluster's node list.  Do
+    /// nothing if there is none.  Raft mode only.
+    ///
+    /// THREAD: This method is invoked in the associated cluster's
+    ///         dispatcher thread.
+    void transferPartitionLeadership(int partitionId);
 
     /// Activate the specified `partitionId`: if self is the primary, conform
     /// the partition to the cluster state
