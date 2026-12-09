@@ -21,7 +21,6 @@
 //
 //@CLASSES:
 //  bmqp::BlobPoolUtil: mechanism to build bdlbb::Blob shared pointer pool.
-//  bmqp::BlobPool: blob pool owning its blob buffer factory.
 //  bmqp::BlobPoolSource: thread-safe source of named `bmqp::BlobPool`s.
 //
 //@DESCRIPTION:
@@ -29,11 +28,10 @@
 
 // BMQ
 #include <bmqma_countingallocatorstore.h>
+#include <bmqp_blobpool.h>
 
 // BDE
 #include <bdlbb_blob.h>
-#include <bdlbb_pooledblobbufferfactory.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
 #include <bsl_string_view.h>
@@ -42,79 +40,10 @@
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
 #include <bslmt_mutex.h>
-#include <bsls_blockgrowth.h>
 #include <bsls_keyword.h>
 
 namespace BloombergLP {
 namespace bmqp {
-
-// ==============
-// class BlobPool
-// ==============
-
-/// @brief Pool of shared pointers to blobs, owning its blob buffer factory.
-class BlobPool {
-  public:
-    // PUBLIC TYPES
-
-    /// Pool of shared pointers to blobs.
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        PoolType;
-
-  private:
-    // DATA
-
-    /// Buffer factory used by the blobs of `d_blobSpPool`.
-    bdlbb::PooledBlobBufferFactory d_bufferFactory;
-
-    /// Pool of shared pointers to blobs.
-    PoolType d_blobSpPool;
-
-  private:
-    // NOT IMPLEMENTED
-    BlobPool(const BlobPool&) BSLS_KEYWORD_DELETED;
-    BlobPool& operator=(const BlobPool&) BSLS_KEYWORD_DELETED;
-
-  public:
-    // TRAITS
-    BSLMF_NESTED_TRAIT_DECLARATION(BlobPool, bslma::UsesBslmaAllocator)
-
-    // CREATORS
-
-    /// @brief Create a blob pool with blob buffers of `bufferSize` bytes,
-    ///        whose memory grows geometrically.
-    ///
-    /// @param bufferSize The size of each blob buffer, in bytes.
-    /// @param allocator  The allocator to use, or the default one if null.
-    explicit BlobPool(int bufferSize, bslma::Allocator* allocator = 0);
-
-    /// @brief Create a blob pool with blob buffers of `bufferSize` bytes.
-    ///
-    /// @param bufferSize     The size of each blob buffer, in bytes.
-    /// @param growthStrategy The growth strategy of the blob buffer memory.
-    /// @param allocator      The allocator to use, or the default one if
-    ///                       null.
-    BlobPool(int                         bufferSize,
-             bsls::BlockGrowth::Strategy growthStrategy,
-             bslma::Allocator*           allocator = 0);
-
-    // MANIPULATORS
-
-    /// @brief Return the pool of shared pointers to blobs.
-    PoolType* blobSpPool();
-
-    /// @brief Return the blob buffer factory.
-    bdlbb::BlobBufferFactory* bufferFactory();
-
-    /// @brief Return an empty blob from the pool.
-    ///
-    /// @return A shared pointer to the blob, which goes back to the pool
-    ///         when the last reference is released.
-    bsl::shared_ptr<bdlbb::Blob> getBlob();
-};
 
 // TODO(678098): remove in the next PR
 struct BlobPoolUtil {
@@ -205,19 +134,6 @@ class BlobPoolSource {
     /// THREAD: This method is thread-safe.
     BlobPoolUtil::BlobPoolSp getBlobPool(bsl::string_view name);
 };
-
-// ============================================================================
-//                             INLINE DEFINITIONS
-// ============================================================================
-
-// --------------
-// class BlobPool
-// --------------
-
-inline bsl::shared_ptr<bdlbb::Blob> BlobPool::getBlob()
-{
-    return d_blobSpPool.getObject();
-}
 
 }  // close package namespace
 }  // close enterprise namespace
