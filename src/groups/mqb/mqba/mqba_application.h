@@ -30,7 +30,7 @@
 
 // BMQ
 #include <bmqma_countingallocatorstore.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpoolsource.h>
 
 // BDE
 #include <ball_log.h>

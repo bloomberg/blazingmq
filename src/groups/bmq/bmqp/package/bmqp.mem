@@ -1,6 +1,7 @@
 bmqp_ackeventbuilder
 bmqp_ackmessageiterator
 bmqp_blobpool
+bmqp_blobpoolsource
 bmqp_blobpoolutil
 bmqp_compression
 bmqp_confirmeventbuilder

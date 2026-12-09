@@ -71,6 +71,7 @@
 
 // BMQ
 #include <bmqp_ackeventbuilder.h>
+#include <bmqp_blobpoolsource.h>
 #include <bmqp_blobpoolutil.h>
 #include <bmqp_confirmeventbuilder.h>
 #include <bmqp_protocol.h>

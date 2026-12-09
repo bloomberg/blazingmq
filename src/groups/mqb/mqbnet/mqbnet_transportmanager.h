@@ -67,6 +67,7 @@
 
 #include <bmqio_channel.h>
 #include <bmqio_channelfactory.h>
+#include <bmqp_blobpoolsource.h>
 #include <bmqp_blobpoolutil.h>
 
 // BDE
