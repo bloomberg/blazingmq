@@ -37,8 +37,7 @@ bsl::string TempUtil::tempDir(bslma::Allocator* allocator)
 {
 #if defined(BSLS_PLATFORM_OS_UNIX)
 
-    const char* tmp;
-    tmp = std::getenv("TMPDIR");
+    const char* tmp = std::getenv("TMPDIR");
     if (tmp == 0) {
         tmp = std::getenv("TMP");
         if (tmp == 0) {

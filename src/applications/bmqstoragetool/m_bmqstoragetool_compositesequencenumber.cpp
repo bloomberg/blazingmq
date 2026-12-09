@@ -68,9 +68,9 @@ CompositeSequenceNumber::fromString(bool*              success,
         const bsl::string secondPart = seqNumString.substr(separatorPos + 1);
 
         // Convert parts to numbers
-        size_t              posFirst, posSecond;
-        unsigned long       uLong;
-        bsls::Types::Uint64 seqNumber;
+        size_t              posFirst = 0, posSecond = 0;
+        unsigned long       uLong     = 0;
+        bsls::Types::Uint64 seqNumber = 0;
         try {
             uLong     = bsl::stoul(firstPart, &posFirst);
             seqNumber = bsl::stoul(secondPart, &posSecond);

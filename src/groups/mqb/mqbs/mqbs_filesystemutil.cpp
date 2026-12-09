@@ -368,8 +368,7 @@ int FileSystemUtil::open(MappedFileDescriptor* mfd,
 #endif
     }
 
-    char* base;
-    base = static_cast<char*>(
+    char* base = static_cast<char*>(
         ::mmap(0, mappingSize, protFlag, mmapFlag, fd, 0));
 
     if (MAP_FAILED == base) {

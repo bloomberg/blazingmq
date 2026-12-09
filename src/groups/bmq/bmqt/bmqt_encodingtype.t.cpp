@@ -108,7 +108,7 @@ static void test3_isomorphism()
 
     bmqt::EncodingType::Enum obj;
     bsl::string              str(bmqtst::TestHelperUtil::allocator());
-    bool                     res;
+    bool                     res = false;
 
     PV("Testing: fromAscii(toAscii(value)) = value");
     res = bmqt::EncodingType::fromAscii(

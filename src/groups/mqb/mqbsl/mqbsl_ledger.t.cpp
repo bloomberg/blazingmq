@@ -1425,7 +1425,7 @@ static void test11_aliasRecordRaw()
     BSLS_ASSERT_OPT(ledger->totalNumBytes(logId3) == k_EXTRA_ENTRY_LEN * 2);
 
     // 1. Read each record in Log 1
-    char* entry;
+    char* entry = NULL;
 
     // Skip the log ID written at the beginning of the log
     LedgerRecordId recordId(logId1, mqbu::StorageKey::e_KEY_LENGTH_BINARY);

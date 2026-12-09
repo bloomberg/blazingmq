@@ -275,7 +275,7 @@ int Ledger::rollOverImpl(const mqbu::StorageKey& oldLogId)
 
 int Ledger::rollOver()
 {
-    LogSp& lastLog = currentLog();
+    LogSp&       lastLog      = currentLog();
     const size_t lastLogIndex = d_logs.size() - 1;
 
     // Flush the log and roll over
@@ -653,8 +653,8 @@ int Ledger::writeRecord(LedgerRecordId*          recordId,
     BSLS_ASSERT_SAFE(recordId);
     BSLS_ASSERT_SAFE(!d_logs.empty());
 
-    int length;
-    int rc = bmqu::BlobUtil::sectionSize(&length, record, section);
+    int length = 0;
+    int rc     = bmqu::BlobUtil::sectionSize(&length, record, section);
     if (rc != 0) {
         return LedgerOpResult::e_INVALID_BLOB_SECTION;  // RETURN
     }

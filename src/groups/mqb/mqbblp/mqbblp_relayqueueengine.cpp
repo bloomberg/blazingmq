@@ -2071,7 +2071,7 @@ void RelayQueueEngine::push(mqbi::StorageMessageAttributes* attributes,
              subscriptions.begin();
          it != subscriptions.end();
          ++it) {
-        unsigned int subQueueId;
+        unsigned int subQueueId = 0;
 
         unsigned int subscriptionId = it->id();
         unsigned int ordinalPlusOne = 0;  // Invalid value

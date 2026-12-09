@@ -100,7 +100,7 @@ void verifyOutput(const mqbcmd::QueueContents&          queueContents,
                   const bsl::vector<bmqt::MessageGUID>& guids,
                   mqbi::Storage*                        storage)
 {
-    unsigned int index;
+    unsigned int index = 0;
     for (index = 0; index < test.d_expectedCount; ++index) {
         int                      expectedIndex = test.d_expectedIndex[index];
         const bmqt::MessageGUID& guid          = guids[expectedIndex];

@@ -1627,7 +1627,7 @@ static void enumFromStringHelper(FLAG_TYPE          expectedFlags,
 {
     bmqu::MemOutStream errStream(bmqtst::TestHelperUtil::allocator());
     FLAG_TYPE          outFlags;
-    int                rc;
+    int                rc = 0;
     rc = ENUM_UTIL_TYPE::fromString(errStream, &outFlags, corrStr);
     BMQTST_ASSERT_EQ(rc, 0);
     BMQTST_ASSERT_EQ(outFlags, expectedFlags);

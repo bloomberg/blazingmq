@@ -292,7 +292,7 @@ void QueueManager::observePushEvent(Event*                          queueEvent,
     BSLS_ASSERT_SAFE(queueEvent);
 
     bmqt::CorrelationId correlationId;
-    unsigned int        subscriptionHandleId;
+    unsigned int        subscriptionHandleId = 0;
 
     int queueId = info.d_header.queueId();
 

@@ -304,8 +304,8 @@ static void test3_context_stop()
     bsl::vector<int> job2Storage;  // modified by job #2
 
     // create a thread-local storage associated with a thread-exit handler
-    bslmt::ThreadUtil::Key tlsKey;
-    int                    rc = bslmt::ThreadUtil::createKey(&tlsKey,
+    bslmt::ThreadUtil::Key tlsKey = 0;
+    int                    rc     = bslmt::ThreadUtil::createKey(&tlsKey,
                                           postOnSemaphoreOnThreadExit);
     BSLS_ASSERT_OPT(rc == 0);
 
@@ -375,8 +375,8 @@ static void test4_context_join()
     bslmt::Semaphore threadExitSignal;  // signaled when working thread exits
 
     // create a thread-local storage associated with a thread-exit handler
-    bslmt::ThreadUtil::Key tlsKey;
-    int                    rc = bslmt::ThreadUtil::createKey(&tlsKey,
+    bslmt::ThreadUtil::Key tlsKey = 0;
+    int                    rc     = bslmt::ThreadUtil::createKey(&tlsKey,
                                           postOnSemaphoreOnThreadExit);
     BSLS_ASSERT_OPT(rc == 0);
 

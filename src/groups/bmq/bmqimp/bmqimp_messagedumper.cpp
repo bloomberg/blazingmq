@@ -337,11 +337,11 @@ void MessageDumper::dumpPushEvent(bsl::ostream& out, const bmqp::Event& event)
     int msgNum = 0;
     int rc     = 0;
     while ((rc = iter.next()) == 1) {
-        int                 qId = bmqimp::Queue::k_INVALID_QUEUE_ID;
-        unsigned int        subscriptionId;
+        int                 qId            = bmqimp::Queue::k_INVALID_QUEUE_ID;
+        unsigned int        subscriptionId = 0;
         bmqp::RdaInfo       rdaInfo;
         bmqt::CorrelationId correlationId;
-        unsigned int        subscriptionHandleId;
+        unsigned int        subscriptionHandleId = 0;
 
         iter.extractQueueInfo(&qId, &subscriptionId, &rdaInfo);
 

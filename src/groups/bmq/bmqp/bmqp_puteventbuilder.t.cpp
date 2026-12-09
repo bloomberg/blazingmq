@@ -340,7 +340,7 @@ static void test1_breathingTest()
             BSLS_ASSERT_OPT(putIter.messagePayloadSize() ==
                             k_PAYLOAD_BIGGER_LEN);
 
-            int res, compareResult;
+            int res = 0, compareResult = 0;
             res = bmqu::BlobUtil::compareSection(&compareResult,
                                                  payloadBlob,
                                                  bmqu::BlobPosition(),
@@ -416,7 +416,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_BIGGER_LEN);
 
         bmqp::MessageProperties prop(bmqtst::TestHelperUtil::allocator());
-        int                     res, compareResult;
+        int                     res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
@@ -552,7 +552,7 @@ static void test1_breathingTest()
             BSLS_ASSERT_OPT(putIter.messagePayloadSize() ==
                             k_PAYLOAD_BIGGER_LEN);
 
-            int res, compareResult;
+            int res = 0, compareResult = 0;
             res = bmqu::BlobUtil::compareSection(&compareResult,
                                                  payloadBlob,
                                                  bmqu::BlobPosition(),
@@ -635,7 +635,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_BIGGER_LEN);
 
         bmqp::MessageProperties prop(bmqtst::TestHelperUtil::allocator());
-        int                     res, compareResult;
+        int                     res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
@@ -785,7 +785,7 @@ static void test1_breathingTest()
             BSLS_ASSERT_OPT(putIter.messagePayloadSize() ==
                             k_PAYLOAD_BIGGER_LEN);
 
-            int res, compareResult;
+            int res = 0, compareResult = 0;
             res = bmqu::BlobUtil::compareSection(&compareResult,
                                                  payloadBlob,
                                                  bmqu::BlobPosition(),
@@ -868,7 +868,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_BIGGER_LEN);
 
         bmqp::MessageProperties prop(bmqtst::TestHelperUtil::allocator());
-        int                     res, compareResult;
+        int                     res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
@@ -1011,7 +1011,7 @@ static void test1_breathingTest()
             BSLS_ASSERT_OPT(putIter.loadMessagePayload(&payloadBlob) == 0);
             BSLS_ASSERT_OPT(putIter.messagePayloadSize() == k_PAYLOAD_LEN);
 
-            int res, compareResult;
+            int res = 0, compareResult = 0;
             res = bmqu::BlobUtil::compareSection(&compareResult,
                                                  payloadBlob,
                                                  bmqu::BlobPosition(),
@@ -1089,7 +1089,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_LEN);
 
         bmqp::MessageProperties prop(bmqtst::TestHelperUtil::allocator());
-        int                     res, compareResult;
+        int                     res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
@@ -1226,7 +1226,7 @@ static void test1_breathingTest()
             BSLS_ASSERT_OPT(putIter.messagePayloadSize() ==
                             k_PAYLOAD_BIGGER_LEN);
 
-            int res, compareResult;
+            int res = 0, compareResult = 0;
             res = bmqu::BlobUtil::compareSection(&compareResult,
                                                  payloadBlob,
                                                  bmqu::BlobPosition(),
@@ -1304,7 +1304,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_BIGGER_LEN);
 
         bmqp::MessageProperties prop(bmqtst::TestHelperUtil::allocator());
-        int                     res, compareResult;
+        int                     res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
@@ -1418,7 +1418,7 @@ static void test1_breathingTest()
             BSLS_ASSERT_OPT(putIter.messagePayloadSize() ==
                             k_PAYLOAD_BIGGER_LEN);
 
-            int res, compareResult;
+            int res = 0, compareResult = 0;
             res = bmqu::BlobUtil::compareSection(&compareResult,
                                                  payloadBlob,
                                                  bmqu::BlobPosition(),
@@ -1476,7 +1476,7 @@ static void test1_breathingTest()
         BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_BIGGER_LEN);
 
         bmqp::MessageProperties prop(bmqtst::TestHelperUtil::allocator());
-        int                     res, compareResult;
+        int                     res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
@@ -1663,7 +1663,7 @@ static void test2_manipulators_one()
                            data.d_payloadLen,
                            putIter.messagePayloadSize());
 
-        int res, compareResult;
+        int res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
@@ -1777,7 +1777,7 @@ static void test3_eventTooBig()
     BMQTST_ASSERT_EQ(putIter.loadMessagePayload(&payloadBlob), 0);
     BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_LEN);
 
-    int res, compareResult;
+    int res = 0, compareResult = 0;
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          payloadBlob,
                                          bmqu::BlobPosition(),
@@ -2144,7 +2144,7 @@ static void test7_multiplePackMessage()
         BMQTST_ASSERT_EQ(putIter.loadMessagePayload(&payloadBlob), 0);
         BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_BIGGER_LEN);
 
-        int res, compareResult;
+        int res = 0, compareResult = 0;
         res = bmqu::BlobUtil::compareSection(&compareResult,
                                              payloadBlob,
                                              bmqu::BlobPosition(),
@@ -2213,7 +2213,7 @@ static void test7_multiplePackMessage()
     BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_BIGGER_LEN);
 
     bmqp::MessageProperties prop(bmqtst::TestHelperUtil::allocator());
-    int                     res, compareResult;
+    int                     res = 0, compareResult = 0;
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          payloadBlob,
                                          bmqu::BlobPosition(),
@@ -2374,7 +2374,7 @@ static void testN1_decodeFromFile()
 
     BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_LEN);
 
-    int res, compareResult;
+    int res = 0, compareResult = 0;
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          payloadBlob,
                                          bmqu::BlobPosition(),

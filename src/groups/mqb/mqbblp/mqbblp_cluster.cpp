@@ -2191,7 +2191,7 @@ Cluster::~Cluster()
 // MANIPULATORS
 int Cluster::start(bsl::ostream& errorDescription)
 {
-    int rc;
+    int rc = 0;
     dispatcher()->execute(bdlf::BindUtil::bind(&Cluster::startDispatched,
                                                this,
                                                &errorDescription,

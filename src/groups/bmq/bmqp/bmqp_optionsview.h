@@ -432,7 +432,7 @@ int OptionsView::loadUnpackedSubQueueInfosOptionHelper(
     const int k_ITEM_SIZE = static_cast<int>(sizeof(SUB_QUEUE_INFO));
 
     bmqu::BlobPosition firstSubQueueInfoPos;
-    int                subQueueInfosSize;
+    int                subQueueInfosSize = 0;
 
     int rc = loadUnpackedOptionPayload(&firstSubQueueInfoPos,
                                        &subQueueInfosSize,

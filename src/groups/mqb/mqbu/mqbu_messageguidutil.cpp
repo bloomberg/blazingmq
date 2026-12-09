@@ -105,9 +105,9 @@ bsl::ostream& MessageGUIDUtil::print(bsl::ostream&            stream,
     }
 
     bdlma::LocalSequentialAllocator<16> alloc;
-    int                                 version;
-    unsigned int                        counter;
-    bsls::Types::Int64                  timerTick;
+    int                                 version   = 0;
+    unsigned int                        counter   = 0;
+    bsls::Types::Int64                  timerTick = 0;
     bsl::string                         brokerId(&alloc);
 
     extractFields(&version, &counter, &timerTick, &brokerId, guid);

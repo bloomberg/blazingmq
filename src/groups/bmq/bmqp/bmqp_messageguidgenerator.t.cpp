@@ -412,9 +412,9 @@ static void test2_extract()
         bmqt::MessageGUID guid;
         guid.fromHex(k_HEX_BUFFER);
 
-        int                version;
-        unsigned int       counter;
-        bsls::Types::Int64 timerTick;
+        int                version   = 0;
+        unsigned int       counter   = 0;
+        bsls::Types::Int64 timerTick = 0;
         bsl::string        clientId(bmqtst::TestHelperUtil::allocator());
 
         int rc = bmqp::MessageGUIDGenerator::extractFields(&version,
@@ -441,9 +441,9 @@ static void test2_extract()
         bmqt::MessageGUID guid;
         guid.fromHex(k_HEX_BUFFER);
 
-        int                version;
-        unsigned int       counter;
-        bsls::Types::Int64 timerTick;
+        int                version   = 0;
+        unsigned int       counter   = 0;
+        bsls::Types::Int64 timerTick = 0;
         bsl::string        clientId(bmqtst::TestHelperUtil::allocator());
 
         int rc = bmqp::MessageGUIDGenerator::extractFields(&version,
@@ -470,9 +470,9 @@ static void test2_extract()
         bmqt::MessageGUID guid;
         guid.fromHex(k_HEX_BUFFER);
 
-        int                version;
-        unsigned int       counter;
-        bsls::Types::Int64 timerTick;
+        int                version   = 0;
+        unsigned int       counter   = 0;
+        bsls::Types::Int64 timerTick = 0;
         bsl::string        clientId(bmqtst::TestHelperUtil::allocator());
 
         int rc = bmqp::MessageGUIDGenerator::extractFields(&version,
@@ -1006,9 +1006,9 @@ static void testN1_decode()
     cout << "\n";
 
     if (nanoSecondsFromEpoch != 0) {
-        int                version;
-        unsigned int       counter;
-        bsls::Types::Int64 timerTick;
+        int                version   = 0;
+        unsigned int       counter   = 0;
+        bsls::Types::Int64 timerTick = 0;
         bsl::string        clientId;
 
         int rc = bmqp::MessageGUIDGenerator::extractFields(&version,

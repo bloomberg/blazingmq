@@ -77,8 +77,8 @@ static void threadFunction(bsl::vector<unsigned int>* out,
     barrier->wait();
 
     for (bsl::vector<unsigned int>::size_type i = 0; i < in.size(); ++i) {
-        unsigned int crc32c;
-        crc32c = bmqp::Crc32c::calculate(in[i], i + 1);
+        unsigned int crc32c = 0;
+        crc32c              = bmqp::Crc32c::calculate(in[i], i + 1);
         out->push_back(crc32c);
     }
 }
@@ -1144,9 +1144,8 @@ static void testN2_performanceDefault()
 
         tableRecords.push_back(record);
 
-        unsigned char* sum;
+        unsigned char* sum = reinterpret_cast<unsigned char*>(&crc32c);
         bsl::cout << "Checksum\n";
-        sum = reinterpret_cast<unsigned char*>(&crc32c);
         printf("  CRC32-C (Default): %02x%02x%02x%02x\n",
                sum[0],
                sum[1],
@@ -1367,7 +1366,7 @@ static void testN4_calculateSerialDefault()
 
         //===============================================================//
         //                     [1] Crc32c (default)
-        unsigned int crc32c;
+        unsigned int crc32c = 0;
         // <time>
         bsls::Types::Int64 startDef = bsls::TimeUtil::getTimer();
         for (size_t k = 0; k < k_NUM_ITERS; ++k) {
@@ -1382,9 +1381,9 @@ static void testN4_calculateSerialDefault()
         record.d_ratio   = 0;
         tableRecords.push_back(record);
 
-        const unsigned char* sum;
+        const unsigned char* sum = reinterpret_cast<const unsigned char*>(
+            &crc32c);
         bsl::cout << "Checksum\n";
-        sum = reinterpret_cast<const unsigned char*>(&crc32c);
         printf("  CRC32-C (Default)  : %02x%02x%02x%02x\n",
                sum[0],
                sum[1],
@@ -1472,9 +1471,8 @@ static void testN5_bdldPerformanceSoftware()
 
         tableRecords.push_back(record);
 
-        unsigned char* sum;
+        unsigned char* sum = reinterpret_cast<unsigned char*>(&crc32);
         bsl::cout << "Checksum\n";
-        sum = reinterpret_cast<unsigned char*>(&crc32);
         printf("  CRC32 (BDE)       : %02x%02x%02x%02x\n",
                sum[0],
                sum[1],
@@ -1564,9 +1562,8 @@ static void testN6_bmqpPerformanceDefault()
         record.d_ratio   = 0;
         tableRecords.push_back(record);
 
-        unsigned char* sum;
+        unsigned char* sum = reinterpret_cast<unsigned char*>(&crc32c);
         bsl::cout << "Checksum\n";
-        sum = reinterpret_cast<unsigned char*>(&crc32c);
         printf("  CRC32-C (Default): %02x%02x%02x%02x\n",
                sum[0],
                sum[1],
@@ -1657,9 +1654,8 @@ static void testN6_bdldPerformanceDefault()
         record.d_ratio   = 0;
         tableRecords.push_back(record);
 
-        unsigned char* sum;
+        unsigned char* sum = reinterpret_cast<unsigned char*>(&crc32);
         bsl::cout << "Checksum\n";
-        sum = reinterpret_cast<unsigned char*>(&crc32);
         printf("  CRC32 (BDE)      : %02x%02x%02x%02x\n",
                sum[0],
                sum[1],

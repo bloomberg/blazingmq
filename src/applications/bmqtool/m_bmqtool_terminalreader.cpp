@@ -184,7 +184,7 @@ bool TerminalReader::getLine(bsl::string* out, bsl::string_view prompt)
                                            // navigating history
 
     while (true) {
-        char c;
+        char c = 0;
         if (read(STDIN_FILENO, &c, 1) != 1) {
             // Read error or EOF
             bsl::cout << "\n";
@@ -327,7 +327,7 @@ bool TerminalReader::getLine(bsl::string* out, bsl::string_view prompt)
 
                 case '3': {
                     // Delete key: \x1b[3~
-                    char tilde;
+                    char tilde = 0;
                     if (read(STDIN_FILENO, &tilde, 1) == 1 && tilde == '~') {
                         if (cursor < static_cast<int>(line.size())) {
                             line.erase(cursor, 1);

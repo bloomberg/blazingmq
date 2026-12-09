@@ -302,7 +302,7 @@ bsl::ostream& PrintUtil::printMemory(bsl::ostream&      stream,
                                      bsls::Types::Int64 bytes,
                                      int                precision)
 {
-    bsls::Types::Int64 value;
+    bsls::Types::Int64 value     = 0;
     int                remainder = 0;
     const char* unit = memoryHelper(&value, &remainder, bytes, precision);
 
@@ -326,7 +326,7 @@ bsl::ostream& PrintUtil::printMemory(bsl::ostream&      stream,
 
 int PrintUtil::printedMemoryLength(bsls::Types::Int64 bytes, int precision)
 {
-    bsls::Types::Int64 value;
+    bsls::Types::Int64 value     = 0;
     int                remainder = 0;
     const char* unit = memoryHelper(&value, &remainder, bytes, precision);
 
@@ -343,7 +343,7 @@ bsl::ostream& PrintUtil::printTimeIntervalNs(bsl::ostream&      stream,
                                              bsls::Types::Int64 timeIntervalNs,
                                              int                precision)
 {
-    bsls::Types::Int64 value;
+    bsls::Types::Int64 value     = 0;
     int                remainder = 0;
     const char*        unit =
         timeIntervalNsHelper(&value, &remainder, timeIntervalNs, precision);
@@ -371,7 +371,7 @@ bsl::ostream& PrintUtil::printTimeIntervalNs(bsl::ostream&      stream,
 int PrintUtil::printedTimeIntervalNsLength(bsls::Types::Int64 timeIntervalNs,
                                            int                precision)
 {
-    bsls::Types::Int64 value;
+    bsls::Types::Int64 value     = 0;
     int                remainder = 0;
     const char*        unit =
         timeIntervalNsHelper(&value, &remainder, timeIntervalNs, precision);

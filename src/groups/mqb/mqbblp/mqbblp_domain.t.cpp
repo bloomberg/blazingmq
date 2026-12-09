@@ -382,8 +382,8 @@ static void test2_concurrentConfigureAndRegisterQueue()
     bslmt::Barrier   barrier(2);
     bsls::AtomicBool stop(false);
 
-    bslmt::ThreadUtil::Handle handle;
-    rc = bslmt::ThreadUtil::create(&handle,
+    bslmt::ThreadUtil::Handle handle = 0;
+    rc                               = bslmt::ThreadUtil::create(&handle,
                                    bdlf::BindUtil::bind(&reconfigureThread,
                                                         &tester.domain(),
                                                         &barrier,
@@ -575,8 +575,8 @@ static void test4_concurrentProcessCommandAndRegisterQueue()
     bslmt::Barrier   barrier(2);
     bsls::AtomicBool stop(false);
 
-    bslmt::ThreadUtil::Handle handle;
-    rc = bslmt::ThreadUtil::create(&handle,
+    bslmt::ThreadUtil::Handle handle = 0;
+    rc                               = bslmt::ThreadUtil::create(&handle,
                                    bdlf::BindUtil::bind(&processInfoThread,
                                                         &tester.domain(),
                                                         &barrier,

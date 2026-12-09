@@ -447,7 +447,7 @@ static void test5_exit_shutdown()
             }
         };
 
-        bslmt::ThreadUtil::Handle threadHandle;
+        bslmt::ThreadUtil::Handle threadHandle = 0;
         bslmt::ThreadUtil::create(&threadHandle, &local::threadFn);
 
         const bsls::TimeInterval timeout =

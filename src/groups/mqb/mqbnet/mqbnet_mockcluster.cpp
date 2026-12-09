@@ -168,8 +168,9 @@ MockCluster::MockCluster(const mqbcfg::ClusterDefinition& config,
 , d_disableBroadcast(false)
 {
     // Create the nodes
-    bsl::vector<mqbcfg::ClusterNode>::const_iterator nodeIt;
-    for (nodeIt = d_config.nodes().begin(); nodeIt != d_config.nodes().end();
+    for (bsl::vector<mqbcfg::ClusterNode>::const_iterator nodeIt =
+             d_config.nodes().cbegin();
+         nodeIt != d_config.nodes().cend();
          ++nodeIt) {
         d_nodes.emplace_back(this, *nodeIt, blobBufferFactory);
         d_nodesList.emplace_back(&d_nodes.back());

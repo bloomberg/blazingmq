@@ -144,8 +144,8 @@ static void test2_logStateChange()
         capacityMeter.setWatermarkThresholds(k_MSGS_THRESHOLD,
                                              k_BYTES_THRESHOLD);
 
-        bsls::Types::Int64 nbMessagesAvailable;
-        bsls::Types::Int64 nbBytesAvailable;
+        bsls::Types::Int64 nbMessagesAvailable = 0;
+        bsls::Types::Int64 nbBytesAvailable    = 0;
         capacityMeter.reserve(&nbMessagesAvailable,
                               &nbBytesAvailable,
                               k_MSGS_HIGH_WATERMARK_VALUE,
@@ -297,8 +297,8 @@ static void test3_enhancedLog()
     capacityMeter.setLimits(k_MSGS_LIMIT, k_BYTES_LIMIT);
     capacityMeter.setWatermarkThresholds(k_MSGS_THRESHOLD, k_BYTES_THRESHOLD);
 
-    bsls::Types::Int64 nbMessagesAvailable;
-    bsls::Types::Int64 nbBytesAvailable;
+    bsls::Types::Int64 nbMessagesAvailable = 0;
+    bsls::Types::Int64 nbBytesAvailable    = 0;
     capacityMeter.reserve(&nbMessagesAvailable,
                           &nbBytesAvailable,
                           k_MSGS_HIGH_WATERMARK_VALUE,

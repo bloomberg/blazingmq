@@ -291,8 +291,8 @@ mqbsi::Log::Offset
 MemoryMappedOnDiskLog::write(const bdlbb::Blob&       entry,
                              const bmqu::BlobSection& section)
 {
-    int length;
-    int rc = bmqu::BlobUtil::sectionSize(&length, entry, section);
+    int length = 0;
+    int rc     = bmqu::BlobUtil::sectionSize(&length, entry, section);
     if (rc != 0) {
         return LogOpResult::e_INVALID_BLOB_SECTION;  // RETURN
     }

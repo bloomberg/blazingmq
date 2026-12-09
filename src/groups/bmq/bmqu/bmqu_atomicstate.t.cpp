@@ -53,7 +53,7 @@ static void test1_cancelThenProcess()
     // ------------------------------------------------------------------------
 
     bmqu::AtomicState state;
-    bool              result;
+    bool              result = false;
 
     result = state.cancel();
     BMQTST_ASSERT_EQ(result, true);
@@ -71,7 +71,7 @@ static void test2_processThenCancel()
     // ------------------------------------------------------------------------
 
     bmqu::AtomicState state;
-    bool              result;
+    bool              result = false;
 
     result = state.process();
     BMQTST_ASSERT_EQ(result, true);
@@ -89,10 +89,10 @@ static void test3_lockThenProcess()
     // ------------------------------------------------------------------------
 
     bmqu::AtomicState         state;
-    bool                      result;
-    bool                      result2;
+    bool                      result  = false;
+    bool                      result2 = false;
     bslmt::Semaphore          semaphore;
-    bslmt::ThreadUtil::Handle threadHandle;
+    bslmt::ThreadUtil::Handle threadHandle = 0;
 
     result = state.tryLock();
     BMQTST_ASSERT_EQ(result, true);
@@ -126,7 +126,7 @@ static void test4_lockThenCancelThenProcess()
     // ------------------------------------------------------------------------
 
     bmqu::AtomicState state;
-    bool              result;
+    bool              result = false;
 
     result = state.tryLock();
     BMQTST_ASSERT_EQ(result, true);

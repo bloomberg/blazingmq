@@ -382,9 +382,9 @@ int FileStore::openInRecoveryMode(bsl::ostream&    errorDescription,
 
     const int k_MAX_NUM_FILE_SETS_TO_CHECK = 2;
 
-    bsls::Types::Uint64 journalFilePos;
-    bsls::Types::Uint64 dataFilePos;
-    bsls::Types::Uint64 qlistFilePos;
+    bsls::Types::Uint64 journalFilePos = 0;
+    bsls::Types::Uint64 dataFilePos    = 0;
+    bsls::Types::Uint64 qlistFilePos   = 0;
 
     int rc = FileStoreUtil::openRecoveryFileSet(errorDescription,
                                                 &journalFd,
@@ -3693,8 +3693,8 @@ void FileStore::gcDispatched(BSLA_MAYBE_UNUSED int partitionId,
     // This occurs when FileStore::rollover() has happened.
 
     FileSetSp          fileSetSp;
-    FileSets::iterator it;
-    for (it = d_fileSets.begin(); it != d_fileSets.end(); ++it) {
+    FileSets::iterator it = d_fileSets.begin();
+    for (; it != d_fileSets.end(); ++it) {
         if (it->get() == fileSet) {
             fileSetSp = *it;
             break;  // BREAK

@@ -1150,7 +1150,7 @@ static void test8_requestSignalWaitTest()
             request.createInplace(bmqtst::TestHelperUtil::allocator(),
                                   bmqtst::TestHelperUtil::allocator()));
 
-        bslmt::ThreadUtil::Handle handle;
+        bslmt::ThreadUtil::Handle handle = 0;
 
         int rc = bslmt::ThreadUtil::createWithAllocator(
             &handle,

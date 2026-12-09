@@ -458,7 +458,7 @@ static void test4_snapshot()
     BSLS_ASSERT_OPT(obj.isStarted() == true);
 
     bslmt::Semaphore          workDoneSemaphore;
-    bslmt::ThreadUtil::Handle handle;
+    bslmt::ThreadUtil::Handle handle = 0;
     bslmt::ThreadAttributes   attributes;
     attributes.setDetachedState(bslmt::ThreadAttributes::e_CREATE_DETACHED);
 

@@ -54,7 +54,7 @@ static void test1_breathingTest()
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    int                            rc;
+    int                            rc = 0;
     bdlbb::PooledBlobBufferFactory bufferFactory(
         1024,
         bmqtst::TestHelperUtil::allocator());
@@ -134,7 +134,7 @@ void testDecodeFromFileHelper(bmqp::SchemaEventBuilder*       obj,
     BSLS_ASSERT(decoded != 0);
     BSLS_ASSERT(typeString != 0);
 
-    int rc;
+    int rc = 0;
 
     // Encode the message
     rc = obj->setMessage(message, bmqp::EventType::e_CONTROL);

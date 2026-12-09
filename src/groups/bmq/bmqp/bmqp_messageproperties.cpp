@@ -269,8 +269,8 @@ bool MessageProperties::streamInPropertyValue(const Property& p) const
 
     switch (p.d_type) {
     case bmqt::PropertyType::e_BOOL: {
-        char value;
-        rc = bmqu::BlobUtil::readNBytes(&value,
+        char value = 0;
+        rc         = bmqu::BlobUtil::readNBytes(&value,
                                         *d_blob_p,
                                         position,
                                         sizeof(value));
@@ -279,8 +279,8 @@ bool MessageProperties::streamInPropertyValue(const Property& p) const
         break;
     }
     case bmqt::PropertyType::e_CHAR: {
-        char value;
-        rc = bmqu::BlobUtil::readNBytes(&value,
+        char value = 0;
+        rc         = bmqu::BlobUtil::readNBytes(&value,
                                         *d_blob_p,
                                         position,
                                         sizeof(value));
@@ -605,8 +605,8 @@ int MessageProperties::streamInHeader(const bdlbb::Blob& blob)
     else {
         d_blob_p = &blob;
     }
-    d_originalSize      = d_totalSize;
-    d_originalNumProps  = d_numProps;
+    d_originalSize     = d_totalSize;
+    d_originalNumProps = d_numProps;
 
     return rc_SUCCESS;
 }
@@ -861,7 +861,7 @@ int MessageProperties::streamIn(const bdlbb::Blob&           blob,
                                 const MessagePropertiesInfo& info,
                                 const SchemaPtr&             schema)
 {
-    int rc;
+    int rc = 0;
     if (schema) {
         rc = streamInHeader(blob);
         if (rc == 0) {

@@ -335,7 +335,7 @@ void Routers::AppContext::load(
                 itGroup = previous->d_groups.find(expr);
             }
 
-            unsigned int subscriptionId;
+            unsigned int subscriptionId = 0;
 
             if (!itGroup) {
                 const mqbcfg::AppConfig& brkrCfg = mqbcfg::BrokerConfig::get();

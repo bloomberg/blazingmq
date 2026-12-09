@@ -140,7 +140,7 @@ struct PushBackRndSleep {
     template <class CONTAINER, class VALUE>
     void operator()(CONTAINER* container, const VALUE& value) const
     {
-        unsigned nsec;
+        unsigned nsec = 0;
         bdlb::RandomDevice::getRandomBytesNonBlocking(
             reinterpret_cast<unsigned char*>(&nsec),
             sizeof(nsec));
@@ -405,7 +405,7 @@ static void test3_chain_startStop(bdlmt::ThreadPool* threadPool)
         }
 
         // make sure operation haven't started executing
-        unsigned completionId;
+        unsigned completionId = 0;
         BMQTST_ASSERT_EQ(chain.isRunning(), false);
         BMQTST_ASSERT_NE(completionIds.timedPopFront(&completionId,
                                                      secondsFromNow(0.25)),
@@ -470,7 +470,7 @@ static void test3_chain_startStop(bdlmt::ThreadPool* threadPool)
         semaphore.post(1u);
 
         // make sure only one operation completed
-        unsigned completionId;
+        unsigned completionId = 0;
         BMQTST_ASSERT_EQ(completionIds.popFront(), 0u);
         BMQTST_ASSERT_NE(completionIds.timedPopFront(&completionId,
                                                      secondsFromNow(0.25)),

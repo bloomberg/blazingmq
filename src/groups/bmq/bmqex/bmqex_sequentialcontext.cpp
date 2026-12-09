@@ -167,7 +167,7 @@ void SequentialContext::join() BSLS_KEYWORD_NOEXCEPT
     BSLS_ASSERT(d_workingThreadId.loadAcquire() !=
                 bslmt::ThreadUtil::selfIdAsUint64());
 
-    bslmt::ThreadUtil::Handle workingThread;
+    bslmt::ThreadUtil::Handle workingThread = 0;
     {
         bslmt::LockGuard<bslmt::Mutex> lock(&d_mutex);  // LOCK
 

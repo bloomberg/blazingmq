@@ -108,7 +108,7 @@ int IncoreClusterStateLedgerIterator::next()
         d_currRecordId.setOffset(0);
 
         // Validate the file header
-        ClusterStateFileHeader* fh;
+        ClusterStateFileHeader* fh = nullptr;
         int rc = d_ledger_p->aliasRecord(reinterpret_cast<void**>(&fh),
                                          sizeof(ClusterStateFileHeader),
                                          d_currRecordId);

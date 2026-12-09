@@ -84,7 +84,7 @@ static bool regexMatch(const bslstl::StringRef& str,
     BSLS_ASSERT_SAFE(allocator);
 
     bsl::string    error(allocator);
-    size_t         errorOffset;
+    size_t         errorOffset = 0;
     bdlpcre::RegEx regex(allocator);
 
     int rc = regex.prepare(&error,

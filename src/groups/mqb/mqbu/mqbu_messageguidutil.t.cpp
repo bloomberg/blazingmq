@@ -557,9 +557,9 @@ static void testN1_decode()
     cout << "\n";
 
     if (startTimerTick != 0) {
-        int                version;
-        unsigned int       counter;
-        bsls::Types::Int64 guidTimerTick;
+        int                version       = 0;
+        unsigned int       counter       = 0;
+        bsls::Types::Int64 guidTimerTick = 0;
         bsl::string        brokerId;
 
         mqbu::MessageGUIDUtil::extractFields(&version,

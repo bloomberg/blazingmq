@@ -253,7 +253,7 @@ int ClusterStateLedgerUtil::validateLog(mqbsi::Log::Offset* offset,
     BSLS_ASSERT_SAFE(log->supportsAliasing());
 
     // Read and validate file header
-    ClusterStateFileHeader* fileHeader;
+    ClusterStateFileHeader* fileHeader = NULL;
     int rc = log->alias(reinterpret_cast<void**>(&fileHeader),
                         sizeof(ClusterStateFileHeader),
                         0);
@@ -268,7 +268,7 @@ int ClusterStateLedgerUtil::validateLog(mqbsi::Log::Offset* offset,
     }
 
     // Read and validate each record and header in the log
-    ClusterStateRecordHeader* recHeader;
+    ClusterStateRecordHeader* recHeader  = NULL;
     mqbsi::Log::Offset        currOffset = fileHeader->headerWords() *
                                     bmqp::Protocol::k_WORD_SIZE;
     while (static_cast<mqbsi::Log::UnsignedOffset>(currOffset) +
@@ -426,7 +426,7 @@ int ClusterStateLedgerUtil::loadClusterMessage(
     BSLS_ASSERT_SAFE(message);
     BSLS_ASSERT_SAFE(ledger.supportsAliasing());
 
-    char*                 entry;
+    char*                 entry = NULL;
     mqbsi::LedgerRecordId adjustedRecordId(
         recordId.logId(),
         recordId.offset() +
@@ -465,7 +465,7 @@ int ClusterStateLedgerUtil::loadClusterMessage(
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(ledger.supportsAliasing());
 
-    ClusterStateRecordHeader* header;
+    ClusterStateRecordHeader* header = NULL;
     int rc = ledger.aliasRecord(reinterpret_cast<void**>(&header),
                                 sizeof(ClusterStateRecordHeader),
                                 recordId);

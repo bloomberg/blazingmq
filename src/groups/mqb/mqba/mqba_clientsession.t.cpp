@@ -1816,7 +1816,7 @@ static void test7_oldStylePut()
     // MessageProperties re-encoding happens in 'loadMesageProperties'
     // so no schema change
 
-    int msgPropsAreaSize;
+    int msgPropsAreaSize = 0;
     bmqp::ProtocolUtil::readPropertiesSize(&msgPropsAreaSize,
                                            *payloadBlob,
                                            bmqu::BlobPosition());
@@ -1901,7 +1901,7 @@ static void test8_oldStyleCompressedPut()
     BMQTST_ASSERT_EQ(0, out.streamIn(*payloadBlob, logic.isExtended()));
     verify(out);
 
-    int msgPropsAreaSize;
+    int msgPropsAreaSize = 0;
     bmqp::ProtocolUtil::readPropertiesSize(&msgPropsAreaSize,
                                            *payloadBlob,
                                            bmqu::BlobPosition());
@@ -2016,7 +2016,7 @@ static void test9_newStylePush()
     BMQTST_ASSERT_EQ(0, out.streamIn(*payloadBlob, logic.isExtended()));
     verify(out);
 
-    int msgPropsAreaSize;
+    int msgPropsAreaSize = 0;
     bmqp::ProtocolUtil::readPropertiesSize(&msgPropsAreaSize,
                                            *payloadBlob,
                                            bmqu::BlobPosition());

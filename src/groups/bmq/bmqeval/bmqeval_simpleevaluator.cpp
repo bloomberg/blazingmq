@@ -230,7 +230,7 @@ SimpleEvaluator::UnaryMinus::evaluate(EvaluationContext& context) const
         return bdld::Datum::createNull();  // RETURN
     }
 
-    bsls::Types::Int64 value;
+    bsls::Types::Int64 value = 0;
 
     if (expr.isInteger64()) {
         value = expr.theInteger64();

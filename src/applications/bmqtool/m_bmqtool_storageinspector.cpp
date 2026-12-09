@@ -428,7 +428,7 @@ void StorageInspector::processCommand(
 void StorageInspector::processCommand(
     BSLA_MAYBE_UNUSED const MetadataCommand& command)
 {
-    bool x;
+    bool x = false;
 
     // Print meta data of all open files
 
@@ -896,7 +896,7 @@ void StorageInspector::readQueuesIfNeeded()
     if (!d_qlistFileRead) {
         // Read qlist file
         BALL_LOG_INFO << "Reading qlist file.";
-        int rc;
+        int rc = 0;
         while (1 == (rc = it.nextRecord())) {
             BSLS_ASSERT_OPT(it.isValid());
 

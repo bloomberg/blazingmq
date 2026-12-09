@@ -23,6 +23,7 @@
 #include <bmqtst_testhelper.h>
 
 #include <bdlma_localsequentialallocator.h>
+#include <bsl_iterator.h>
 #include <bsl_limits.h>
 #include <bsl_sstream.h>
 
@@ -238,11 +239,9 @@ static void test1_compilationErrors()
          ErrorType::e_SYNTAX,
          "integer overflow at offset 7"},  // 2 ** 255 - 1
     };
-    const TestParameters* testParametersEnd = testParameters +
-                                              sizeof(testParameters) /
-                                                  sizeof(*testParameters);
+    const TestParameters* testParametersEnd = bsl::cend(testParameters);
 
-    for (const TestParameters* parameters = testParameters;
+    for (const TestParameters* parameters = bsl::cbegin(testParameters);
          parameters < testParametersEnd;
          ++parameters) {
         PV(bsl::string("TESTING ") + parameters->expression);
@@ -385,12 +384,10 @@ static void test2_propertyNames()
         {".11111111111111111111111111111 > 0", false},
         {"22222222222222222222222222222. > 0", false},
     };
-    const TestParameters* testParametersEnd = testParameters +
-                                              sizeof(testParameters) /
-                                                  sizeof(*testParameters);
+    const TestParameters* testParametersEnd = bsl::cend(testParameters);
     CompilationContext compilationContext(bmqtst::TestHelperUtil::allocator());
 
-    for (const TestParameters* parameters = testParameters;
+    for (const TestParameters* parameters = bsl::cbegin(testParameters);
          parameters < testParametersEnd;
          ++parameters) {
         PV(bsl::string("TESTING ") + parameters->expression);

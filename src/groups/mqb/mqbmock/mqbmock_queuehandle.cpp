@@ -64,7 +64,7 @@ unsigned int
 QueueHandle::subscription2downstreamSubQueueId(unsigned int sId) const
 {
     Subscriptions::const_iterator cit = d_subscriptions.find(sId);
-    unsigned int                  downstreamSubQueueId;
+    unsigned int                  downstreamSubQueueId = 0;
 
     if (cit == d_subscriptions.end()) {
         // To assist those tests which do not bother to configureQueue after

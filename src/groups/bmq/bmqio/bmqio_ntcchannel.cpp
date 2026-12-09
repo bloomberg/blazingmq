@@ -1581,7 +1581,7 @@ int NtcListener::listen(bmqio::Status*              status,
         return 1;
     }
 
-    int backlog;
+    int backlog = 0;
     if (!options.properties().load(&backlog,
                                    NtcListenerUtil::listenBacklogProperty())) {
         // The magic number 0 means the backlog will be the maximum allowed by

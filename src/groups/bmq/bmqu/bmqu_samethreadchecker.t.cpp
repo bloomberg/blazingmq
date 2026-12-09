@@ -58,8 +58,8 @@ static void test1_breathingTest()
     // reset the checker's thread to be another thread
     sameThreadChecker.reset();
 
-    bslmt::ThreadUtil::Handle thread;
-    int                       rc = bslmt::ThreadUtil::createWithAllocator(
+    bslmt::ThreadUtil::Handle thread = 0;
+    int                       rc     = bslmt::ThreadUtil::createWithAllocator(
         &thread,
         bdlf::MemFnUtil::memFn(&bmqu::SameThreadChecker::inSameThread,
                                &sameThreadChecker),

@@ -879,8 +879,8 @@ SimpleEvaluator::Comparison<Op>::evaluate(EvaluationContext& context) const
         return bdld::Datum::createNull();  // RETURN
     }
 
-    bsls::Types::Int64 a;
-    bsls::Types::Int64 b;
+    bsls::Types::Int64 a = 0;
+    bsls::Types::Int64 b = 0;
 
     if (left.isInteger64()) {
         a = left.theInteger64();
@@ -954,8 +954,8 @@ bdld::Datum SimpleEvaluator::NumBinaryOperation<Op>::evaluate(
         return bdld::Datum::createNull();  // RETURN
     }
 
-    bsls::Types::Int64 a;
-    bsls::Types::Int64 b;
+    bsls::Types::Int64 a = 0;
+    bsls::Types::Int64 b = 0;
 
     if (left.isInteger64()) {
         a = left.theInteger64();

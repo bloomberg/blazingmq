@@ -210,11 +210,11 @@ void StatValue::setFromUpdate(const bmqstm::StatValueUpdate& update)
 
 void StatValue::takeSnapshot(bsls::Types::Int64 snapshotTime)
 {
-    bsls::Types::Int64 value = d_currentStats.d_value;
-    bsls::Types::Int64 incrementsOrEvents;
-    bsls::Types::Int64 decrementsOrSum;
-    bsls::Types::Int64 min;
-    bsls::Types::Int64 max;
+    bsls::Types::Int64 value              = d_currentStats.d_value;
+    bsls::Types::Int64 incrementsOrEvents = 0;
+    bsls::Types::Int64 decrementsOrSum    = 0;
+    bsls::Types::Int64 min                = 0;
+    bsls::Types::Int64 max                = 0;
 
     incrementsOrEvents = d_currentStats.d_incrementsOrEvents;
     decrementsOrSum    = d_currentStats.d_decrementsOrSum;

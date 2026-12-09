@@ -1923,7 +1923,7 @@ void StorageUtil::recoveredQueuesCb(
 
         // Create and add virtual storages, if any.
         bmqu::MemOutStream errorDesc;
-        int                rc;
+        int                rc = 0;
         if (domainCfg->mode().isFanoutValue()) {
             for (mqbs::DataStoreConfigQueueInfo::AppInfos::const_iterator ait =
                      appIdKeyPairs.cbegin();

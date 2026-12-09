@@ -650,7 +650,7 @@ static bool postEvent(const bsl::string&   text,
     bmqa::MessageProperties properties;
     session->loadMessageProperties(&properties);
 
-    int rc;
+    int rc = 0;
 
     // We now associate two properties with this instance.
     rc = properties.setPropertyAsInt64(

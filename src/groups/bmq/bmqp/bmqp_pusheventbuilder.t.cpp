@@ -1062,8 +1062,8 @@ static void test7_buildEventOptionTooBig()
         bmqp::BlobPoolUtil::createBlobPool(
             &bufferFactory,
             bmqtst::TestHelperUtil::allocator()));
-    int                                numSubQueueInfos;
-    int                                optionSize;
+    int                                numSubQueueInfos = 0;
+    int                                optionSize       = 0;
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
         bmqtst::TestHelperUtil::allocator());
 
@@ -1494,7 +1494,7 @@ static void testN1_decodeFromFile()
     BMQTST_ASSERT_EQ(pushIter.messagePayloadSize(), k_PAYLOAD_LEN);
 
     bmqp::MessageProperties prop(bmqtst::TestHelperUtil::allocator());
-    int                     res, compareResult;
+    int                     res = 0, compareResult = 0;
     res = bmqu::BlobUtil::compareSection(&compareResult,
                                          payloadBlob,
                                          bmqu::BlobPosition(),
