@@ -234,7 +234,7 @@ static void test3_insert()
         BMQTST_ASSERT_EQ_D(i, true, rc.first != map.end());
         BMQTST_ASSERT_EQ_D(i, i, rc.first->first);
         BMQTST_ASSERT_EQ_D(i, (i + 1), rc.first->second);
-        BMQTST_ASSERT_EQ_D(i, true, 1.5 >= map.load_factor());
+        BMQTST_ASSERT_LE_D(i, map.load_factor(), 1.0);
     }
 
     BMQTST_ASSERT_EQ(map.size(), k_NUM_ELEMENTS);
@@ -305,7 +305,7 @@ static void test4_rinsert()
         BMQTST_ASSERT_EQ_D(i, true, rc.first != map.end());
         BMQTST_ASSERT_EQ_D(i, i, rc.first->first);
         BMQTST_ASSERT_EQ_D(i, (i + 1), rc.first->second);
-        BMQTST_ASSERT_EQ_D(i, true, 1.5 >= map.load_factor());
+        BMQTST_ASSERT_LE_D(i, map.load_factor(), 1.0);
     }
 
     BMQTST_ASSERT_EQ(map.size(), k_NUM_ELEMENTS);
