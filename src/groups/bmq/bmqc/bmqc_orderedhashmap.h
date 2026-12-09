@@ -566,9 +566,11 @@ class OrderedHashMap {
     /// sequential list.
     void pushFront(Link* link);
 
-    /// Rehash the hash table if its load factor is greater than 1.0, and
-    /// return true.  Return false otherwise.  Note that the iterators are
-    /// not invalidated by rehashing.
+    /// @brief Rehash the hash table if adding one more element would make
+    ///        its load factor greater than 1.0.  Iterators are not
+    ///        invalidated by rehashing.
+    ///
+    /// @return true if the table was rehashed, false otherwise.
     bool rehashIfNeeded();
 
     // PRIVATE CLASS METHODS
@@ -1196,12 +1198,11 @@ inline void OrderedHashMap<KEY, VALUE, HASH, VALUE_TYPE>::pushFront(Link* link)
 template <class KEY, class VALUE, class HASH, class VALUE_TYPE>
 bool OrderedHashMap<KEY, VALUE, HASH, VALUE_TYPE>::rehashIfNeeded()
 {
-    if (1.0 < (static_cast<double>(d_numElements) /
-               static_cast<double>(d_bucketArraySize))) {
+    if (d_bucketArraySize <= d_numElements) {
         // Calculate next size for d_bucketArraySize.
 
         size_t oldBucketArraySize = d_bucketArraySize;
-        d_bucketArraySize         = ImpDetails::nextPrime(d_numElements);
+        d_bucketArraySize         = ImpDetails::nextPrime(d_numElements + 1);
         if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(0 == d_bucketArraySize)) {
             BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
             throw bsl::runtime_error("HashTable ran out of prime numbers");
