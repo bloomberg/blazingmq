@@ -983,7 +983,10 @@ void QueueEngineTester::post(const bslstl::StringRef& messages,
                                 msgs[i].data(),
                                 msgs[i].length());
 
-        msgAttributes.setRefCount(d_queueEngine_mp->messageReferenceCount());
+        // Use the Primary reference count, even when testing a Relay.
+        const mqbi::Storage* storage = d_queueState_mp->storage();
+        msgAttributes.setRefCount(storage->numVirtualStorages() -
+                                  storage->numAutoConfirms());
         msgAttributes.setArrivalTimestamp(d_messageCount);
         msgAttributes.setAppDataLen(
             static_cast<unsigned int>(appData->length()));
