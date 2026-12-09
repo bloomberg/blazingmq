@@ -226,10 +226,14 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
         bsls::Types::Uint64                                    term);
 
     /// Load into the specified `partitions`, for each partition of the
-    /// specified `state` whose applied leaseId is not 0, that leaseId.
+    /// specified `state`, the leaseId applied in `state`, or the leaseId of
+    /// the partition's primary in the optionally specified `view` if `view`
+    /// has a primary for the partition and that leaseId is higher.  Skip a
+    /// partition with no leaseId.
     void
     loadPartitions(bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>* partitions,
-                   mqbc::ClusterState&                              state);
+                   mqbc::ClusterState&                              state,
+                   const mqbc::ClusterState*                        view = 0);
 
     /// Apply the specified `message` to the specified `state`.  A
     /// `LeaderAdvisory` replaces the queues in `state`; `ClusterUtil::apply`

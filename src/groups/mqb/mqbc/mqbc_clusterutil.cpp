@@ -872,8 +872,7 @@ void ClusterUtil::processQueueAssignmentRequest(
         return;  // RETURN
     }
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        clusterData->membership().selfNodeStatus()) {
+    if (clusterData->isSelfStopping()) {
         // We are the ACTIVE leader, but we are stopping. Reply with a clear
         // failure so that the sender will know to retry/wait for a new leader.
 
@@ -1472,8 +1471,7 @@ ClusterUtil::startQueueUpdate(bmqp_ctrlmsg::QueueUpdateAdvisory* queueAdvisory,
         return mqbi::ClusterErrorCode::e_NOT_LEADER;  // RETURN
     }
 
-    if (clusterData->membership().selfNodeStatus() ==
-        bmqp_ctrlmsg::NodeStatus::E_STOPPING) {
+    if (clusterData->isSelfStopping()) {
         BALL_LOG_ERROR << clusterData->identity().description()
                        << ": Failed to unregister appIds " << printRemoved
                        << " and to register appIds " << printAdded
@@ -1688,8 +1686,7 @@ void ClusterUtil::sendClusterState(
         BSLS_ASSERT_SAFE(trustCSL);
     }
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        clusterData->membership().selfNodeStatus()) {
+    if (clusterData->isSelfStopping()) {
         // No need to send cluster state since self is stopping.  After self
         // has stopped, a new leader will be elected whom will take care of
         // this duty,

@@ -492,8 +492,7 @@ bool ClusterStateRaft::applyCommittedEntry(const LogEntry& entry)
 
     if ((clusterMessage.choice().isPartitionPrimaryAdvisoryValue() ||
          clusterMessage.choice().isLeaderAdvisoryValue()) &&
-        bmqp_ctrlmsg::NodeStatus::E_STOPPING !=
-            d_clusterData_p->membership().selfNodeStatus()) {
+        !d_clusterData_p->isSelfStopping()) {
         // The entry may have raised a leaseId applied from the CSL.  Not
         // while stopping.  This is to avoid activating a partition while
         // shutting down.
@@ -539,13 +538,18 @@ void ClusterStateRaft::applyLeaseIds(
 
 void ClusterStateRaft::loadPartitions(
     bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>* partitions,
-    mqbc::ClusterState&                              state)
+    mqbc::ClusterState&                              state,
+    const mqbc::ClusterState*                        view)
 {
     BSLS_ASSERT_SAFE(partitions);
 
     for (int pid = 0; pid < static_cast<int>(state.partitions().size());
          ++pid) {
-        const unsigned int leaseId = state.availability().appliedLeaseId(pid);
+        unsigned int leaseId = state.availability().appliedLeaseId(pid);
+        if (view && view->partition(pid).primaryNode() &&
+            view->partition(pid).primaryLeaseId() > leaseId) {
+            leaseId = view->partition(pid).primaryLeaseId();
+        }
         if (0 == leaseId) {
             continue;  // CONTINUE
         }
@@ -1425,18 +1429,9 @@ int ClusterStateRaft::installLeaderSnapshot()
 
     bsl::shared_ptr<bdlbb::Blob> record =
         d_clusterData_p->blobSpPool().getObject();
-    // No partitions.  The log can hold legacy 'PartitionPrimaryAdvisory' and
-    // 'LeaderAdvisory' records, whose leaseIds can be above the partition Raft
-    // terms.  This is to avoid applying those leaseIds from the CSL (the
-    // partition waits for the leaseId to equal the term).  Once this node's
-    // 'LeaderAdvisory' applies, 'ClusterOrchestrator' proposes a
-    // 'PartitionPrimaryAdvisory' with the partition Raft terms.
-    int rc = buildSnapshotRecord(
-        record.get(),
-        state,
-        bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>(d_allocator_p),
-        index,
-        term);
+    bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo> partitions(d_allocator_p);
+    loadPartitions(&partitions, state, d_clusterState_p);
+    int rc = buildSnapshotRecord(record.get(), state, partitions, index, term);
     if (rc != 0) {
         BALL_LOG_ERROR << "Failed to build the leader snapshot, rc=" << rc;
         return rc;  // RETURN
@@ -1599,7 +1594,6 @@ void ClusterStateRaft::applyToState(
             d_allocator_p);
 
         // Update the Apps of the queues that stay, before the apply.  This is
-        // to avoid a live queue missing an App change that reaches this node
         // only in the 'LeaderAdvisory': 'ClusterState::assignQueue' replaces
         // the Apps without notifying 'onQueueUpdated'.
         updateApps(state, message.choice().leaderAdvisory().queues());
@@ -1880,8 +1874,7 @@ void ClusterStateRaft::processQueueAssignmentRequest(
         return;  // RETURN
     }
 
-    if (bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
-        d_clusterData_p->membership().selfNodeStatus()) {
+    if (d_clusterData_p->isSelfStopping()) {
         bmqp_ctrlmsg::Status& failure = response.choice().makeStatus();
         failure.category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;
         failure.code()     = mqbi::ClusterErrorCode::e_STOPPING;

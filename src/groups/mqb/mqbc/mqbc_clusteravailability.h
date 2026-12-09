@@ -81,6 +81,11 @@ class ClusterAvailability {
     /// `ActivateCb`.  Transition self to `E_AVAILABLE`.
     typedef bsl::function<void()> AvailableCb;
 
+    /// Called, from `tick`, with a partition whose primary is self and which
+    /// has not been active for `k_ACTIVATION_TIMEOUT_TICKS` calls of `tick`.
+    /// Transfer partition Raft leadership.
+    typedef bsl::function<void(int partitionId)> ActivationTimeoutCb;
+
   private:
     // CLASS-SCOPE CATEGORY
     BALL_LOG_SET_CLASS_CATEGORY("MQBC.CLUSTERAVAILABILITY");
@@ -112,6 +117,10 @@ class ClusterAvailability {
         /// conversion is not done; 0 if none.
         unsigned int d_pendingConversionLeaseId;
 
+        /// Calls of `tick` since self became the primary, while the
+        /// partition is not active.
+        int d_inactiveTicks;
+
         PartitionState();
 
         /// Return `true` and mark this partition, the specified
@@ -127,6 +136,8 @@ class ClusterAvailability {
     ActivateCb d_activateCb;
 
     AvailableCb d_availableCb;
+
+    ActivationTimeoutCb d_activationTimeoutCb;
 
     /// `true` if the CSL has a leader that is not stopping.
     bool d_hasCslLeader;
@@ -172,9 +183,16 @@ class ClusterAvailability {
 
     // MANIPULATORS
 
-    /// Set the callbacks to the specified `activateCb` and `availableCb`.
-    void setCallbacks(const ActivateCb& activateCb,
-                      const AvailableCb& availableCb);
+    /// Set the callbacks to the specified `activateCb`, `availableCb` and
+    /// `activationTimeoutCb`.
+    void setCallbacks(const ActivateCb&          activateCb,
+                      const AvailableCb&         availableCb,
+                      const ActivationTimeoutCb& activationTimeoutCb);
+
+    /// Count one call for each partition whose primary is self and which is
+    /// not active.  Call `d_activationTimeoutCb` for a partition whose count
+    /// reaches `k_ACTIVATION_TIMEOUT_TICKS`, and restart its count.
+    void tick();
 
     /// Record the CSL leader and the CSL term: the specified `hasLeader`
     /// tells whether the CSL has a leader, and the specified `term` is the
@@ -202,11 +220,6 @@ class ClusterAvailability {
     /// Record that the specified `partitionId` has no primary.  The
     /// partition is not active.
     void onPartitionNoPrimary(int partitionId);
-
-    /// Record the specified `leaseId` applied from the CSL for the specified
-    /// `partitionId` (`setAppliedLeaseId`).  Then evaluate the partition
-    /// (`evaluate`).
-    void onLeaseIdApplied(int partitionId, unsigned int leaseId);
 
     /// Record the specified `leaseId` applied from the CSL for the specified
     /// `partitionId`, unless `leaseId` is lower than the leaseId applied
@@ -244,7 +257,7 @@ class ClusterAvailability {
     ///    reopens against a partly applied cluster state (creating
     ///    conflicting queue and app keys);
     /// 3. self has applied the primary's leaseId from the CSL
-    ///    (`onLeaseIdApplied`).  This is to avoid conforming and serving the
+    ///    (`setAppliedLeaseId`).  This is to avoid conforming and serving the
     ///    partition before self has applied the CSL entries proposed ahead of
     ///    the `PartitionPrimaryAdvisory` carrying that leaseId (a queue
     ///    unassignment requested under the prior leaseId, or a queue
