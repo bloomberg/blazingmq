@@ -2295,6 +2295,9 @@ void RelayQueueEngine::beforeOneAppRemoved(unsigned int upstreamSubQueueId)
 
         d_storageIter_mp->advance();
     }
+
+    // The App's elements of the current GUID are about to be removed.
+    d_storageIter_mp->resetElement();
 }
 
 mqbi::Storage* RelayQueueEngine::storage() const
