@@ -487,11 +487,19 @@ class Channel {
                       const bsl::string&                     description,
                       Item&                                  item);
 
-    /// Pack the specified `args` using the specified `builder` and flush
-    /// the `builder` to the specified `channel` if necessary.  Update the
-    /// specified `state`.  Return result and load boolean value into the
-    /// specified `isConsumed` indicating if the data has ended up in the
-    /// builder / got written to the channel or not.
+    /// @brief Pack `args` into `builder` and flush `builder` to `channel` if
+    ///        needed.
+    ///
+    /// @param[out] isConsumed  Set to `false` if the caller must retry the
+    ///                         item later, and to `true` if the item is in
+    ///                         the builder, written, or dropped as invalid.
+    /// @param channel          The channel to write to.
+    /// @param description      The channel description used in logs.
+    /// @param builder          The builder to pack into.
+    /// @param args             The item to pack.
+    /// @param state            The optional item state to update.
+    ///
+    /// @return `e_SUCCESS` on success, or a non-success result otherwise.
     template <typename Builder, typename Args>
     bmqt::GenericResult::Enum
     writeImmediate(bool*                                     isConsumed,

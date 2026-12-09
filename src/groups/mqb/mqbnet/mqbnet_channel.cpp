@@ -745,13 +745,18 @@ Channel::writeImmediate(bool*                                     isConsumed,
         case bmqt::EventBuilderResult::e_OPTION_TOO_BIG: {
             if (*isConsumed) {
                 // First iteration.
-                doFlush = true;
+                doFlush     = true;
+                *isConsumed = false;
             }
             else {
-                // Second iteration.  Do not retry more.
-                rc = bmqt::GenericResult::e_INVALID_ARGUMENT;
+                // Second iteration.  The item does not fit even in an empty
+                // builder, drop it.
+                BALL_LOG_ERROR << "#CLUSTER_SEND_FAILURE "
+                               << "Dropping item too big for an event to "
+                               << description << ", rc: " << buildRc;
+                rc          = bmqt::GenericResult::e_INVALID_ARGUMENT;
+                *isConsumed = true;
             }
-            *isConsumed = false;
         } break;
         case bmqt::EventBuilderResult::e_PAYLOAD_EMPTY:
         case bmqt::EventBuilderResult::e_MISSING_CORRELATION_ID:
