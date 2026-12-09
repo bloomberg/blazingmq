@@ -982,6 +982,11 @@ void Channel::threadFn()
             // else keep the item
         }
     }
+
+    if (channel) {
+        channel->close();
+    }
+
     {
         bslmt::LockGuard<bslmt::Mutex> guard(&d_mutex);  // LOCK
         reset();
