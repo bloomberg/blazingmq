@@ -1294,6 +1294,44 @@ static void test6_staleWatermark()
     }
 }
 
+static void test7_tooBigItem()
+// ------------------------------------------------------------------------
+//
+// Verify that an item which does not fit into an empty event is dropped
+// and does not block the items written after it.
+//
+// ------------------------------------------------------------------------
+{
+    bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+
+    bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
+    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
+        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    mqbnet::Channel channel(&bufferFactory, "test", alloc);
+
+    bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
+        bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
+                                                   &channel,
+                                                   &bufferFactory,
+                                                   blobSpPool.get());
+
+    channel.setChannel(bsl::weak_ptr<bmqio::TestChannelEx>(testChannel));
+
+    bsl::shared_ptr<bdlbb::Blob> payload_sp = blobSpPool->getObject();
+    payload_sp->setLength(bmqp::PutHeader::k_MAX_PAYLOAD_SIZE_SOFT + 1);
+
+    bmqp::PutHeader ph;
+    ph.setMessageGUID(bmqp::MessageGUIDGenerator::testGUID());
+    ph.setQueueId(1);
+
+    BMQTST_ASSERT_EQ(
+        channel.writePut(ph, payload_sp, bsl::shared_ptr<bmqu::AtomicState>()),
+        bmqt::GenericResult::e_SUCCESS);
+
+    BMQTST_ASSERT(testChannel->waitForChannel(bsls::TimeInterval(3)));
+    BMQTST_ASSERT_EQ(testChannel->numWriteCalls(), 0U);
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -1311,6 +1349,7 @@ int main(int argc, char* argv[])
     case 4: test4_controlBlob(); break;
     case 5: test5_reconnect(); break;
     case 6: test6_staleWatermark(); break;
+    case 7: test7_tooBigItem(); break;
     default: {
         cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
         bmqtst::TestHelperUtil::testStatus() = -1;
