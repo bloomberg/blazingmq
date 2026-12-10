@@ -43,13 +43,12 @@
 
 // BMQ
 #include <bmqma_countingallocatorstore.h>
+#include <bmqp_blobpool.h>
 #include <bmqt_uri.h>
 
 // BDE
 #include <ball_log.h>
 #include <bdlbb_blob.h>
-#include <bdlcc_objectpool.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bdlmt_eventscheduler.h>
 #include <bdlmt_fixedthreadpool.h>
 #include <bsl_functional.h>
@@ -130,11 +129,7 @@ class StorageManager BSLS_KEYWORD_FINAL : public mqbi::StorageManager {
     // TYPES
 
     /// Pool of shared pointers to Blobs
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     typedef bsl::vector<mqbnet::ClusterNode*> ClusterNodes;
 
