@@ -492,7 +492,7 @@ class Tester {
                 // Write a queue creation record.
 
                 bsl::string uri(uriBase, bmqtst::TestHelperUtil::allocator());
-                bmqu::MemOutStream osstr;
+                bmqu::MemOutStream osstr(bmqtst::TestHelperUtil::allocator());
                 osstr << "queue" << i;
                 uri.append(osstr.str().data(), osstr.str().length());
 
@@ -528,7 +528,7 @@ class Tester {
                     &handle,
                     bmqt::Uri(rec.d_uri, bmqtst::TestHelperUtil::allocator()),
                     rec.d_queueKey,
-                    AppInfos(),
+                    AppInfos(bmqtst::TestHelperUtil::allocator()),
                     rec.d_timestamp,
                     true);  // isNewQueue
 
@@ -1227,12 +1227,13 @@ static void test3_partitionFullAlarm()
     bsls::Types::Uint64         timestamp = bdlt::EpochUtil::convertToTimeT64(
         bdlt::CurrentTime::utc());
 
-    rc = fs.writeQueueCreationRecord(&queueHandle,
-                                     queueUri,
-                                     queueKey,
-                                     AppInfos(),
-                                     timestamp,
-                                     true);  // isNewQueue
+    rc = fs.writeQueueCreationRecord(
+        &queueHandle,
+        queueUri,
+        queueKey,
+        AppInfos(bmqtst::TestHelperUtil::allocator()),
+        timestamp,
+        true);  // isNewQueue
     BMQTST_ASSERT_EQ(0, rc);
 
     // 2. Write message records until the journal is full.
@@ -1372,12 +1373,13 @@ static void test4_recoverMessagesAcrossLeaseIds()
     mqbs::DataStoreRecordHandle queueHandle;
     bsls::Types::Uint64         timestamp = bdlt::EpochUtil::convertToTimeT64(
         bdlt::CurrentTime::utc());
-    rc = fs.writeQueueCreationRecord(&queueHandle,
-                                     queueUri,
-                                     queueKey,
-                                     AppInfos(),
-                                     timestamp,
-                                     true);  // isNewQueue
+    rc = fs.writeQueueCreationRecord(
+        &queueHandle,
+        queueUri,
+        queueKey,
+        AppInfos(bmqtst::TestHelperUtil::allocator()),
+        timestamp,
+        true);  // isNewQueue
     BMQTST_ASSERT_EQ(0, rc);
 
     StoragePoster poster(storage_sp, bmqtst::TestHelperUtil::allocator());
@@ -1571,12 +1573,13 @@ static void test6_leaseTransitionWithoutSeal()
     mqbs::DataStoreRecordHandle queueHandle;
     bsls::Types::Uint64         timestamp = bdlt::EpochUtil::convertToTimeT64(
         bdlt::CurrentTime::utc());
-    rc = fs.writeQueueCreationRecord(&queueHandle,
-                                     queueUri,
-                                     queueKey,
-                                     AppInfos(),
-                                     timestamp,
-                                     true);  // isNewQueue
+    rc = fs.writeQueueCreationRecord(
+        &queueHandle,
+        queueUri,
+        queueKey,
+        AppInfos(bmqtst::TestHelperUtil::allocator()),
+        timestamp,
+        true);  // isNewQueue
     BMQTST_ASSERT_EQ(0, rc);
 
     StoragePoster poster(storage_sp, bmqtst::TestHelperUtil::allocator());
@@ -1659,7 +1662,7 @@ static void test7_conformExtraQueueWithoutRollover()
             &queueHandle,
             queueUri,
             queueKey,
-            AppInfos(),
+            AppInfos(bmqtst::TestHelperUtil::allocator()),
             bdlt::EpochUtil::convertToTimeT64(bdlt::CurrentTime::utc()),
             true));  // isNewQueue
 
@@ -1751,7 +1754,7 @@ static void test8_conformExtraQueueCausesRollover()
             &queueHandle,
             queueUri,
             queueKey,
-            AppInfos(),
+            AppInfos(bmqtst::TestHelperUtil::allocator()),
             bdlt::EpochUtil::convertToTimeT64(bdlt::CurrentTime::utc()),
             true));  // isNewQueue
 
@@ -1768,7 +1771,7 @@ static void test8_conformExtraQueueCausesRollover()
             &queueHandle2,
             queueUri2,
             queueKey2,
-            AppInfos(),
+            AppInfos(bmqtst::TestHelperUtil::allocator()),
             bdlt::EpochUtil::convertToTimeT64(bdlt::CurrentTime::utc()),
             true));  // isNewQueue
 
@@ -1875,11 +1878,13 @@ static void test8_conformExtraQueueCausesRollover()
 
 int main(int argc, char* argv[])
 {
-    TEST_PROLOG(bmqtst::TestHelper::e_DEFAULT);
+    bmqtst::TestGuard guard(argc, argv);
+    guard.disableDefaultAllocatorCheck();
+    guard.disableGlobalAllocatorCheck();
 
     bmqu::Time::initialize();
 
-    switch (_testCase) {
+    switch (guard.testCase()) {
     case 0:
     case 8: test8_conformExtraQueueCausesRollover(); break;
     case 7: test7_conformExtraQueueWithoutRollover(); break;
@@ -1889,13 +1894,10 @@ int main(int argc, char* argv[])
     case 3: test3_partitionFullAlarm(); break;
     case 2: test2_printTest(); break;
     case 1: test1_breathingTest(); break;
-    default: {
-        cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
-        bmqtst::TestHelperUtil::testStatus() = -1;
-    } break;
+    default: guard.caseNotFound(); break;
     }
 
     bmqu::Time::shutdown();
 
-    TEST_EPILOG(bmqtst::TestHelper::e_CHECK_DEF_ALLOC);
+    return guard.finish();
 }

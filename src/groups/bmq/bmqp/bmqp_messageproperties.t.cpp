@@ -1699,9 +1699,10 @@ static void testN1_benchmark(benchmark::State& state)
 
 int main(int argc, char* argv[])
 {
-    TEST_PROLOG(bmqtst::TestHelper::e_DEFAULT);
+    bmqtst::TestGuard guard(argc, argv);
+    guard.disableDefaultAllocatorCheck();
 
-    switch (_testCase) {
+    switch (guard.testCase()) {
     case 0:
     case 14: test14_getPropertyRefTest(); break;
     case 13: test13_streamInMalformedHeaderTest(); break;
@@ -1736,18 +1737,15 @@ int main(int argc, char* argv[])
         benchmark::Initialize(&argc, argv);
         benchmark::RunSpecifiedBenchmarks();
 #else
-        cerr << "WARNING: BENCHMARK '" << _testCase
+        cerr << "WARNING: BENCHMARK '" << guard.testCase()
              << "' IS NOT SUPPORTED ON THIS PLATFORM." << endl;
         bmqtst::TestHelperUtil::testStatus() = -1;
 #endif  // BMQTST_BENCHMARK_ENABLED
     } break;
-    default: {
-        cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
-        bmqtst::TestHelperUtil::testStatus() = -1;
-    } break;
+    default: guard.caseNotFound(); break;
     }
 
-    TEST_EPILOG(bmqtst::TestHelper::e_CHECK_GBL_ALLOC);
+    return guard.finish();
 
     // Check for default allocator is explicitly disabled as
     // 'bmqp::MessageProperties' or one of its data members may allocate

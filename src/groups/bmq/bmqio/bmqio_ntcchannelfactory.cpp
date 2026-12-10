@@ -282,7 +282,8 @@ void NtcChannelFactory::listen(Status*                      status,
         return;  // RETURN
     }
 
-    ResultCallback resultCallbackProxy = bdlf::BindUtil::bind(
+    ResultCallback resultCallbackProxy = bdlf::BindUtil::bindS(
+        d_allocator_p,
         &NtcChannelFactory::processListenerResult,
         this,
         bdlf::PlaceHolders::_1,

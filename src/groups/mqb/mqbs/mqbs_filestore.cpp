@@ -765,9 +765,9 @@ int FileStore::openInRecoveryMode(bsl::ostream&    errorDescription,
     FileSetSp fileSetSp;
     fileSetSp.createInplace(d_allocator_p, this, d_allocator_p);
     FileSet* fs = fileSetSp.get();
-    fs->d_aliasedChunk_sp.reset(
-        fs,
-        bdlf::BindUtil::bind(&FileStore::gc, this, fs));
+    fs->d_aliasedChunk_sp.reset(fs,
+                                bdlf::BindUtil::bind(&FileStore::gc, this, fs),
+                                d_allocator_p);
     fs->d_aliasedChunk_wp = fs->d_aliasedChunk_sp;
     d_fileSets.insert(d_fileSets.begin(), fileSetSp);
 
@@ -2776,7 +2776,8 @@ int FileStore::create(FileSetSp* fileSetSp)
         FileSet* fs = fileSetSp->get();
         fs->d_aliasedChunk_sp.reset(
             fs,
-            bdlf::BindUtil::bind(&FileStore::gc, this, fs));
+            bdlf::BindUtil::bind(&FileStore::gc, this, fs),
+            d_allocator_p);
         fs->d_aliasedChunk_wp = fs->d_aliasedChunk_sp;
     }
 
