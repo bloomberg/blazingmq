@@ -19,6 +19,7 @@
 #include <bmqa_messageiterator.h>
 #include <bmqimp_event.h>
 #include <bmqp_ackeventbuilder.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_event.h>
 #include <bmqp_messageguidgenerator.h>
@@ -28,7 +29,6 @@
 // BDE
 #include <bdlb_random.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bslma_usesbslmaallocator.h>
 
 // TEST DRIVER
@@ -164,14 +164,8 @@ static void test2_ackMesageIteratorTest()
 
     const int k_NUM_MSGS = 5;
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        256,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::AckEventBuilder builder(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(256, bmqtst::TestHelperUtil::allocator());
+    bmqp::AckEventBuilder builder(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bsl::vector<AckData>  messages(bmqtst::TestHelperUtil::allocator());
 
@@ -183,7 +177,7 @@ static void test2_ackMesageIteratorTest()
 
     bsl::shared_ptr<bmqimp::Event> eventImpl;
     eventImpl.createInplace(bmqtst::TestHelperUtil::allocator(),
-                            &bufferFactory,
+                            blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
     eventImpl->configureAsMessageEvent(rawEvent);
 
@@ -228,14 +222,8 @@ static void test3_putMessageIteratorTest()
 
     const int k_NUM_MSGS = 5;
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        256,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder builder(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(256, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder builder(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bsl::vector<PutData>  messages(bmqtst::TestHelperUtil::allocator());
 
@@ -245,7 +233,7 @@ static void test3_putMessageIteratorTest()
             dataIdx,
             &builder,
             &messages,
-            &bufferFactory,
+            blobPool.bufferFactory(),
             bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(rc, bmqt::EventBuilderResult::e_SUCCESS);
     }
@@ -255,7 +243,7 @@ static void test3_putMessageIteratorTest()
 
     bsl::shared_ptr<bmqimp::Event> eventImpl;
     eventImpl.createInplace(bmqtst::TestHelperUtil::allocator(),
-                            &bufferFactory,
+                            blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
     eventImpl->configureAsMessageEvent(rawEvent);
 
@@ -281,7 +269,7 @@ static void test3_putMessageIteratorTest()
             BMQTST_ASSERT_EQ(msg->correlationId(),
                              bmqt::CorrelationId(offset));
 
-            bdlbb::Blob payload(&bufferFactory,
+            bdlbb::Blob payload(blobPool.bufferFactory(),
                                 bmqtst::TestHelperUtil::allocator());
             int         rc = msg->getData(&payload);
             BMQTST_ASSERT_EQ(rc, 0);

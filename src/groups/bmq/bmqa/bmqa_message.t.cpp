@@ -21,7 +21,6 @@
 // BDE
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_memory.h>
 
 // BMQ
@@ -31,6 +30,7 @@
 #include <bmqimp_event.h>
 #include <bmqimp_queue.h>
 #include <bmqp_ackeventbuilder.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_event.h>
 #include <bmqp_messageguidgenerator.h>
@@ -150,18 +150,12 @@ static void test2_validPushMessagePrint()
 
     typedef bsl::shared_ptr<bmqimp::Event> EventImplSp;
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        4 * 1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(4 * 1024, bmqtst::TestHelperUtil::allocator());
     bmqa::Event event;
 
     EventImplSp& implPtr = reinterpret_cast<EventImplSp&>(event);
     implPtr              = bsl::make_shared<bmqimp::Event>(
-        &bufferFactory,
+        blobPool.bufferFactory(),
         bmqtst::TestHelperUtil::allocator());
 
     const int               queueId = 4321;
@@ -173,12 +167,13 @@ static void test2_validPushMessagePrint()
 
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob payload(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
     bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
     BMQTST_ASSERT_EQ(payload.length(), static_cast<int>(bsl::strlen(buffer)));
 
     // Create PushEventBuilder
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(static_cast<int>(sizeof(bmqp::EventHeader)),
                      peb.eventSize());
@@ -237,13 +232,7 @@ static void test3_messageProperties()
     // QueueId is instantiated and that uses the default allocator to
     // allocate memory for an automatically generated CorrelationId.
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        4 * 1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(4 * 1024, bmqtst::TestHelperUtil::allocator());
 
     const int               queueId = 4321;
     const bmqt::MessageGUID guid;
@@ -252,7 +241,8 @@ static void test3_messageProperties()
 
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob payload(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
 
     const unsigned int subQueueId = 1234;
     subQueueInfos.push_back(bmqp::SubQueueInfo(subQueueId));
@@ -268,13 +258,13 @@ static void test3_messageProperties()
     in.setPropertyAsString("y", y);
     in.setPropertyAsString("x", x);
 
-    const bdlbb::Blob blob = in.streamOut(&bufferFactory, input);
+    const bdlbb::Blob blob = in.streamOut(blobPool.bufferFactory(), input);
 
     bdlbb::BlobUtil::append(&payload, blob);
     bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
 
     // Create PushEventBuilder
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
 
     // Add SubQueueInfo option
@@ -298,7 +288,7 @@ static void test3_messageProperties()
         reinterpret_cast<bsl::shared_ptr<bmqimp::Event>&>(event);
 
     implPtr = bsl::make_shared<bmqimp::Event>(
-        &bufferFactory,
+        blobPool.bufferFactory(),
         bmqtst::TestHelperUtil::allocator());
 
     // For the ScheamLearner
@@ -417,14 +407,9 @@ static void test4_subscriptionHandle()
 
     bsl::shared_ptr<bmqimp::Queue> queueSp = bsl::make_shared<bmqimp::Queue>(
         bmqtst::TestHelperUtil::allocator());
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        4 * 1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bmqp::BlobPool blobPool(4 * 1024, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob    payload(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
 
     queueSp->setId(queueId);
 
@@ -443,11 +428,11 @@ static void test4_subscriptionHandle()
 
         EventImplSp& implPtr = reinterpret_cast<EventImplSp&>(event);
         implPtr              = bsl::make_shared<bmqimp::Event>(
-            &bufferFactory,
+            blobPool.bufferFactory(),
             bmqtst::TestHelperUtil::allocator());
 
         // Create PushEventBuilder
-        bmqp::PushEventBuilder peb(blobSpPool.get(),
+        bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                    bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(0, peb.messageCount());
 
@@ -507,11 +492,11 @@ static void test4_subscriptionHandle()
 
         EventImplSp& implPtr = reinterpret_cast<EventImplSp&>(event);
         implPtr              = bsl::make_shared<bmqimp::Event>(
-            &bufferFactory,
+            blobPool.bufferFactory(),
             bmqtst::TestHelperUtil::allocator());
 
         // Create PushEventBuilder
-        bmqp::PushEventBuilder peb(blobSpPool.get(),
+        bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                    bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(0, peb.messageCount());
 
@@ -553,11 +538,11 @@ static void test4_subscriptionHandle()
 
         EventImplSp& implPtr = reinterpret_cast<EventImplSp&>(event);
         implPtr              = bsl::make_shared<bmqimp::Event>(
-            &bufferFactory,
+            blobPool.bufferFactory(),
             bmqtst::TestHelperUtil::allocator());
 
         // Create PutEventBuilder
-        bmqp::PutEventBuilder builder(blobSpPool.get(),
+        bmqp::PutEventBuilder builder(blobPool.blobSpPool(),
                                       bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(0, builder.messageCount());
 
@@ -602,11 +587,11 @@ static void test4_subscriptionHandle()
 
         EventImplSp& implPtr = reinterpret_cast<EventImplSp&>(event);
         implPtr              = bsl::make_shared<bmqimp::Event>(
-            &bufferFactory,
+            blobPool.bufferFactory(),
             bmqtst::TestHelperUtil::allocator());
 
         // Create AckEventBuilder
-        bmqp::AckEventBuilder builder(blobSpPool.get(),
+        bmqp::AckEventBuilder builder(blobPool.blobSpPool(),
                                       bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(0, builder.messageCount());
 

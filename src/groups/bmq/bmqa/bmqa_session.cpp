@@ -706,12 +706,12 @@ bmqt::CloseQueueResult::Enum SessionUtil::validateAndSetCloseQueueParameters(
 }
 
 class MessageEventCreator {
-    bmqp::BlobPoolUtil::BlobSpPool* d_blobSpPool_p;
-    bmqimp::BrokerSession*          d_brokerSession_p;
+    bmqp::BlobPool::PoolType* d_blobSpPool_p;
+    bmqimp::BrokerSession*    d_brokerSession_p;
 
   public:
-    MessageEventCreator(bmqp::BlobPoolUtil::BlobSpPool* blobSpPool_p,
-                        bmqimp::BrokerSession*          brokerSession_p)
+    MessageEventCreator(bmqp::BlobPool::PoolType* blobSpPool_p,
+                        bmqimp::BrokerSession*    brokerSession_p)
     : d_blobSpPool_p(blobSpPool_p)
     , d_brokerSession_p(brokerSession_p)
     {

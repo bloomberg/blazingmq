@@ -22,7 +22,6 @@
 #include <bmqa_openqueuestatus.h>
 #include <bmqa_session.h>
 #include <bmqimp_queue.h>
-#include <bmqp_blobpoolutil.h>
 #include <bmqt_queueoptions.h>
 #include <bmqt_resultcode.h>
 
