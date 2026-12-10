@@ -44,7 +44,7 @@
 #include <mqbi_queue.h>
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_requestmanager.h>
 
 #include <bmqio_status.h>
@@ -505,11 +505,7 @@ struct ClusterResources {
     // TYPES
 
     /// Pool of shared pointers to Blobs
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // PRIVATE DATA
@@ -518,7 +514,7 @@ struct ClusterResources {
     bdlmt::EventScheduler* d_scheduler_p;
 
     /// Pool of blobs and buffers to use.
-    bmqp::BlobPoolUtil::BlobPoolSp d_blobPool_sp;
+    bsl::shared_ptr<bmqp::BlobPool> d_blobPool_sp;
 
     /// Pool of PushStream elements for Proxy/Replica QueueEngine.
     bsl::shared_ptr<bdlma::ConcurrentPool> d_pushElementsPool_sp;
@@ -530,8 +526,8 @@ struct ClusterResources {
     ///
     /// @param scheduler The event scheduler to use.
     /// @param blobPool  The pool of blobs and buffers to use.
-    explicit ClusterResources(bdlmt::EventScheduler*                scheduler,
-                              const bmqp::BlobPoolUtil::BlobPoolSp& blobPool);
+    explicit ClusterResources(bdlmt::EventScheduler*                 scheduler,
+                              const bsl::shared_ptr<bmqp::BlobPool>& blobPool);
 
     /// @brief Create resources.
     ///
@@ -540,7 +536,7 @@ struct ClusterResources {
     /// @param pushElementsPool_sp The pool of PushStream elements to use.
     explicit ClusterResources(
         bdlmt::EventScheduler*                        scheduler,
-        const bmqp::BlobPoolUtil::BlobPoolSp&         blobPool,
+        const bsl::shared_ptr<bmqp::BlobPool>&        blobPool,
         const bsl::shared_ptr<bdlma::ConcurrentPool>& pushElementsPool_sp);
 
     ClusterResources(const ClusterResources& copy);
@@ -575,8 +571,8 @@ inline bool Cluster::doesFSMwriteQLIST() const
 }
 
 inline ClusterResources::ClusterResources(
-    bdlmt::EventScheduler*                scheduler,
-    const bmqp::BlobPoolUtil::BlobPoolSp& blobPool)
+    bdlmt::EventScheduler*                 scheduler,
+    const bsl::shared_ptr<bmqp::BlobPool>& blobPool)
 : d_scheduler_p(scheduler)
 , d_blobPool_sp(blobPool)
 , d_pushElementsPool_sp()
@@ -587,7 +583,7 @@ inline ClusterResources::ClusterResources(
 
 inline ClusterResources::ClusterResources(
     bdlmt::EventScheduler*                        scheduler,
-    const bmqp::BlobPoolUtil::BlobPoolSp&         blobPool,
+    const bsl::shared_ptr<bmqp::BlobPool>&        blobPool,
     const bsl::shared_ptr<bdlma::ConcurrentPool>& pushElementsPool_sp)
 : d_scheduler_p(scheduler)
 , d_blobPool_sp(blobPool)
