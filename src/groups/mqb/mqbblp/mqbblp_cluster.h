@@ -48,6 +48,7 @@
 // BMQ
 #include <bmqio_channel.h>
 #include <bmqma_countingallocatorstore.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqt_uri.h>
 #include <bmqu_operationchain.h>
@@ -125,11 +126,7 @@ class Cluster : public mqbi::Cluster,
     // TYPES
 
     /// Pool of shared pointers to Blobs
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // PRIVATE TYPES
