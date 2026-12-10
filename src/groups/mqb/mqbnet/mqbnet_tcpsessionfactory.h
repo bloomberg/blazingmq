@@ -81,7 +81,7 @@
 #include <bmqio_channel.h>
 #include <bmqio_channelfactory.h>
 #include <bmqio_status.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqu_sharedresource.h>
 
 // BDE
@@ -442,7 +442,7 @@ class TCPSessionFactory {
     bdlbb::BlobBufferFactory* d_blobBufferFactory_p;
 
     /// Pool of blobs to read events into, held not owned
-    bmqp::BlobPoolUtil::BlobSpPool* d_blobSpPool_p;
+    bmqp::BlobPool::PoolType* d_blobSpPool_p;
 
     /// Authenticator to use for authentication
     Authenticator* d_authenticator_p;
@@ -687,7 +687,7 @@ class TCPSessionFactory {
     TCPSessionFactory(const mqbcfg::TcpInterfaceConfig& config,
                       bdlmt::EventScheduler*            scheduler,
                       bdlbb::BlobBufferFactory*         blobBufferFactory,
-                      bmqp::BlobPoolUtil::BlobSpPool*   blobSpPool,
+                      bmqp::BlobPool::PoolType*         blobSpPool,
                       Authenticator*                    authenticator,
                       Negotiator*                       negotiator,
                       mqbstat::StatController*          statController,

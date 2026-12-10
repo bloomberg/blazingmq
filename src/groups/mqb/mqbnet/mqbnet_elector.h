@@ -66,7 +66,7 @@
 #include <mqbnet_session.h>
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 
 // BDE
 #include <ball_log.h>
@@ -798,7 +798,7 @@ class Elector : public SessionEventProcessor {
 
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     // PUBLIC CLASS DATA
     static const bsls::Types::Uint64 k_INVALID_TERM =

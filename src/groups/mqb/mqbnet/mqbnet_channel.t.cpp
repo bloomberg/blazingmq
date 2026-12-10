@@ -17,6 +17,7 @@
 
 // BMQ
 #include <bmqp_ackmessageiterator.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_confirmmessageiterator.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_event.h>
@@ -34,7 +35,6 @@
 #include <bdlb_random.h>
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bsl_deque.h>
 #include <bsla_annotations.h>
@@ -73,13 +73,11 @@ class TestChannelEx : public TestChannel {
     /// specified `channel`.
     ///
     /// @param channel        The channel to write control blobs to.
-    /// @param factory        The factory for blob buffers.
-    /// @param blobSpPool_p   The pool of blobs.
+    /// @param blobPool       The pool of blobs and blob buffers.
     /// @param basicAllocator The allocator to use.
-    TestChannelEx(mqbnet::Channel*                channel,
-                  bdlbb::BlobBufferFactory*       factory,
-                  bmqp::BlobPoolUtil::BlobSpPool* blobSpPool_p,
-                  bslma::Allocator*               basicAllocator);
+    TestChannelEx(mqbnet::Channel*  channel,
+                  bmqp::BlobPool*   blobPool,
+                  bslma::Allocator* basicAllocator);
     ~TestChannelEx() BSLS_KEYWORD_OVERRIDE;
 
     void write(bmqio::Status*     status,
@@ -101,11 +99,11 @@ const size_t k_BUFFER_SIZE = sizeof(k_CONTENT) * 100;
 
 struct PseudoBuilder {
     bslma::Allocator*               d_allocator_p;
-    bmqp::BlobPoolUtil::BlobSpPool* d_blobSpPool_p;
+    bmqp::BlobPool::PoolType*       d_blobSpPool_p;
     bsl::shared_ptr<bdlbb::Blob>    d_payload_sp;
 
-    PseudoBuilder(bmqp::BlobPoolUtil::BlobSpPool* blobSpPool_p,
-                  bslma::Allocator*               allocator_p)
+    PseudoBuilder(bmqp::BlobPool::PoolType* blobSpPool_p,
+                  bslma::Allocator*         allocator_p)
     : d_allocator_p(bslma::Default::allocator(allocator_p))
     , d_blobSpPool_p(blobSpPool_p)
     , d_payload_sp(d_blobSpPool_p->getObject())
@@ -130,8 +128,7 @@ class Tester {
 
   private:
     Builder                         d_builder;
-    bdlbb::PooledBlobBufferFactory& d_bufferFactory;
-    bmqp::BlobPoolUtil::BlobSpPool& d_blobSpPool;
+    bmqp::BlobPool&                 d_blobPool;
     mqbnet::Channel&                d_channel;
     BlobDeque                       d_history;
     bslmt::ThreadUtil::Handle       d_threadHandle;
@@ -145,10 +142,9 @@ class Tester {
   public:
     Tester();
 
-    Tester(mqbnet::Channel&                channel,
-           bdlbb::PooledBlobBufferFactory& bufferFactory,
-           bmqp::BlobPoolUtil::BlobSpPool& blobSpPool,
-           bslma::Allocator*               allocator_p);
+    Tester(mqbnet::Channel&  channel,
+           bmqp::BlobPool&   blobPool,
+           bslma::Allocator* allocator_p);
 
     void   test();
     size_t verify(const bsl::shared_ptr<bmqio::TestChannelEx>& testChannel);
@@ -316,10 +312,9 @@ inline void setContent(bdlbb::BlobBuffer* buffer)
 namespace BloombergLP {
 namespace bmqio {
 
-TestChannelEx::TestChannelEx(mqbnet::Channel*                channel,
-                             bdlbb::BlobBufferFactory*       factory,
-                             bmqp::BlobPoolUtil::BlobSpPool* blobSpPool_p,
-                             bslma::Allocator*               basicAllocator)
+TestChannelEx::TestChannelEx(mqbnet::Channel*  channel,
+                             bmqp::BlobPool*   blobPool,
+                             bslma::Allocator* basicAllocator)
 : TestChannel(basicAllocator)
 , d_limit(0)
 , d_channel_p(channel)
@@ -327,12 +322,12 @@ TestChannelEx::TestChannelEx(mqbnet::Channel*                channel,
 , d_eof_sp(0, basicAllocator)
 {
     BSLS_ASSERT_SAFE(d_channel_p);
-    BSLS_ASSERT_SAFE(blobSpPool_p);
+    BSLS_ASSERT_SAFE(blobPool);
 
-    d_eof_sp                      = blobSpPool_p->getObject();
+    d_eof_sp                      = blobPool->getBlob();
     static const char signature[] = "12345";
     bdlbb::BlobBuffer blobBuffer;
-    factory->allocate(&blobBuffer);
+    blobPool->bufferFactory()->allocate(&blobBuffer);
 
     blobBuffer.setSize(sizeof(signature));
 
@@ -425,13 +420,11 @@ bool TestChannelEx::waitForChannel(const bsls::TimeInterval& interval)
 // --------------------
 
 template <class Builder>
-inline Tester<Builder>::Tester(mqbnet::Channel&                channel,
-                               bdlbb::PooledBlobBufferFactory& bufferFactory,
-                               bmqp::BlobPoolUtil::BlobSpPool& blobSpPool,
-                               bslma::Allocator*               allocator_p)
-: d_builder(&blobSpPool, allocator_p)
-, d_bufferFactory(bufferFactory)
-, d_blobSpPool(blobSpPool)
+inline Tester<Builder>::Tester(mqbnet::Channel&  channel,
+                               bmqp::BlobPool&   blobPool,
+                               bslma::Allocator* allocator_p)
+: d_builder(blobPool.blobSpPool(), allocator_p)
+, d_blobPool(blobPool)
 , d_channel(channel)
 , d_history(allocator_p)
 , d_threadHandle()
@@ -465,12 +458,12 @@ inline bmqt::EventBuilderResult::Enum Tester<bmqp::PutEventBuilder>::build()
     static int                         queueId = 0;
     bmqp::PutHeader                    ph;
     const int                          flags      = 0;
-    bsl::shared_ptr<bdlbb::Blob>       payload_sp = d_blobSpPool.getObject();
+    bsl::shared_ptr<bdlbb::Blob>       payload_sp = d_blobPool.getBlob();
     bdlbb::BlobBuffer                  blobBuffer;
     bsl::shared_ptr<bmqu::AtomicState> state =
         bsl::allocate_shared<bmqu::AtomicState>(d_allocator_p);
 
-    d_bufferFactory.allocate(&blobBuffer);
+    d_blobPool.bufferFactory()->allocate(&blobBuffer);
 
     setContent(&blobBuffer);
 
@@ -531,7 +524,7 @@ inline bmqt::EventBuilderResult::Enum Tester<bmqp::PushEventBuilder>::build()
         }
     }
     else {
-        bsl::shared_ptr<bdlbb::Blob> payload_sp = d_blobSpPool.getObject();
+        bsl::shared_ptr<bdlbb::Blob> payload_sp = d_blobPool.getBlob();
         bdlbb::BlobBuffer            blobBuffer;
 
         BMQTST_ASSERT(0 != payload_sp->factory());
@@ -627,7 +620,7 @@ inline bmqt::EventBuilderResult::Enum Tester<PseudoBuilder>::build()
 
     bdlbb::BlobBuffer blobBuffer;
 
-    d_bufferFactory.allocate(&blobBuffer);
+    d_blobPool.bufferFactory()->allocate(&blobBuffer);
     setContent(&blobBuffer);
     d_builder.d_payload_sp->appendDataBuffer(blobBuffer);
 
@@ -653,7 +646,7 @@ inline size_t Tester<Builder>::verify(
 
     bmqio::TestChannel::WriteCall writeCall;
     size_t                        writeCallIndex = 0;
-    Iterator<Builder>             itEvents(&d_bufferFactory, d_allocator_p);
+    Iterator<Builder> itEvents(d_blobPool.bufferFactory(), d_allocator_p);
     size_t                        counter    = 0;
     size_t                        writeBlobs = 0;
 
@@ -662,7 +655,8 @@ inline size_t Tester<Builder>::verify(
          ++itHistory) {
         const bsl::shared_ptr<BloombergLP::bdlbb::Blob>& blob_sp = *itHistory;
         bmqp::Event       eventHistory(blob_sp.get(), d_allocator_p);
-        Iterator<Builder> itHistoryEvents(&d_bufferFactory, d_allocator_p);
+        Iterator<Builder> itHistoryEvents(d_blobPool.bufferFactory(),
+                                          d_allocator_p);
 
         itHistoryEvents.load(eventHistory);
 
@@ -755,38 +749,18 @@ static void test1_write()
 {
     bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
 
-    bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    bmqp::BlobPool       blobPool(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
     mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
-        bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
-                                                   &channel,
-                                                   &bufferFactory,
-                                                   blobSpPool.get());
+        bsl::allocate_shared<bmqio::TestChannelEx>(alloc, &channel, &blobPool);
 
-    Tester<bmqp::PutEventBuilder>     put(channel,
-                                      bufferFactory,
-                                      *blobSpPool,
-                                      alloc);
-    Tester<bmqp::PushEventBuilder>    push(channel,
-                                        bufferFactory,
-                                        *blobSpPool,
-                                        alloc);
-    Tester<bmqp::AckEventBuilder>     ack(channel,
-                                      bufferFactory,
-                                      *blobSpPool,
-                                      alloc);
-    Tester<bmqp::ConfirmEventBuilder> confirm(channel,
-                                              bufferFactory,
-                                              *blobSpPool,
-                                              alloc);
-    Tester<bmqp::RejectEventBuilder>  reject(channel,
-                                            bufferFactory,
-                                            *blobSpPool,
-                                            alloc);
+    Tester<bmqp::PutEventBuilder>     put(channel, blobPool, alloc);
+    Tester<bmqp::PushEventBuilder>    push(channel, blobPool, alloc);
+    Tester<bmqp::AckEventBuilder>     ack(channel, blobPool, alloc);
+    Tester<bmqp::ConfirmEventBuilder> confirm(channel, blobPool, alloc);
+    Tester<bmqp::RejectEventBuilder>  reject(channel, blobPool, alloc);
 
     channel.setChannel(bsl::weak_ptr<bmqio::TestChannel>(testChannel));
 
@@ -839,39 +813,19 @@ static void test2_highWatermark()
 {
     bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
 
-    bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    bmqp::BlobPool       blobPool(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
     mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
-        bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
-                                                   &channel,
-                                                   &bufferFactory,
-                                                   blobSpPool.get());
+        bsl::allocate_shared<bmqio::TestChannelEx>(alloc, &channel, &blobPool);
 
-    Tester<bmqp::PutEventBuilder>     put(channel,
-                                      bufferFactory,
-                                      *blobSpPool,
-                                      alloc);
-    Tester<bmqp::PushEventBuilder>    push(channel,
-                                        bufferFactory,
-                                        *blobSpPool,
-                                        alloc);
-    Tester<bmqp::AckEventBuilder>     ack(channel,
-                                      bufferFactory,
-                                      *blobSpPool,
-                                      alloc);
-    Tester<bmqp::ConfirmEventBuilder> confirm(channel,
-                                              bufferFactory,
-                                              *blobSpPool,
-                                              alloc);
-    Tester<PseudoBuilder> control(channel, bufferFactory, *blobSpPool, alloc);
-    Tester<bmqp::RejectEventBuilder> reject(channel,
-                                            bufferFactory,
-                                            *blobSpPool,
-                                            alloc);
+    Tester<bmqp::PutEventBuilder>     put(channel, blobPool, alloc);
+    Tester<bmqp::PushEventBuilder>    push(channel, blobPool, alloc);
+    Tester<bmqp::AckEventBuilder>     ack(channel, blobPool, alloc);
+    Tester<bmqp::ConfirmEventBuilder> confirm(channel, blobPool, alloc);
+    Tester<PseudoBuilder>             control(channel, blobPool, alloc);
+    Tester<bmqp::RejectEventBuilder>  reject(channel, blobPool, alloc);
 
     bslmt::Barrier phase1(6 + 1);
     bslmt::Barrier phase2(6 + 1);
@@ -948,38 +902,18 @@ static void test3_highWatermarkInWriteCb()
 {
     bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
 
-    bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    bmqp::BlobPool       blobPool(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
     mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
-        bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
-                                                   &channel,
-                                                   &bufferFactory,
-                                                   blobSpPool.get());
+        bsl::allocate_shared<bmqio::TestChannelEx>(alloc, &channel, &blobPool);
 
-    Tester<bmqp::PutEventBuilder>     put(channel,
-                                      bufferFactory,
-                                      *blobSpPool,
-                                      alloc);
-    Tester<bmqp::PushEventBuilder>    push(channel,
-                                        bufferFactory,
-                                        *blobSpPool,
-                                        alloc);
-    Tester<bmqp::AckEventBuilder>     ack(channel,
-                                      bufferFactory,
-                                      *blobSpPool,
-                                      alloc);
-    Tester<bmqp::ConfirmEventBuilder> confirm(channel,
-                                              bufferFactory,
-                                              *blobSpPool,
-                                              alloc);
-    Tester<bmqp::RejectEventBuilder>  reject(channel,
-                                            bufferFactory,
-                                            *blobSpPool,
-                                            alloc);
+    Tester<bmqp::PutEventBuilder>     put(channel, blobPool, alloc);
+    Tester<bmqp::PushEventBuilder>    push(channel, blobPool, alloc);
+    Tester<bmqp::AckEventBuilder>     ack(channel, blobPool, alloc);
+    Tester<bmqp::ConfirmEventBuilder> confirm(channel, blobPool, alloc);
+    Tester<bmqp::RejectEventBuilder>  reject(channel, blobPool, alloc);
 
     bslmt::Barrier phase1(5 + 1);
     bslmt::Barrier phase2(5 + 1);
@@ -1055,38 +989,18 @@ static void test4_controlBlob()
 {
     bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
 
-    bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    bmqp::BlobPool       blobPool(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
     mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
-        bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
-                                                   &channel,
-                                                   &bufferFactory,
-                                                   blobSpPool.get());
+        bsl::allocate_shared<bmqio::TestChannelEx>(alloc, &channel, &blobPool);
 
-    Tester<bmqp::PutEventBuilder>     put(channel,
-                                      bufferFactory,
-                                      *blobSpPool,
-                                      alloc);
-    Tester<bmqp::PushEventBuilder>    push(channel,
-                                        bufferFactory,
-                                        *blobSpPool,
-                                        alloc);
-    Tester<bmqp::AckEventBuilder>     ack(channel,
-                                      bufferFactory,
-                                      *blobSpPool,
-                                      alloc);
-    Tester<bmqp::ConfirmEventBuilder> confirm(channel,
-                                              bufferFactory,
-                                              *blobSpPool,
-                                              alloc);
-    Tester<bmqp::RejectEventBuilder>  reject(channel,
-                                            bufferFactory,
-                                            *blobSpPool,
-                                            alloc);
+    Tester<bmqp::PutEventBuilder>     put(channel, blobPool, alloc);
+    Tester<bmqp::PushEventBuilder>    push(channel, blobPool, alloc);
+    Tester<bmqp::AckEventBuilder>     ack(channel, blobPool, alloc);
+    Tester<bmqp::ConfirmEventBuilder> confirm(channel, blobPool, alloc);
+    Tester<bmqp::RejectEventBuilder>  reject(channel, blobPool, alloc);
 
     channel.setChannel(bsl::weak_ptr<bmqio::TestChannelEx>(testChannel));
 
@@ -1098,10 +1012,10 @@ static void test4_controlBlob()
 
     // cannot assert 'writeCalls().size() == 0' because of auto-flushing
 
-    bsl::shared_ptr<bdlbb::Blob> payload_sp = blobSpPool->getObject();
+    bsl::shared_ptr<bdlbb::Blob> payload_sp = blobPool.getBlob();
     bdlbb::BlobBuffer            blobBuffer;
 
-    bufferFactory.allocate(&blobBuffer);
+    blobPool.bufferFactory()->allocate(&blobBuffer);
     bsl::memset(blobBuffer.data(), 0, blobBuffer.size());
 
     payload_sp->appendDataBuffer(blobBuffer);
@@ -1143,25 +1057,20 @@ static void test5_reconnect()
 {
     bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
 
-    bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    bmqp::BlobPool       blobPool(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
     mqbnet::Channel      channel(&blobPoolSource, "test", alloc);
 
     bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
-        bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
-                                                   &channel,
-                                                   &bufferFactory,
-                                                   blobSpPool.get());
+        bsl::allocate_shared<bmqio::TestChannelEx>(alloc, &channel, &blobPool);
 
     channel.setChannel(bsl::weak_ptr<bmqio::TestChannelEx>(testChannel));
 
     {
-        bsl::shared_ptr<bdlbb::Blob> payload_sp = blobSpPool->getObject();
+        bsl::shared_ptr<bdlbb::Blob> payload_sp = blobPool.getBlob();
         bdlbb::BlobBuffer            blobBuffer;
 
-        bufferFactory.allocate(&blobBuffer);
+        blobPool.bufferFactory()->allocate(&blobBuffer);
         setContent(&blobBuffer);
         payload_sp->appendDataBuffer(blobBuffer);
 
@@ -1183,10 +1092,10 @@ static void test5_reconnect()
     testChannel->setWriteStatus(bmqio::StatusCategory::e_CONNECTION);
 
     {
-        bsl::shared_ptr<bdlbb::Blob> payload_sp = blobSpPool->getObject();
+        bsl::shared_ptr<bdlbb::Blob> payload_sp = blobPool.getBlob();
         bdlbb::BlobBuffer            blobBuffer;
 
-        bufferFactory.allocate(&blobBuffer);
+        blobPool.bufferFactory()->allocate(&blobBuffer);
         setContent(&blobBuffer);
         payload_sp->appendDataBuffer(blobBuffer);
 
@@ -1203,10 +1112,10 @@ static void test5_reconnect()
     testChannel->setWriteStatus(bmqio::StatusCategory::e_SUCCESS);
 
     {
-        bsl::shared_ptr<bdlbb::Blob> payload_sp = blobSpPool->getObject();
+        bsl::shared_ptr<bdlbb::Blob> payload_sp = blobPool.getBlob();
         bdlbb::BlobBuffer            blobBuffer;
 
-        bufferFactory.allocate(&blobBuffer);
+        blobPool.bufferFactory()->allocate(&blobBuffer);
         setContent(&blobBuffer);
         payload_sp->appendDataBuffer(blobBuffer);
 
@@ -1239,9 +1148,7 @@ static void test6_staleWatermark()
 {
     bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
 
-    bdlbb::PooledBlobBufferFactory   bufferFactory(k_BUFFER_SIZE, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    bmqp::BlobPool       blobPool(k_BUFFER_SIZE, alloc);
     bmqp::BlobPoolSource blobPoolSource(k_BUFFER_SIZE, alloc);
 
     {
@@ -1252,8 +1159,7 @@ static void test6_staleWatermark()
         bsl::shared_ptr<bmqio::TestChannelEx> testChannel =
             bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
                                                        &channel,
-                                                       &bufferFactory,
-                                                       blobSpPool.get());
+                                                       &blobPool);
 
         channel.setChannel(bsl::weak_ptr<bmqio::TestChannelEx>(testChannel));
         channel.resetChannel(testChannel);
@@ -1261,10 +1167,10 @@ static void test6_staleWatermark()
         testChannel->watermarkSignaler()(
             bmqio::ChannelWatermarkType::e_LOW_WATERMARK);
 
-        bsl::shared_ptr<bdlbb::Blob> payload_sp = blobSpPool->getObject();
+        bsl::shared_ptr<bdlbb::Blob> payload_sp = blobPool.getBlob();
         bdlbb::BlobBuffer            blobBuffer;
 
-        bufferFactory.allocate(&blobBuffer);
+        blobPool.bufferFactory()->allocate(&blobBuffer);
         setContent(&blobBuffer);
         payload_sp->appendDataBuffer(blobBuffer);
 
@@ -1281,13 +1187,11 @@ static void test6_staleWatermark()
         bsl::shared_ptr<bmqio::TestChannelEx> oldChannel =
             bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
                                                        &channel,
-                                                       &bufferFactory,
-                                                       blobSpPool.get());
+                                                       &blobPool);
         bsl::shared_ptr<bmqio::TestChannelEx> newChannel =
             bsl::allocate_shared<bmqio::TestChannelEx>(alloc,
                                                        &channel,
-                                                       &bufferFactory,
-                                                       blobSpPool.get());
+                                                       &blobPool);
 
         channel.setChannel(bsl::weak_ptr<bmqio::TestChannelEx>(oldChannel));
         channel.setChannel(bsl::weak_ptr<bmqio::TestChannelEx>(newChannel));

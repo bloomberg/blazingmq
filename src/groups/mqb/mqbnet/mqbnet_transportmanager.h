@@ -67,8 +67,8 @@
 
 #include <bmqio_channel.h>
 #include <bmqio_channelfactory.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_blobpoolsource.h>
-#include <bmqp_blobpoolutil.h>
 
 // BDE
 #include <ball_log.h>
@@ -181,7 +181,7 @@ class TransportManager {
     bmqp::BlobPoolSource* d_blobPoolSource_p;
 
     /// Pool of blobs and buffers used by the sessions.
-    bmqp::BlobPoolUtil::BlobPoolSp d_blobPool_sp;
+    bsl::shared_ptr<bmqp::BlobPool> d_blobPool_sp;
 
     /// Authenticator to use for authenticating a connection.
     bslma::ManagedPtr<mqbnet::Authenticator> d_authenticator_mp;

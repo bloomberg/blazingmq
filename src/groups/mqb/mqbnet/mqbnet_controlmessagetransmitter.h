@@ -71,7 +71,7 @@ class TransportManager;
 /// the same cluster.
 class ControlMessageTransmitter {
   public:
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // CLASS-SCOPE CATEGORY

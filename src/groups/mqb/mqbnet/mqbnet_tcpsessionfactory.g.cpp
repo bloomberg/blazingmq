@@ -26,11 +26,8 @@
 
 // BMQ
 #include <bmqio_testchannelfactory.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_event.h>
-
-// BDE
-#include <bdlbb_pooledblobbufferfactory.h>
 
 // TEST_DRIVER
 #include <bmqtst_testhelper.h>
@@ -142,14 +139,11 @@ class MockChannel : public bmqio::Channel {
 
 class TCPSessionFactoryTest : public ::testing::Test {
   protected:
-    typedef bmqp::BlobPoolUtil::BlobSpPoolSp BlobSpPoolSp;
-
     bslma::Allocator*              d_allocator;
     mqbcfg::AppConfig              d_appConfig;
     mqbcfg::TcpInterfaceConfig     d_tcpConfig;
     bdlmt::EventScheduler          d_scheduler;
-    bdlbb::PooledBlobBufferFactory d_blobBufferFactory;
-    BlobSpPoolSp                   d_blobSpPool_sp;
+    bmqp::BlobPool                 d_blobPool;
     MockAuthenticator              d_authenticator;
     MockNegotiator                 d_negotiator;
     mqbplug::PluginManager         d_pluginManager;
@@ -182,22 +176,20 @@ class TCPSessionFactoryTest : public ::testing::Test {
     , d_appConfig(d_allocator)
     , d_tcpConfig(d_allocator)
     , d_scheduler(bsls::SystemClockType::e_MONOTONIC, d_allocator)
-    , d_blobBufferFactory(1024, d_allocator)
-    , d_blobSpPool_sp(bmqp::BlobPoolUtil::createBlobPool(&d_blobBufferFactory,
-                                                         d_allocator))
+    , d_blobPool(1024, d_allocator)
     , d_authenticator()
     , d_negotiator()
     , d_pluginManager(d_allocator)
     , d_statController(processCommandFn(d_allocator),
                        &d_pluginManager,
-                       &d_blobBufferFactory,
+                       d_blobPool.bufferFactory(),
                        0,  // no allocatorsStatContext
                        &d_scheduler,
                        d_allocator)
     , d_tcpSessionFactory(d_tcpConfig,
                           &d_scheduler,
-                          &d_blobBufferFactory,
-                          d_blobSpPool_sp.get(),
+                          d_blobPool.bufferFactory(),
+                          d_blobPool.blobSpPool(),
                           &d_authenticator,
                           &d_negotiator,
                           &d_statController,
