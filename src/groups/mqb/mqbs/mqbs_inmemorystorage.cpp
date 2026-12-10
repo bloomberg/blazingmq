@@ -47,7 +47,7 @@ const int k_GC_HISTORY_BATCH_SIZE = 1000;
 // ---------------------
 
 // CREATORS
-InMemoryStorage::InMemoryStorage(RecordStore*            dataStore_p,
+InMemoryStorage::InMemoryStorage(RecordStore*            store_p,
                                  const bmqt::Uri&        uri,
                                  const mqbu::StorageKey& queueKey,
                                  mqbi::Domain*           domain,
@@ -57,7 +57,7 @@ InMemoryStorage::InMemoryStorage(RecordStore*            dataStore_p,
                                  bslma::Allocator*       allocator,
                                  bmqma::CountingAllocatorStore* allocatorStore)
 : d_allocator_p(allocator)
-, d_store_p(dataStore_p)
+, d_store_p(store_p)
 , d_key(queueKey)
 , d_uri(uri, d_allocator_p)
 , d_partitionId(partitionId)
