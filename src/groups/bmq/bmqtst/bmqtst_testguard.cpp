@@ -144,6 +144,7 @@ void TestGuard::caseNotFound()
 void TestGuard::disableDefaultAllocatorCheck()
 {
     d_checkDefaultAllocator = false;
+    d_defLogAlloc.disable();
 }
 
 void TestGuard::disableGlobalAllocatorCheck()

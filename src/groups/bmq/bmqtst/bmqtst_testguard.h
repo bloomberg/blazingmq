@@ -119,7 +119,7 @@ class TestGuard {
     void caseNotFound();
 
     /// @brief Do not check in `finish` that the default allocator was not
-    /// used.
+    /// used, and do not print stack traces of default allocations.
     void disableDefaultAllocatorCheck();
 
     /// @brief Do not check in `finish` that the global allocator was not

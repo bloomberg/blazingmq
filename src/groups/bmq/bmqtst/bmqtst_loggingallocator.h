@@ -49,6 +49,8 @@ class LoggingAllocator BSLS_KEYWORD_FINAL : public bslma::Allocator {
 
     bsls::AtomicInt64 d_numKnownAllocations;
 
+    bsls::AtomicBool d_enabled;
+
   private:
     // NOT IMPLEMENTED
     LoggingAllocator(const LoggingAllocator&) BSLS_KEYWORD_DELETED;
@@ -80,6 +82,9 @@ class LoggingAllocator BSLS_KEYWORD_FINAL : public bslma::Allocator {
     ///
     /// @param address The address of the block, or null for no effect.
     void deallocate(void* address) BSLS_KEYWORD_OVERRIDE;
+
+    /// @brief Stop printing and counting allocations.
+    void disable();
 
     // ACCESSORS
 
