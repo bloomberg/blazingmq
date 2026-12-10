@@ -50,8 +50,8 @@
 #include <mqbnet_transportmanager.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_blobpoolsource.h>
-#include <bmqp_blobpoolutil.h>
 
 // BDE
 #include <bdlbb_blob.h>
@@ -142,7 +142,7 @@ class Cluster : public mqbi::Cluster {
 
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     typedef bsl::vector<mqbcfg::ClusterNode> ClusterNodeDefs;
 
@@ -179,7 +179,7 @@ class Cluster : public mqbi::Cluster {
     bmqp::BlobPoolSource d_blobPoolSource;
 
     /// Pool of blobs and buffers to use.
-    bmqp::BlobPoolUtil::BlobPoolSp d_blobPool_sp;
+    bsl::shared_ptr<bmqp::BlobPool> d_blobPool_sp;
 
     mqbmock::Dispatcher d_dispatcher;
     // Event dispatcher to use
