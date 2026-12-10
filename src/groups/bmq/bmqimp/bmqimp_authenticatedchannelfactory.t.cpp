@@ -20,7 +20,7 @@
 
 #include <bmqio_testchannel.h>
 #include <bmqio_testchannelfactory.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
 #include <bmqp_protocol.h>
@@ -30,7 +30,6 @@
 
 // BDE
 #include <bdlbb_blob.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bdlf_placeholder.h>
 #include <bdlmt_eventscheduler.h>
@@ -98,8 +97,7 @@ AuthnCredentialCb makeDefaultCredentialCb()
 class TestContext {
   private:
     // DATA
-    bdlbb::PooledBlobBufferFactory                  d_bufferFactory;
-    bmqp::BlobPoolUtil::BlobSpPoolSp                d_blobSpPool;
+    bmqp::BlobPool                                  d_blobPool;
     bmqtst::MockTime                                d_mockTime;
     bdlmt::EventScheduler                           d_scheduler;
     bdlmt::EventSchedulerTestTimeSource             d_timeSource;
@@ -180,10 +178,7 @@ void TestContext::connectResultCb(ChannelFactoryEvent::Enum       event,
 }
 
 TestContext::TestContext(const AuthnCredentialCb& authnCredentialCb)
-: d_bufferFactory(4096, bmqtst::TestHelperUtil::allocator())
-, d_blobSpPool(
-      bmqp::BlobPoolUtil::createBlobPool(&d_bufferFactory,
-                                         bmqtst::TestHelperUtil::allocator()))
+: d_blobPool(4096, bmqtst::TestHelperUtil::allocator())
 , d_scheduler(bsls::SystemClockType::e_MONOTONIC,
               bmqtst::TestHelperUtil::allocator())
 , d_timeSource(&d_scheduler)
@@ -200,7 +195,7 @@ TestContext::TestContext(const AuthnCredentialCb& authnCredentialCb)
         &d_scheduler,
         authnCredentialCb,
         bsls::TimeInterval(30),  // authentication timeout
-        d_blobSpPool.get(),
+        d_blobPool.blobSpPool(),
         bmqtst::TestHelperUtil::allocator());
 
     new (d_factory.buffer())
@@ -263,7 +258,7 @@ bdlbb::Blob TestContext::buildAuthResponse(
 
     resp.lifetimeMs() = lifetimeMs;
 
-    bmqp::SchemaEventBuilder builder(d_blobSpPool.get(),
+    bmqp::SchemaEventBuilder builder(d_blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      bmqtst::TestHelperUtil::allocator());
 
@@ -668,15 +663,9 @@ BMQTST_TEST(InvalidBrokerResponse)
         authMessage.makeAuthenticationRequest();
     req.mechanism() = "BASIC";
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        4096,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool =
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator());
+    bmqp::BlobPool blobPool(4096, bmqtst::TestHelperUtil::allocator());
 
-    bmqp::SchemaEventBuilder builder(blobSpPool.get(),
+    bmqp::SchemaEventBuilder builder(blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      bmqtst::TestHelperUtil::allocator());
     int                      rc = builder.setMessage(authMessage,
@@ -730,15 +719,9 @@ BMQTST_TEST(BrokerResponseNotAuthenticationEvent)
     controlMessage.choice().status().category() =
         bmqp_ctrlmsg::StatusCategory::E_SUCCESS;
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        4096,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool =
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator());
+    bmqp::BlobPool blobPool(4096, bmqtst::TestHelperUtil::allocator());
 
-    bmqp::SchemaEventBuilder builder(blobSpPool.get(),
+    bmqp::SchemaEventBuilder builder(blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      bmqtst::TestHelperUtil::allocator());
     int rc = builder.setMessage(controlMessage, bmqp::EventType::e_CONTROL);

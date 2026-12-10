@@ -39,7 +39,6 @@
 #include <bmqimp_eventqueue.h>
 #include <bmqimp_negotiatedchannelfactory.h>
 #include <bmqp_blobpool.h>
-#include <bmqp_blobpoolutil.h>
 #include <bmqt_sessionoptions.h>
 
 #include <bmqio_channel.h>
@@ -89,7 +88,7 @@ namespace bmqimp {
 class Application {
   public:
     // PUBLIC TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // PRIVATE TYPES

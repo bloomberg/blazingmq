@@ -34,7 +34,7 @@
 #include <bmqio_connectoptions.h>
 #include <bmqio_listenoptions.h>
 #include <bmqio_status.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqu_sharedresource.h>
 
@@ -60,7 +60,7 @@ namespace bmqimp {
 class NegotiatedChannelFactoryConfig {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // PRIVATE DATA
