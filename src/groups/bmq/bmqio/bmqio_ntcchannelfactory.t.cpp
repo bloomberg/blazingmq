@@ -16,6 +16,7 @@
 #include <bmqio_ntcchannelfactory.h>
 
 #include <bmqu_blob.h>
+#include <bmqu_memoutstream.h>
 
 #include <ntcf_system.h>
 #include <ntsf_system.h>
@@ -1111,12 +1112,14 @@ static void test7_checkMultithreadListen()
             BSLS_ASSERT_SAFE(doneLatch_p);
             BSLS_ASSERT_SAFE(cf_p);
 
+            bmqu::MemOutStream endpoint(bmqtst::TestHelperUtil::allocator());
+            endpoint << "127.0.0.1:" << port;
+
             ListenOptions options(bmqtst::TestHelperUtil::allocator());
-            options.setEndpoint(bsl::string("127.0.0.1:") +
-                                bsl::to_string(port));
+            options.setEndpoint(endpoint.str());
 
             for (size_t i = 0; i < k_RETRY_COUNT; ++i) {
-                bmqio::Status                               status;
+                bmqio::Status status(bmqtst::TestHelperUtil::allocator());
                 bslma::ManagedPtr<ChannelFactory::OpHandle> opHandle_mp;
 
                 cf_p->listen(&status, &opHandle_mp, options, resultCb);
@@ -1148,7 +1151,9 @@ static void test7_checkMultithreadListen()
     for (size_t i = 0; i < k_NUM_THREADS; ++i) {
         bslmt::ThreadAttributes attributes(
             bmqtst::TestHelperUtil::allocator());
-        attributes.setThreadName("Listener-" + bsl::to_string(i + 1));
+        bmqu::MemOutStream threadName(bmqtst::TestHelperUtil::allocator());
+        threadName << "Listener-" << (i + 1);
+        attributes.setThreadName(threadName.str());
 
         bsl::function<void(void)> task = bdlf::BindUtil::bindS(
             bmqtst::TestHelperUtil::allocator(),
@@ -1410,11 +1415,13 @@ static void test1_breathingTest()
 
 int main(int argc, char* argv[])
 {
-    TEST_PROLOG(bmqtst::TestHelper::e_DEFAULT);
+    bmqtst::TestGuard guard(argc, argv);
+    guard.disableDefaultAllocatorCheck();
+    guard.disableGlobalAllocatorCheck();
 
     // ntcf::System::initialize();
 
-    switch (_testCase) {
+    switch (guard.testCase()) {
     case 0:
     case 1: test1_breathingTest(); break;
     case 2: test2_connectListenFailTest(); break;
@@ -1423,13 +1430,10 @@ int main(int argc, char* argv[])
     case 5: test5_visitChannelsTest(); break;
     case 6: test6_preCreationCbTest(); break;
     case 7: test7_checkMultithreadListen(); break;
-    default: {
-        cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
-        bmqtst::TestHelperUtil::testStatus() = -1;
-    } break;
+    default: guard.caseNotFound(); break;
     }
 
     // ntcf::System::exit();
 
-    TEST_EPILOG(0);
+    return guard.finish();
 }
