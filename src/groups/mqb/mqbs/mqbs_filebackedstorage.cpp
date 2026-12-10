@@ -102,7 +102,7 @@ void FileBackedStorage::purgeCommon(const mqbu::StorageKey& appKey,
 
 // CREATORS
 FileBackedStorage::FileBackedStorage(
-    DataStore*                     dataStore,
+    RecordStore*                   store_p,
     const bmqt::Uri&               queueUri,
     const mqbu::StorageKey&        queueKey,
     mqbi::Domain*                  domain,
@@ -110,7 +110,7 @@ FileBackedStorage::FileBackedStorage(
     bslma::Allocator*              allocator,
     bmqma::CountingAllocatorStore* allocatorStore)
 : d_allocator_p(allocator)
-, d_store_p(dataStore)
+, d_store_p(store_p)
 , d_queueKey(queueKey)
 , d_config()
 , d_queueUri(queueUri, d_allocator_p)

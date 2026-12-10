@@ -925,20 +925,19 @@ class FileStore BSLS_KEYWORD_FINAL : public DataStore {
     int open(QueueKeyInfoMap* queueKeyInfoMap,
              unsigned int     primaryLeaseId) BSLS_KEYWORD_OVERRIDE;
 
-    /// Close this instance.  If the optional `flush` flag is true, flush
-    /// the data store to disk.  If the optional `archive` flag is true,
+    /// Close this instance.  If the specified `flush` flag is true, flush
+    /// the data store to disk.  If the specified `archive` flag is true,
     /// archive the data store.  Return zero on success, non-zero value
     /// otherwise.
-    int close(bool flush = false, bool archive = false) BSLS_KEYWORD_OVERRIDE;
+    int close(bool flush, bool archive) BSLS_KEYWORD_OVERRIDE;
 
-    /// Create and load into the specified `storageSp` an instance of
-    /// ReplicatedStorage for the queue having the specified `queueUri` and
-    /// `queueKey` and belonging to the specified `domain`.  Behavior is
-    /// undefined unless `storageSp` and `domain` are non-null.
-    void createStorage(bsl::shared_ptr<ReplicatedStorage>* storageSp,
-                       const bmqt::Uri&                    queueUri,
-                       const mqbu::StorageKey&             queueKey,
-                       mqbi::Domain* domain) BSLS_KEYWORD_OVERRIDE;
+    /// Return a new ReplicatedStorage for the queue having the specified
+    /// `queueUri` and `queueKey` and belonging to the specified `domain`.
+    /// Behavior is undefined unless `domain` is non-null.
+    bsl::shared_ptr<ReplicatedStorage>
+    createStorage(mqbi::Domain*           domain,
+                  const bmqt::Uri&        queueUri,
+                  const mqbu::StorageKey& queueKey) BSLS_KEYWORD_OVERRIDE;
 
     /// Payload related
     /// ---------------
@@ -1201,6 +1200,9 @@ class FileStore BSLS_KEYWORD_FINAL : public DataStore {
 
     /// Return a printable description of the client (e.g. for logging).
     bsl::string_view description() const BSLS_KEYWORD_OVERRIDE;
+
+    /// Return the partition id associated with this record store.
+    int partitionId() const BSLS_KEYWORD_OVERRIDE;
 
     /// Load into the specified `fileStoreSet` the active (current) file
     /// set.  The behavior is undefined unless there is a fileSet in current
@@ -1478,6 +1480,11 @@ inline mqbi::DispatcherClientData& FileStore::dispatcherClientData()
 inline bsl::string_view FileStore::description() const
 {
     return partitionDesc();
+}
+
+inline int FileStore::partitionId() const
+{
+    return d_config.partitionId();
 }
 
 inline bool FileStore::isOpen() const
