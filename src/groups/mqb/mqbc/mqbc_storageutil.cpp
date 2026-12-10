@@ -1912,8 +1912,7 @@ void StorageUtil::recoveredQueuesCb(
             continue;  // CONTINUE
         }
 
-        StorageSp rs_sp;
-        fs->createStorage(&rs_sp, queueUri, queueKey, domain);
+        StorageSp rs_sp = fs->createStorage(domain, queueUri, queueKey);
         BSLS_ASSERT_SAFE(rs_sp);
 
         BSLS_ASSERT_SAFE(storageMap->end() == storageMap->find(queueUri));
@@ -2425,7 +2424,7 @@ void StorageUtil::shutdown(int                              partitionId,
         BALL_LOG_INFO << clusterDescription << ": Closing Partition ["
                       << partitionId << "].";
 
-        fs->close(clusterConfig.partitionConfig().flushAtShutdown());
+        fs->close(clusterConfig.partitionConfig().flushAtShutdown(), false);
 
         BALL_LOG_INFO << clusterDescription << ": Partition [" << partitionId
                       << "] closed.";
@@ -2977,7 +2976,7 @@ StorageUtil::createQueueStorageImpl(mqbs::FileStore*        fs,
         return rs_sp;  // RETURN
     }
 
-    fs->createStorage(&rs_sp, uri, queueKey, domain);
+    rs_sp = fs->createStorage(domain, uri, queueKey);
     BSLS_ASSERT_SAFE(rs_sp);
 
     if (0 != addVirtualStoragesInternal(rs_sp.get(),

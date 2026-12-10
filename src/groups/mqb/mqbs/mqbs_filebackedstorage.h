@@ -267,10 +267,10 @@ class FileBackedStorage BSLS_KEYWORD_FINAL : public ReplicatedStorage {
     // CREATORS
 
     /// Create a storage instance for the queue identified by the specified
-    /// `queueUri` and `queueKey`, backed by the specified `dataStore`, and
+    /// `queueUri` and `queueKey`, backed by the specified `store_p`, and
     /// using the specified `config`, `parentCapacityMeter`, and
     /// `allocator`.
-    FileBackedStorage(RecordStore*                   dataStore,
+    FileBackedStorage(RecordStore*                   store_p,
                       const bmqt::Uri&               queueUri,
                       const mqbu::StorageKey&        queueKey,
                       mqbi::Domain*                  domain,

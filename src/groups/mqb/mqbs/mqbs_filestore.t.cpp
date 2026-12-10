@@ -1028,7 +1028,7 @@ static void test1_breathingTest()
 
     BMQTST_ASSERT_EQ(true, success);
     if (!success) {
-        fs.close();
+        fs.close(false, false);
         return;  // RETURN
     }
 
@@ -1049,7 +1049,7 @@ static void test1_breathingTest()
         // TBD: verify
     }
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 
     BMQTST_ASSERT_EQ(false, fs.isOpen());
@@ -1149,7 +1149,7 @@ static void test2_printTest()
     stream << fsIt;
     BMQTST_ASSERT_EQ(stream.str(), "INVALID");
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 }
 
@@ -1202,7 +1202,7 @@ static void test3_partitionFullAlarm()
     mockDomain.configure(errDesc, domainCfg);
 
     bsl::shared_ptr<mqbs::ReplicatedStorage> storage_sp;
-    fs.createStorage(&storage_sp, queueUri, queueKey, &mockDomain);
+    storage_sp = fs.createStorage(&mockDomain, queueUri, queueKey);
 
     mqbconfm::Limits limits;
     limits.messages() = bsl::numeric_limits<bsls::Types::Int64>::max();
@@ -1279,7 +1279,7 @@ static void test3_partitionFullAlarm()
     tester.scheduler().cancelAllEventsAndWait();
     tester.dispatcher().processQueue();
     fs.unregisterStorage(storage_sp.get());
-    fs.close();
+    fs.close(false, false);
     BMQTST_ASSERT_EQ(false, fs.isOpen());
 
     rc = fs.open(0, ++primaryLeaseId);
@@ -1293,7 +1293,7 @@ static void test3_partitionFullAlarm()
                     poster.postMessage() == mqbi::StorageResult::e_SUCCESS);
 
     fs.unregisterStorage(storage_sp.get());
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 }
 
@@ -1348,7 +1348,7 @@ static void test4_recoverMessagesAcrossLeaseIds()
     mockDomain.configure(errDesc, domainCfg);
 
     bsl::shared_ptr<mqbs::ReplicatedStorage> storage_sp;
-    fs.createStorage(&storage_sp, queueUri, queueKey, &mockDomain);
+    storage_sp = fs.createStorage(&mockDomain, queueUri, queueKey);
 
     mqbconfm::Limits limits;
     limits.messages() = bsl::numeric_limits<bsls::Types::Int64>::max();
@@ -1401,7 +1401,7 @@ static void test4_recoverMessagesAcrossLeaseIds()
     tester.scheduler().cancelAllEventsAndWait();
     tester.dispatcher().processQueue();
     fs.unregisterStorage(storage_sp.get());
-    fs.close();
+    fs.close(false, false);
     BMQTST_ASSERT_EQ(false, fs.isOpen());
 
     rc = fs.open(0, primaryLeaseId);
@@ -1411,7 +1411,7 @@ static void test4_recoverMessagesAcrossLeaseIds()
     // All records from both leaseIds should have been recovered.
     BMQTST_ASSERT_EQ(fs.numRecords(), numRecords);
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 }
 
@@ -1504,7 +1504,7 @@ static void test5_writeHeadFollowsAppliedLease()
     BMQTST_ASSERT_GE(5ULL, fs.writeHeadSeqNum());
     BMQTST_ASSERT_EQ(tester.node(), fs.primaryNode());
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 }
 
@@ -1553,7 +1553,7 @@ static void test6_leaseTransitionWithoutSeal()
     mockDomain.configure(errDesc, domainCfg);
 
     bsl::shared_ptr<mqbs::ReplicatedStorage> storage_sp;
-    fs.createStorage(&storage_sp, queueUri, queueKey, &mockDomain);
+    storage_sp = fs.createStorage(&mockDomain, queueUri, queueKey);
 
     mqbconfm::Limits limits;
     limits.messages() = bsl::numeric_limits<bsls::Types::Int64>::max();
@@ -1606,7 +1606,7 @@ static void test6_leaseTransitionWithoutSeal()
     BMQTST_ASSERT_D("records should exist before reopen", numRecords > 0);
 
     // Close and reopen
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 
     rc = fs.open(0, primaryLeaseId);
@@ -1616,7 +1616,7 @@ static void test6_leaseTransitionWithoutSeal()
     // Every record from both leaseIds should have been recovered.
     BMQTST_ASSERT_EQ(fs.numRecords(), numRecords);
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 }
 
@@ -1671,7 +1671,7 @@ static void test7_conformExtraQueueWithoutRollover()
     const bsl::string journalFileBefore(fileSet.journalFile(),
                                         bmqtst::TestHelperUtil::allocator());
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
     BMQTST_ASSERT_EQ(false, fs.isOpen());
 
@@ -1696,7 +1696,7 @@ static void test7_conformExtraQueueWithoutRollover()
     BMQTST_ASSERT_EQ(k_NEW_LEASE, fs.writeHeadLeaseId());
     BMQTST_ASSERT_EQ(1ULL, fs.writeHeadSeqNum());
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 }
 
@@ -1819,7 +1819,7 @@ static void test8_conformExtraQueueCausesRollover()
                                    queueKey);
         BMQTST_ASSERT_EQ(0, rc);
         if (0 != rc) {
-            fs.close();
+            fs.close(false, false);
             return;  // RETURN
         }
     }
@@ -1830,7 +1830,7 @@ static void test8_conformExtraQueueCausesRollover()
     BMQTST_ASSERT_GE(fileSet.journalFileSize(), k_FILL_UNTIL_POS);
     const bsls::Types::Uint64 nearFullPos = fileSet.journalFileSize();
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
     BMQTST_ASSERT_EQ(false, fs.isOpen());
 
@@ -1866,7 +1866,7 @@ static void test8_conformExtraQueueCausesRollover()
     BMQTST_ASSERT_EQ(k_NEW_LEASE, fs.writeHeadLeaseId());
     BMQTST_ASSERT_EQ(1ULL, fs.writeHeadSeqNum());
 
-    rc = fs.close();
+    rc = fs.close(false, false);
     BMQTST_ASSERT_EQ(0, rc);
 }
 

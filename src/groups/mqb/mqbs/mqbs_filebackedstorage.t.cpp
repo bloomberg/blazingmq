@@ -405,11 +405,12 @@ class MockDataStore : public mqbs::DataStore {
 
     int close(bool, bool) BSLS_KEYWORD_OVERRIDE { return 0; }
 
-    void createStorage(bsl::shared_ptr<mqbs::ReplicatedStorage>*,
-                       const bmqt::Uri&,
-                       const mqbu::StorageKey&,
-                       mqbi::Domain*) BSLS_KEYWORD_OVERRIDE
+    bsl::shared_ptr<mqbs::ReplicatedStorage>
+    createStorage(mqbi::Domain*,
+                  const bmqt::Uri&,
+                  const mqbu::StorageKey&) BSLS_KEYWORD_OVERRIDE
     {
+        return bsl::shared_ptr<mqbs::ReplicatedStorage>();
     }
 
     int writeQueueCreationRecord(mqbs::DataStoreRecordHandle*,
