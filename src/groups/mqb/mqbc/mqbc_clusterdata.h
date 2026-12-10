@@ -303,6 +303,9 @@ class ClusterData {
     const ClusterDataIdentity&            identity() const;
     const mqbi::Cluster&                  cluster() const;
     const StatContextMp&                  clusterNodesStatContext() const;
+
+    /// Return `true` if the self node status is `E_STOPPING`.
+    bool isSelfStopping() const;
 };
 
 // ============================================================================
@@ -475,6 +478,12 @@ inline const ElectorInfo& ClusterData::electorInfo() const
 inline const ClusterMembership& ClusterData::membership() const
 {
     return d_membership;
+}
+
+inline bool ClusterData::isSelfStopping() const
+{
+    return bmqp_ctrlmsg::NodeStatus::E_STOPPING ==
+           d_membership.selfNodeStatus();
 }
 
 inline const ClusterDataIdentity& ClusterData::identity() const
