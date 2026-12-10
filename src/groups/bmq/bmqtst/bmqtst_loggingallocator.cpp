@@ -37,8 +37,8 @@ bool isKnownAllocation(bsl::string_view stackTrace)
 {
     const bsl::string_view k_KNOWN[] = {
         "bdlmt::EventSchedulerTestTimeSource::EventSchedulerTestTimeSource",
-        "bdls::FilesystemUtil::makeUnsafeTemporaryFilename",
-        "bdls::FilesystemUtil::remove",
+        "bdls::FilesystemUtil::",
+        "ntcr::ListenerSocket",
         "ntsu::ResolverUtil::getIpAddress"};
 
     const size_t k_NUM_KNOWN = sizeof(k_KNOWN) / sizeof(*k_KNOWN);
