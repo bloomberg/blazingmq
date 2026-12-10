@@ -41,11 +41,11 @@
 // BMQ
 #include <bmqio_channel.h>
 #include <bmqio_status.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 
 // BDE
 #include <bdlbb_blob.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
 #include <bsla_annotations.h>
@@ -89,11 +89,7 @@ class SessionNegotiator : public mqbnet::Negotiator {
     // TYPES
 
     /// Type of a pool of shared pointers to blob
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // PRIVATE TYPES

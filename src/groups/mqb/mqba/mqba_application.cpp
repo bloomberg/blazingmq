@@ -337,7 +337,7 @@ int Application::start(bsl::ostream& errorDescription)
             d_allocators.get("Authorizer"),
             d_authorizationController_mp.get());
 
-    const bmqp::BlobPoolUtil::BlobPoolSp negotiatorBlobPool =
+    const bsl::shared_ptr<bmqp::BlobPool> negotiatorBlobPool =
         d_blobPoolSource.getBlobPool("SessionNegotiator");
 
     SessionNegotiator* sessionNegotiator = new (*d_allocator_p)

@@ -39,12 +39,12 @@
 // BMQ
 #include <bmqio_channel.h>
 #include <bmqio_status.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 
 // BDE
 #include <ball_log.h>
 #include <bdlbb_blob.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bdlmt_eventscheduler.h>
 #include <bdlmt_threadpool.h>
 #include <bsl_memory.h>
@@ -71,11 +71,7 @@ class Authenticator : public mqbnet::Authenticator {
     // TYPES
 
     /// Type of a pool of shared pointers to blob
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     typedef bsl::shared_ptr<mqbnet::AuthenticationContext>

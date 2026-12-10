@@ -35,12 +35,11 @@
 #include <bmqp_schemaeventbuilder.h>
 
 #include <bmqio_channel.h>
+#include <bmqp_blobpool.h>
 #include <bmqu_sharedresource.h>
 
 // BDE
 #include <bdlbb_blob.h>
-#include <bdlcc_objectpool.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bsl_functional.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
@@ -80,11 +79,7 @@ struct AdminSessionState {
     // TYPES
 
     /// Pool of shared pointers to Blobs
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   public:
     // PUBLIC DATA

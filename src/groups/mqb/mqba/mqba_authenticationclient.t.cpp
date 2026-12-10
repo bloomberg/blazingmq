@@ -22,7 +22,7 @@
 
 // BMQ
 #include <bmqio_testchannel.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
 #include <bmqtst_scopedlogobserver.h>
@@ -31,7 +31,6 @@
 
 // BDE
 #include <ball_severity.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bdlmt_eventscheduler.h>
 #include <bsl_memory.h>
@@ -141,8 +140,7 @@ int decodeAuthenticationEvent(bmqp_ctrlmsg::AuthenticationMessage* output,
 class TestBench {
   public:
     // DATA
-    bdlbb::PooledBlobBufferFactory      d_bufferFactory;
-    bmqp::BlobPoolUtil::BlobSpPoolSp    d_blobSpPool_sp;
+    bmqp::BlobPool                      d_blobPool;
     bsl::shared_ptr<bmqio::TestChannel> d_channel;
     bdlmt::EventScheduler               d_scheduler;
     TestClock                           d_testClock;
@@ -150,9 +148,7 @@ class TestBench {
 
     // CREATORS
     explicit TestBench(bslma::Allocator* allocator)
-    : d_bufferFactory(256, allocator)
-    , d_blobSpPool_sp(
-          bmqp::BlobPoolUtil::createBlobPool(&d_bufferFactory, allocator))
+    : d_blobPool(256, allocator)
     , d_channel(bsl::allocate_shared<bmqio::TestChannel>(allocator))
     , d_scheduler(bsls::SystemClockType::e_MONOTONIC, allocator)
     , d_testClock(d_scheduler, allocator)
@@ -193,7 +189,7 @@ class TestBench {
             mqba::AuthenticationClient>(d_allocator_p,
                                         cb,
                                         d_channel,
-                                        d_blobSpPool_sp.get(),
+                                        d_blobPool.blobSpPool(),
                                         &d_scheduler);
     }
 };

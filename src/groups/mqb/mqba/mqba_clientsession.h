@@ -46,6 +46,7 @@
 
 #include <bmqio_channel.h>
 #include <bmqio_channelfactory.h>
+#include <bmqp_blobpool.h>
 #include <bmqu_operationchain.h>
 #include <bmqu_operationlogger.h>
 #include <bmqu_sharedresource.h>
@@ -54,8 +55,6 @@
 // BDE
 #include <bdlb_nullablevalue.h>
 #include <bdlbb_blob.h>
-#include <bdlcc_objectpool.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bdlmt_eventscheduler.h>
 #include <bdlmt_throttle.h>
 #include <bsl_deque.h>
@@ -130,11 +129,7 @@ struct ClientSessionState {
     };
 
     /// Pool of shared pointers to Blobs
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     typedef mqbblp::QueueSessionManager::QueueState QueueState;
 
