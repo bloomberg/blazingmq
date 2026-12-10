@@ -1177,7 +1177,7 @@ TCPSessionFactory::TCPSessionFactory(
     const mqbcfg::TcpInterfaceConfig& config,
     bdlmt::EventScheduler*            scheduler,
     bdlbb::BlobBufferFactory*         blobBufferFactory,
-    bmqp::BlobPoolUtil::BlobSpPool*   blobSpPool,
+    bmqp::BlobPool::PoolType*         blobSpPool,
     Authenticator*                    authenticator,
     Negotiator*                       negotiator,
     mqbstat::StatController*          statController,

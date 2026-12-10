@@ -71,8 +71,8 @@
 
 // BMQ
 #include <bmqp_ackeventbuilder.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_blobpoolsource.h>
-#include <bmqp_blobpoolutil.h>
 #include <bmqp_confirmeventbuilder.h>
 #include <bmqp_protocol.h>
 #include <bmqp_pusheventbuilder.h>
@@ -375,7 +375,7 @@ class Channel {
     bslma::Allocator* d_allocator_p;
 
     /// Pool of blobs used by the event builders.
-    bmqp::BlobPoolUtil::BlobPoolSp d_blobPool_sp;
+    bsl::shared_ptr<bmqp::BlobPool> d_blobPool_sp;
 
     bmqp::PutEventBuilder d_putBuilder;
 

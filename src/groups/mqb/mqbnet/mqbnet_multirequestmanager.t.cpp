@@ -34,7 +34,6 @@
 
 // BDE
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdld_datum.h>
 #include <bsl_cstddef.h>
 #include <bsl_fstream.h>
@@ -129,9 +128,6 @@ class TestContext {
 
     /// Cluster nodes used to send them request by MultiRequestManager
     Nodes d_nodes;
-
-    /// Blob shared pointer pool used in event builders.
-    bmqp::BlobPoolUtil::BlobSpPoolSp d_blobSpPool_sp;
 
     /// RequestManager object under testing
     ReqManagerTypeSp d_requestManager;
@@ -243,12 +239,9 @@ TestContext::TestContext(int nodesCount, bslma::Allocator* allocator)
                    d_tempDir.path()),
                d_allocator_p)
 , d_nodes(clusterNodes(d_cluster_mp.get(), d_allocator_p), d_allocator_p)
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(d_cluster_mp->bufferFactory(),
-                                         d_allocator_p))
 , d_requestManager(
       bsl::make_shared<ReqManagerType>(bmqp::EventType::e_CONTROL,
-                                       d_blobSpPool_sp.get(),
+                                       d_cluster_mp->_blobSpPool(),
                                        &d_cluster_mp->_scheduler(),
                                        false,  // lateResponseMode
                                        d_allocator_p))
