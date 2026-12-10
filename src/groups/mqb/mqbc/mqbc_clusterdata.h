@@ -35,6 +35,7 @@
 #include <mqbstat_clusterstats.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_requestmanager.h>
 #include <bmqu_atomicstate.h>
@@ -123,11 +124,7 @@ class ClusterData {
     // TYPES
 
     /// Pool of shared pointers to Blobs
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     typedef bdlcc::SharedObjectPool<
         bmqu::AtomicState,

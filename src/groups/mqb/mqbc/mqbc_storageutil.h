@@ -31,6 +31,7 @@
 #include <mqbu_storagekey.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
 #include <bmqp_storagemessageiterator.h>
@@ -165,11 +166,7 @@ struct StorageUtil {
     typedef bsl::shared_ptr<mqbs::FileStore> FileStoreSp;
     typedef bsl::vector<FileStoreSp>         FileStores;
 
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     /// Type of the functor required by `executeForEachPartitions`.  It
     /// represents a function to be executed for each partition in the
