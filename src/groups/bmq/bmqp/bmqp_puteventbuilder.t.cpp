@@ -16,6 +16,7 @@
 #include <bmqp_puteventbuilder.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_compression.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_event.h>
@@ -35,7 +36,6 @@
 #include <bdlb_random.h>
 #include <bdlb_scopeexit.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bsl_algorithm.h>
 #include <bsl_cmath.h>    // for bsl::fabs
@@ -192,13 +192,7 @@ static void test1_breathingTest()
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     const int                k_PROPERTY_VAL_ENCODING = 3;
     const bsl::string        k_PROPERTY_VAL_ID       = "myCoolId";
     const unsigned int       k_CRC32                 = 123;
@@ -234,7 +228,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(k_NUM_PROPERTIES == msgProps.numProperties());
 
         // Create PutEventBuilder
-        bmqp::PutEventBuilder obj(blobSpPool.get(),
+        bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
 
         BMQTST_ASSERT_EQ(obj.crc32c(), 0U);
@@ -286,7 +280,7 @@ static void test1_breathingTest()
                 k_PAYLOAD_BIGGER_LEN,
                 &msgProps,
                 test.d_hasProperties,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator(),
                 obj.compressionAlgorithmType());
 
@@ -315,7 +309,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(rawEvent.isValid());
         BSLS_ASSERT_OPT(rawEvent.isPutEvent());
 
-        bmqp::PutMessageIterator putIter(&bufferFactory,
+        bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                          bmqtst::TestHelperUtil::allocator());
         rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -446,7 +440,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(k_NUM_PROPERTIES == msgProps.numProperties());
 
         // Create PutEventBuilder
-        bmqp::PutEventBuilder obj(blobSpPool.get(),
+        bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
 
         BMQTST_ASSERT_EQ(obj.crc32c(), 0U);
@@ -497,7 +491,7 @@ static void test1_breathingTest()
                 k_PAYLOAD_BIGGER_LEN,
                 &msgProps,
                 test.d_hasProperties,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator(),
                 obj.compressionAlgorithmType());
 
@@ -527,7 +521,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(rawEvent.isValid());
         BSLS_ASSERT_OPT(rawEvent.isPutEvent());
 
-        bmqp::PutMessageIterator putIter(&bufferFactory,
+        bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                          bmqtst::TestHelperUtil::allocator());
         rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -665,7 +659,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(k_NUM_PROPERTIES == msgProps.numProperties());
 
         // Create PutEventBuilder
-        bmqp::PutEventBuilder obj(blobSpPool.get(),
+        bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
 
         BMQTST_ASSERT_EQ(obj.crc32c(), 0U);
@@ -723,7 +717,7 @@ static void test1_breathingTest()
                 k_PAYLOAD_BIGGER_LEN,
                 &msgProps,
                 test.d_hasProperties,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator(),
                 obj.compressionAlgorithmType());
 
@@ -754,7 +748,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(rawEvent.isValid());
         BSLS_ASSERT_OPT(rawEvent.isPutEvent());
 
-        bmqp::PutMessageIterator putIter(&bufferFactory,
+        bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                          bmqtst::TestHelperUtil::allocator());
         rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -899,7 +893,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(k_NUM_PROPERTIES == msgProps.numProperties());
 
         // Create PutEventBuilder
-        bmqp::PutEventBuilder obj(blobSpPool.get(),
+        bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
 
         BMQTST_ASSERT_EQ(obj.crc32c(), 0U);
@@ -957,7 +951,7 @@ static void test1_breathingTest()
                 k_PAYLOAD_LEN,
                 &msgProps,
                 test.d_hasProperties,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator(),
                 bmqt::CompressionAlgorithmType::e_NONE);
 
@@ -985,7 +979,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(rawEvent.isValid());
         BSLS_ASSERT_OPT(rawEvent.isPutEvent());
 
-        bmqp::PutMessageIterator putIter(&bufferFactory,
+        bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                          bmqtst::TestHelperUtil::allocator());
         rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -1120,7 +1114,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(k_NUM_PROPERTIES == msgProps.numProperties());
 
         // Create PutEventBuilder
-        bmqp::PutEventBuilder obj(blobSpPool.get(),
+        bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
 
         BMQTST_ASSERT_EQ(obj.crc32c(), 0U);
@@ -1172,7 +1166,7 @@ static void test1_breathingTest()
                 k_PAYLOAD_BIGGER_LEN,
                 &msgProps,
                 test.d_hasProperties,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator(),
                 bmqt::CompressionAlgorithmType::e_NONE);
 
@@ -1201,7 +1195,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(rawEvent.isValid());
         BSLS_ASSERT_OPT(rawEvent.isPutEvent());
 
-        bmqp::PutMessageIterator putIter(&bufferFactory,
+        bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                          bmqtst::TestHelperUtil::allocator());
         rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -1324,7 +1318,7 @@ static void test1_breathingTest()
         PVV("DO NOT USE COMPRESSION FOR RELAYED PUT MESSAGES");
 
         // Create PutEventBuilder
-        bmqp::PutEventBuilder obj(blobSpPool.get(),
+        bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ(obj.crc32c(), 0U);
         bmqu::MemOutStream error(bmqtst::TestHelperUtil::allocator());
@@ -1333,10 +1327,10 @@ static void test1_breathingTest()
 
         // create payload which has compressed data.
 
-        bdlbb::Blob payload(&bufferFactory,
+        bdlbb::Blob payload(blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
         bmqp::Compression::compress(&payload,
-                                    &bufferFactory,
+                                    blobPool.bufferFactory(),
                                     bmqt::CompressionAlgorithmType::e_ZLIB,
                                     k_PAYLOAD_BIGGER,
                                     k_PAYLOAD_BIGGER_LEN,
@@ -1393,7 +1387,7 @@ static void test1_breathingTest()
         BSLS_ASSERT_OPT(rawEvent.isValid());
         BSLS_ASSERT_OPT(rawEvent.isPutEvent());
 
-        bmqp::PutMessageIterator putIter(&bufferFactory,
+        bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                          bmqtst::TestHelperUtil::allocator());
         rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -1558,14 +1552,8 @@ static void test2_manipulators_one()
     const int k_NUM_DATA = sizeof(k_DATA) / sizeof(*k_DATA);
 
     // Create PutEventBuilder
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder obj(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
 
     // Properties.
@@ -1611,7 +1599,7 @@ static void test2_manipulators_one()
             data.d_payloadLen,
             &msgProps,
             true,  // hasProperties
-            &bufferFactory,
+            blobPool.bufferFactory(),
             bmqtst::TestHelperUtil::allocator(),
             bmqt::CompressionAlgorithmType::e_NONE);
 
@@ -1633,7 +1621,7 @@ static void test2_manipulators_one()
     BSLS_ASSERT_OPT(true == rawEvent.isValid());
     BSLS_ASSERT_OPT(true == rawEvent.isPutEvent());
 
-    bmqp::PutMessageIterator putIter(&bufferFactory,
+    bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPutMessageIterator(&putIter, true);
     BMQTST_ASSERT_EQ(true, putIter.isValid());
@@ -1711,14 +1699,8 @@ static void test3_eventTooBig()
 {
     bmqtst::TestHelper::printTestName("EVENT TOO BIG");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bdlbb::Blob       bigMsgPayload(&bufferFactory,
+    bmqp::BlobPool    blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob       bigMsgPayload(blobPool.bufferFactory(),
                               bmqtst::TestHelperUtil::allocator());
     const int         k_QID = 4321;
     bmqt::MessageGUID guid  = bmqp::MessageGUIDGenerator::testGUID();
@@ -1731,7 +1713,7 @@ static void test3_eventTooBig()
                 bigMsgPayload.length());
 
     // Create PutEventBuilder
-    bmqp::PutEventBuilder obj(blobSpPool.get(),
+    bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
 
     obj.startMessage();
@@ -1762,7 +1744,7 @@ static void test3_eventTooBig()
     BSLS_ASSERT(true == rawEvent.isValid());
     BSLS_ASSERT(true == rawEvent.isPutEvent());
 
-    bmqp::PutMessageIterator putIter(&bufferFactory,
+    bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -1772,7 +1754,7 @@ static void test3_eventTooBig()
     BMQTST_ASSERT_EQ(putIter.header().queueId(), k_QID);
     BMQTST_ASSERT_EQ(putIter.header().messageGUID(), guid);
 
-    bdlbb::Blob payloadBlob(&bufferFactory,
+    bdlbb::Blob payloadBlob(blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(putIter.loadMessagePayload(&payloadBlob), 0);
     BMQTST_ASSERT_EQ(putIter.messagePayloadSize(), k_PAYLOAD_LEN);
@@ -1808,14 +1790,8 @@ static void test4_manipulators_two()
     bmqtst::TestHelper::printTestName("MANIPULATORS - TWO");
 
     // Create PutEventBuilder
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder obj(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>     data(bmqtst::TestHelperUtil::allocator());
     const size_t          k_NUM_MSGS = 1000;
@@ -1825,7 +1801,7 @@ static void test4_manipulators_two()
             dataIdx,
             &obj,
             &data,
-            &bufferFactory,
+            blobPool.bufferFactory(),
             false,
             bmqp::MessageGUIDGenerator::testGUID(),
             bmqtst::TestHelperUtil::allocator());
@@ -1840,7 +1816,7 @@ static void test4_manipulators_two()
     BSLS_ASSERT(true == rawEvent.isValid());
     BSLS_ASSERT(true == rawEvent.isPutEvent());
 
-    bmqp::PutMessageIterator putIter(&bufferFactory,
+    bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPutMessageIterator(&putIter, true);
     BMQTST_ASSERT_EQ(true, putIter.isValid());
@@ -1856,7 +1832,7 @@ static void test4_manipulators_two()
                            D.d_guid,
                            putIter.header().messageGUID());
 
-        bdlbb::Blob payloadBlob(&bufferFactory,
+        bdlbb::Blob payloadBlob(blobPool.bufferFactory(),
                                 bmqtst::TestHelperUtil::allocator());
         BMQTST_ASSERT_EQ_D(dataIndex,
                            0,
@@ -1893,14 +1869,8 @@ static void test5_putEventWithZeroLengthMessage()
     bmqtst::TestHelper::printTestName("PUT EVENT WITH ZERO LEGNTH MESSAGE");
 
     // Create PutEventBuilder
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder obj(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>     data(bmqtst::TestHelperUtil::allocator());
 
@@ -1908,7 +1878,7 @@ static void test5_putEventWithZeroLengthMessage()
         0,
         &obj,
         &data,
-        &bufferFactory,
+        blobPool.bufferFactory(),
         true,
         bmqp::MessageGUIDGenerator::testGUID(),
         bmqtst::TestHelperUtil::allocator());
@@ -1921,7 +1891,7 @@ static void test5_putEventWithZeroLengthMessage()
     BSLS_ASSERT(true == rawEvent.isValid());
     BSLS_ASSERT(true == rawEvent.isPutEvent());
 
-    bmqp::PutMessageIterator putIter(&bufferFactory,
+    bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPutMessageIterator(&putIter, true);
     BMQTST_ASSERT_EQ(true, putIter.isValid());
@@ -1948,13 +1918,7 @@ static void test6_emptyBuilder()
 {
     bmqtst::TestHelper::printTestName("EMPTY BUILDER");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
 
     unsigned char zeroGuidBuf[bmqt::MessageGUID::e_SIZE_BINARY];
     bsl::memset(zeroGuidBuf, 0, bmqt::MessageGUID::e_SIZE_BINARY);
@@ -1968,7 +1932,7 @@ static void test6_emptyBuilder()
 
     const char* k_PAYLOAD = "abcdefghijklmnopqrstuvwxyz";
 
-    bmqp::PutEventBuilder obj(blobSpPool.get(),
+    bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
 
     BMQTST_ASSERT_EQ(obj.unpackedMessageSize(), 0);
@@ -2021,13 +1985,7 @@ static void test7_multiplePackMessage()
 {
     bmqtst::TestHelper::printTestName("TEST MULTIPLE CALLS TO PACK MESSAGE");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     const int                k_PROPERTY_VAL_ENCODING = 3;
     const bsl::string        k_PROPERTY_VAL_ID       = "myCoolId";
     const unsigned int       k_CRC32                 = 123;
@@ -2060,7 +2018,7 @@ static void test7_multiplePackMessage()
     BMQTST_ASSERT_EQ(k_NUM_PROPERTIES, msgProps.numProperties());
 
     // Create PutEventBuilder
-    bmqp::PutEventBuilder obj(blobSpPool.get(),
+    bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
 
     BMQTST_ASSERT_EQ(obj.crc32c(), 0U);
@@ -2087,7 +2045,7 @@ static void test7_multiplePackMessage()
         k_PAYLOAD_BIGGER_LEN,
         &msgProps,
         true,  // has properties
-        &bufferFactory,
+        blobPool.bufferFactory(),
         bmqtst::TestHelperUtil::allocator(),
         obj.compressionAlgorithmType());
 
@@ -2119,7 +2077,7 @@ static void test7_multiplePackMessage()
     BMQTST_ASSERT(rawEvent.isValid());
     BMQTST_ASSERT(rawEvent.isPutEvent());
 
-    bmqp::PutMessageIterator putIter(&bufferFactory,
+    bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -2246,17 +2204,12 @@ static void testN1_decodeFromFile()
 {
     bmqtst::TestHelper::printTestName("DECODE FROM FILE");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bdlbb::Blob outBlob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob    outBlob(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
     bdlbb::Blob payloadBlob(bmqtst::TestHelperUtil::allocator());
     bmqu::MemOutStream       os(bmqtst::TestHelperUtil::allocator());
-    bmqp::PutMessageIterator putIter(&bufferFactory,
+    bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
     bdlb::Guid               guid = bdlb::GuidUtil::generate();
 
@@ -2293,7 +2246,7 @@ static void testN1_decodeFromFile()
         bmqp::PutHeaderFlags::e_MESSAGE_PROPERTIES);
 
     // Create PutEventBuilder
-    bmqp::PutEventBuilder obj(blobSpPool.get(),
+    bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
 
     obj.startMessage();
@@ -2309,7 +2262,7 @@ static void testN1_decodeFromFile()
         k_PAYLOAD_LEN,
         &msgProps,
         true,
-        &bufferFactory,
+        blobPool.bufferFactory(),
         bmqtst::TestHelperUtil::allocator(),
         obj.compressionAlgorithmType());
 
@@ -2432,15 +2385,9 @@ static void test8_compressionRatioAccessor()
         k_PAYLOAD_BIGGER[i] = k_PAYLOAD[i % 26];
     }
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        4096,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(4096, bmqtst::TestHelperUtil::allocator());
 
-    bmqp::PutEventBuilder obj(blobSpPool.get(),
+    bmqp::PutEventBuilder obj(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
 
     const int    k_QID = 9876;

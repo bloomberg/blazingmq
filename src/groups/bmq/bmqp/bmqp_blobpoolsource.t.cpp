@@ -65,7 +65,7 @@ class BlobPoolSourceTester {
     bslmt::Barrier* d_barrier_p;
 
     /// Pool got from `d_source_p`.
-    bmqp::BlobPoolUtil::BlobPoolSp* d_pool_sp_p;
+    bsl::shared_ptr<bmqp::BlobPool>* d_pool_sp_p;
 
   public:
     // CREATORS
@@ -76,10 +76,10 @@ class BlobPoolSourceTester {
     /// @param name      The name of the pool to get.
     /// @param barrier   The barrier to wait on before starting.
     /// @param[out] pool The pool got from the `source`.
-    BlobPoolSourceTester(bmqp::BlobPoolSource*           source,
-                         bsl::string_view                name,
-                         bslmt::Barrier*                 barrier,
-                         bmqp::BlobPoolUtil::BlobPoolSp* pool)
+    BlobPoolSourceTester(bmqp::BlobPoolSource*            source,
+                         bsl::string_view                 name,
+                         bslmt::Barrier*                  barrier,
+                         bsl::shared_ptr<bmqp::BlobPool>* pool)
     : d_source_p(source)
     , d_name(name)
     , d_barrier_p(barrier)
@@ -101,7 +101,7 @@ class BlobPoolSourceTester {
 
         for (int i = 0; i < 1000; ++i) {
             // Challenge multithreaded access to d_source_p
-            bmqp::BlobPoolUtil::BlobPoolSp pool_sp = d_source_p->getBlobPool(
+            bsl::shared_ptr<bmqp::BlobPool> pool_sp = d_source_p->getBlobPool(
                 d_name);
 
             // Should always get the same pool under the same name
@@ -165,8 +165,8 @@ class BlobPoolUser {
     ///        the blobs.
     void operator()() const
     {
-        const bmqp::BlobPoolUtil::BlobPoolSp pool_sp = d_source_p->getBlobPool(
-            d_name);
+        const bsl::shared_ptr<bmqp::BlobPool> pool_sp =
+            d_source_p->getBlobPool(d_name);
 
         d_barrier_p->wait();
 
@@ -255,8 +255,8 @@ static void test1_breathingTest()
     bmqp::BlobPoolSource source(k_BUFFER_SIZE,
                                 bmqtst::TestHelperUtil::allocator());
 
-    const bmqp::BlobPoolUtil::BlobPoolSp poolA = source.getBlobPool("a");
-    const bmqp::BlobPoolUtil::BlobPoolSp poolB = source.getBlobPool("b");
+    const bsl::shared_ptr<bmqp::BlobPool> poolA = source.getBlobPool("a");
+    const bsl::shared_ptr<bmqp::BlobPool> poolB = source.getBlobPool("b");
     BMQTST_ASSERT(poolA);
     BMQTST_ASSERT(poolB);
     BMQTST_ASSERT_NE(poolA, poolB);
@@ -289,7 +289,7 @@ static void test2_multithreaded()
 
     bmqp::BlobPoolSource source(k_BUFFER_SIZE, alloc);
 
-    bsl::vector<bmqp::BlobPoolUtil::BlobPoolSp> pools(k_NUM_THREADS, alloc);
+    bsl::vector<bsl::shared_ptr<bmqp::BlobPool> > pools(k_NUM_THREADS, alloc);
 
     bslmt::Barrier     barrier(k_NUM_THREADS + 1);
     bslmt::ThreadGroup threadGroup(alloc);
@@ -302,7 +302,8 @@ static void test2_multithreaded()
     barrier.wait();
     threadGroup.joinAll();
 
-    const bmqp::BlobPoolUtil::BlobPoolSp expected = source.getBlobPool(k_NAME);
+    const bsl::shared_ptr<bmqp::BlobPool> expected = source.getBlobPool(
+        k_NAME);
     for (size_t i = 0; i < k_NUM_THREADS; ++i) {
         BMQTST_ASSERT_EQ_D(i, pools[i], expected);
     }

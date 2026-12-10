@@ -16,6 +16,7 @@
 #include <bmqp_schemaeventbuilder.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
 #include <bmqscm_version.h>
@@ -27,8 +28,8 @@
 #include <bdlb_guid.h>
 #include <bdlb_guidutil.h>
 #include <bdlb_scopeexit.h>
+#include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bsl_algorithm.h>
 #include <bsl_fstream.h>
@@ -55,13 +56,7 @@ static void test1_breathingTest()
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
     int                            rc;
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
 
     struct Test {
         int                      d_line;
@@ -78,7 +73,7 @@ static void test1_breathingTest()
         const Test& test = k_DATA[idx];
         PVV(test.d_line << ": Testing " << test.d_encodingType << "encoding");
 
-        bmqp::SchemaEventBuilder obj(blobSpPool.get(),
+        bmqp::SchemaEventBuilder obj(blobPool.blobSpPool(),
                                      test.d_encodingType,
                                      bmqtst::TestHelperUtil::allocator());
 
@@ -125,11 +120,11 @@ static void test1_breathingTest()
 /// writing to file, reading from file and decoding it, as described in
 /// the plan in test2_decodeFromFile()'s documentation.
 template <class TYPE>
-void testDecodeFromFileHelper(bmqp::SchemaEventBuilder*       obj,
-                              TYPE*                           decoded,
-                              const TYPE&                     message,
-                              const char*                     typeString,
-                              bdlbb::PooledBlobBufferFactory* bufferFactory)
+void testDecodeFromFileHelper(bmqp::SchemaEventBuilder* obj,
+                              TYPE*                     decoded,
+                              const TYPE&               message,
+                              const char*               typeString,
+                              bdlbb::BlobBufferFactory* bufferFactory)
 {
     BSLS_ASSERT(decoded != 0);
     BSLS_ASSERT(typeString != 0);
@@ -285,13 +280,7 @@ static void testN1_decodeFromFile()
     bmqtst::TestHelper::printTestName("DECODE FROM FILE");
 
     const int                      k_SIZE = 512;
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        k_SIZE,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(k_SIZE, bmqtst::TestHelperUtil::allocator());
 
     struct Test {
         int                      d_line;
@@ -308,7 +297,7 @@ static void testN1_decodeFromFile()
         const Test& test = k_DATA[idx];
         PVV(test.d_line << ": Testing " << test.d_encodingType << " encoding");
 
-        bmqp::SchemaEventBuilder obj(blobSpPool.get(),
+        bmqp::SchemaEventBuilder obj(blobPool.blobSpPool(),
                                      test.d_encodingType,
                                      bmqtst::TestHelperUtil::allocator());
 
@@ -326,7 +315,7 @@ static void testN1_decodeFromFile()
                                      &decoded,
                                      message,
                                      "status",
-                                     &bufferFactory);
+                                     blobPool.bufferFactory());
 
             BMQTST_ASSERT(decoded.choice().isStatusValue());
             BMQTST_ASSERT_EQ(decoded.choice().status().code(), status.code());
@@ -361,7 +350,7 @@ static void testN1_decodeFromFile()
                                      &decoded,
                                      message,
                                      "nego_client_client_identity",
-                                     &bufferFactory);
+                                     blobPool.bufferFactory());
 
             BMQTST_ASSERT_EQ(decoded.isClientIdentityValue(), true);
             BMQTST_ASSERT_EQ(decoded.isBrokerResponseValue(), false);
@@ -412,7 +401,7 @@ static void testN1_decodeFromFile()
                                      &decoded,
                                      message,
                                      "nego_client_client_identity_guids",
-                                     &bufferFactory);
+                                     blobPool.bufferFactory());
 
             BMQTST_ASSERT_EQ(decoded.isClientIdentityValue(), true);
             BMQTST_ASSERT_EQ(decoded.isBrokerResponseValue(), false);
@@ -468,7 +457,7 @@ static void testN1_decodeFromFile()
                                      &decoded,
                                      message,
                                      "nego_client_broker_response",
-                                     &bufferFactory);
+                                     blobPool.bufferFactory());
 
             BMQTST_ASSERT_EQ(decoded.isClientIdentityValue(), false);
             BMQTST_ASSERT_EQ(decoded.isBrokerResponseValue(), true);
@@ -523,7 +512,7 @@ static void testN1_decodeFromFile()
                                      &decoded,
                                      message,
                                      "open_queue",
-                                     &bufferFactory);
+                                     blobPool.bufferFactory());
 
             BMQTST_ASSERT(decoded.choice().isOpenQueueValue());
 
@@ -569,7 +558,7 @@ static void testN1_decodeFromFile()
                                      &decoded,
                                      message,
                                      "open_queue_response",
-                                     &bufferFactory);
+                                     blobPool.bufferFactory());
 
             bmqp_ctrlmsg::OpenQueueResponse& decOpenQueueResponse =
                 decoded.choice().openQueueResponse();

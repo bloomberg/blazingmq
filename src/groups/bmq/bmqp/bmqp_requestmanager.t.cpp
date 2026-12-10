@@ -16,6 +16,7 @@
 #include <bmqp_requestmanager.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
 #include <bmqp_messageproperties.h>
@@ -30,7 +31,6 @@
 
 // BDE
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdld_datum.h>
 #include <bsl_queue.h>
 #include <bsl_string.h>
@@ -113,12 +113,9 @@ struct TestClock {
     bsls::TimeInterval realtimeClock() { return d_timeSource.now(); }
 };
 
-/// Buffer factory provided to the various builders
 class TestContext {
-    bdlbb::PooledBlobBufferFactory d_blobBufferFactory;
-
-    /// Blob pool used to provide blobs to event builders.
-    bmqp::BlobPoolUtil::BlobSpPoolSp d_blobSpPool_sp;
+    /// Pool of blobs and blob buffers provided to the various builders.
+    bmqp::BlobPool d_blobPool;
 
     TestClock d_testClock;
     // Pointer to struct to initialize system time
@@ -157,9 +154,6 @@ class TestContext {
 
     /// Return reference to the mocked network channel object.
     bmqio::TestChannel& channel();
-
-    /// Return reference to the buffer factory
-    bdlbb::PooledBlobBufferFactory& factory();
 
     /// Return reference to the RequestManager object.
     ReqManagerType& manager();
@@ -209,14 +203,12 @@ class TestContext {
 };
 
 TestContext::TestContext(bool lateResponseMode, bslma::Allocator* allocator)
-: d_blobBufferFactory(1024, allocator)
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(&d_blobBufferFactory, allocator))
+: d_blobPool(1024, allocator)
 , d_testClock(allocator)
 , d_scheduler(d_testClock.d_scheduler)
 , d_testChannel(allocator)
 , d_requestManager(bmqp::EventType::e_CONTROL,
-                   d_blobSpPool_sp.get(),
+                   d_blobPool.blobSpPool(),
                    &d_scheduler,
                    lateResponseMode,
                    allocator)
@@ -249,11 +241,6 @@ bslma::Allocator* TestContext::allocator() const
 bmqio::TestChannel& TestContext::channel()
 {
     return d_testChannel;
-}
-
-bdlbb::PooledBlobBufferFactory& TestContext::factory()
-{
-    return d_blobBufferFactory;
 }
 
 ReqManagerType& TestContext::manager()
@@ -427,13 +414,7 @@ static void test1_creatorsTest()
 {
     bmqtst::TestHelper::printTestName("CREATORS TEST");
 
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        4096,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(4096, bmqtst::TestHelperUtil::allocator());
 
     {
         // Wrong clock type
@@ -442,7 +423,7 @@ static void test1_creatorsTest()
 
         BMQTST_ASSERT_SAFE_FAIL(
             ReqManagerType(bmqp::EventType::e_CONTROL,
-                           blobSpPool.get(),
+                           blobPool.blobSpPool(),
                            &scheduler,
                            false,  // late response mode is off
                            bmqtst::TestHelperUtil::allocator()));
@@ -455,14 +436,14 @@ static void test1_creatorsTest()
 
         BMQTST_ASSERT_PASS(
             ReqManagerType(bmqp::EventType::e_CONTROL,
-                           blobSpPool.get(),
+                           blobPool.blobSpPool(),
                            &scheduler,
                            false,  // late response mode is off
                            bmqtst::TestHelperUtil::allocator()));
 
         BMQTST_ASSERT_PASS(
             ReqManagerType(bmqp::EventType::e_CONTROL,
-                           blobSpPool.get(),
+                           blobPool.blobSpPool(),
                            &scheduler,
                            false,  // late response mode is off
                            bmqex::SystemExecutor(),
@@ -470,7 +451,7 @@ static void test1_creatorsTest()
 
         BMQTST_ASSERT_PASS(
             ReqManagerType(bmqp::EventType::e_CONTROL,
-                           blobSpPool.get(),
+                           blobPool.blobSpPool(),
                            &scheduler,
                            false,  // late response mode is off
                            bmqex::SystemExecutor(),

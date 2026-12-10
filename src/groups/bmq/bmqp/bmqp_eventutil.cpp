@@ -53,7 +53,7 @@ BSLMF_ASSERT(Protocol::SubQueueIdsArrayOld::static_size >= 1);
 class Flattener {
   private:
     // PRIVATE TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     enum RcEnum {
         // Value for the various RC error categories

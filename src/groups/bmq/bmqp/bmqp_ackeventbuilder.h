@@ -58,7 +58,7 @@
 //..
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_protocol.h>
 #include <bmqt_messageguid.h>
 #include <bmqt_resultcode.h>
@@ -85,7 +85,7 @@ namespace bmqp {
 class AckEventBuilder BSLS_CPP11_FINAL {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType                          BlobSpPool;
     typedef bsl::function<bsl::shared_ptr<bdlbb::Blob>(void)> BlobSpCreator;
 
   private:

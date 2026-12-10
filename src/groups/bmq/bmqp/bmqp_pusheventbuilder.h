@@ -57,7 +57,7 @@
 //..
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_optionutil.h>
 #include <bmqp_protocol.h>
 #include <bmqp_protocolutil.h>
@@ -88,7 +88,7 @@ namespace bmqp {
 class PushEventBuilder {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType                          BlobSpPool;
     typedef bsl::function<bsl::shared_ptr<bdlbb::Blob>(void)> BlobSpCreator;
 
   private:

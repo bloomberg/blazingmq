@@ -56,7 +56,7 @@ BlobPoolSource::~BlobPoolSource()
     }
 }
 
-BlobPoolUtil::BlobPoolSp BlobPoolSource::getBlobPool(bsl::string_view name)
+bsl::shared_ptr<BlobPool> BlobPoolSource::getBlobPool(bsl::string_view name)
 {
     const bsl::string key(name, d_allocators.baseAllocator());
 
@@ -67,7 +67,7 @@ BlobPoolUtil::BlobPoolSp BlobPoolSource::getBlobPool(bsl::string_view name)
         return it->second;  // RETURN
     }
 
-    BlobPoolUtil::BlobPoolSp blobPool = bsl::allocate_shared<BlobPool>(
+    bsl::shared_ptr<BlobPool> blobPool = bsl::allocate_shared<BlobPool>(
         d_allocators.get(key),
         static_cast<int>(d_bufferSize),
         bsls::BlockGrowth::BSLS_CONSTANT);

@@ -64,7 +64,7 @@
 //..
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_protocol.h>
 #include <bmqp_protocolutil.h>
 #include <bmqu_memoutstream.h>
@@ -94,7 +94,7 @@ namespace bmqp {
 class SchemaEventBuilder {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // CLASS-SCOPE CATEGORY

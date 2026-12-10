@@ -17,6 +17,7 @@
 
 // BMQ
 #include <bmqp_ackmessageiterator.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_confirmmessageiterator.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_protocol.h>
@@ -474,13 +475,7 @@ static void test4_eventLoading()
     // formatter.
 
     int                            rc;
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
 
     struct Test {
         int                      d_line;
@@ -497,7 +492,7 @@ static void test4_eventLoading()
         const Test& test = k_DATA[idx];
         PVV(test.d_line << ": Testing " << test.d_encodingType << "encoding");
 
-        bmqp::SchemaEventBuilder obj(blobSpPool.get(),
+        bmqp::SchemaEventBuilder obj(blobPool.blobSpPool(),
                                      test.d_encodingType,
                                      bmqtst::TestHelperUtil::allocator());
 
@@ -544,7 +539,7 @@ static void test4_eventLoading()
     }
 
     {
-        bmqp::SchemaEventBuilder obj(blobSpPool.get(),
+        bmqp::SchemaEventBuilder obj(blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      bmqtst::TestHelperUtil::allocator());
         BSLS_ASSERT_OPT(obj.blob()->length() == 0);

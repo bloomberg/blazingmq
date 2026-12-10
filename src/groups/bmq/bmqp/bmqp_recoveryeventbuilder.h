@@ -61,7 +61,7 @@
 //
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_protocol.h>
 #include <bmqt_resultcode.h>
 
@@ -85,7 +85,7 @@ namespace bmqp {
 class RecoveryEventBuilder BSLS_CPP11_FINAL {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // DATA

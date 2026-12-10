@@ -317,7 +317,7 @@
 
 // BMQ
 
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_protocol.h>
 #include <bmqp_schemaeventbuilder.h>
 #include <bmqt_resultcode.h>
@@ -371,7 +371,7 @@ class RequestManagerRequest;
 class RequestManager {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     /// Signature of a method to send a request, represented by the
     /// specified `blob`.  Return 0 on success, and a non-zero value

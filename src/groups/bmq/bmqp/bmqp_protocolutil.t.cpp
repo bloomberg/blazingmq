@@ -18,6 +18,7 @@
 #include <bmqu_memoutstream.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
@@ -622,19 +623,14 @@ static void test10_parseMessageProperties()
 {
     bmqtst::TestHelper::printTestName("TEST PARSING");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::MessageProperties in(bmqtst::TestHelperUtil::allocator());
     encode(&in);
     const int             queueId = 4;
-    bmqp::PutEventBuilder peb(blobSpPool.get(),
+    bmqp::PutEventBuilder peb(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
-    bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob           payload(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
 
     populateBlob(&payload, 2 * bmqp::Protocol::k_COMPRESSION_MIN_APPDATA_SIZE);
 
@@ -648,7 +644,7 @@ static void test10_parseMessageProperties()
 
     BMQTST_ASSERT_EQ(bmqt::EventBuilderResult::e_SUCCESS, builderResult);
 
-    bmqp::PutMessageIterator putIt(&bufferFactory,
+    bmqp::PutMessageIterator putIt(blobPool.bufferFactory(),
                                    bmqtst::TestHelperUtil::allocator(),
                                    true);
     bmqp::Event              rawEvent(peb.blob().get(),
@@ -659,14 +655,15 @@ static void test10_parseMessageProperties()
 
     BMQTST_ASSERT_EQ(1, putIt.next());
 
-    bdlbb::Blob payloadIn(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob payloadIn(blobPool.bufferFactory(),
+                          bmqtst::TestHelperUtil::allocator());
 
     putIt.loadApplicationData(&payloadIn);
 
-    bdlbb::Blob msgPropertiesBlob(&bufferFactory,
+    bdlbb::Blob msgPropertiesBlob(blobPool.bufferFactory(),
                                   bmqtst::TestHelperUtil::allocator());
     int         messagePropertiesSize = 0;
-    bdlbb::Blob payloadOut(&bufferFactory,
+    bdlbb::Blob payloadOut(blobPool.bufferFactory(),
                            bmqtst::TestHelperUtil::allocator());
     int         rc = bmqp::ProtocolUtil::parse(&msgPropertiesBlob,
                                        &messagePropertiesSize,
@@ -678,7 +675,7 @@ static void test10_parseMessageProperties()
                                        true,  // MPs
                                        true,  // new style
                                        peb.compressionAlgorithmType(),
-                                       &bufferFactory,
+                                       blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(0, rc);
     bmqp::MessageProperties out(bmqtst::TestHelperUtil::allocator());

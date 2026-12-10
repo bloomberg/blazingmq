@@ -61,7 +61,7 @@
 //
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_protocol.h>
 #include <bmqt_messageguid.h>
 #include <bmqt_resultcode.h>
@@ -91,7 +91,7 @@ namespace bmqp {
 class StorageEventBuilder BSLS_CPP11_FINAL {
   public:
     /// Pool of shared pointers to Blobs
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // DATA
