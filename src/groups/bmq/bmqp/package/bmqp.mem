@@ -38,3 +38,4 @@ bmqp_schemagenerator
 bmqp_schemalearner
 bmqp_storageeventbuilder
 bmqp_storagemessageiterator
+bmqp_variablesizemessageiterator
