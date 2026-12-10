@@ -27,10 +27,10 @@
 // BMQ
 #include <bmqma_countingallocatorstore.h>
 #include <bmqp_blobpool.h>
-#include <bmqp_blobpoolutil.h>
 
 // BDE
 #include <bsl_cstddef.h>
+#include <bsl_memory.h>
 #include <bsl_string.h>
 #include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
@@ -57,7 +57,7 @@ namespace bmqp {
 class BlobPoolSource {
   private:
     // PRIVATE TYPES
-    typedef bsl::unordered_map<bsl::string, BlobPoolUtil::BlobPoolSp>
+    typedef bsl::unordered_map<bsl::string, bsl::shared_ptr<BlobPool> >
         BlobPoolMap;
 
     // DATA
@@ -107,7 +107,7 @@ class BlobPoolSource {
     ///         object.
     ///
     /// THREAD: This method is thread-safe.
-    BlobPoolUtil::BlobPoolSp getBlobPool(bsl::string_view name);
+    bsl::shared_ptr<BlobPool> getBlobPool(bsl::string_view name);
 };
 
 }  // close package namespace

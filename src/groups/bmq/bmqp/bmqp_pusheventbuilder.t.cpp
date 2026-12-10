@@ -16,6 +16,7 @@
 #include <bmqp_pusheventbuilder.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_event.h>
 #include <bmqp_messageproperties.h>
 #include <bmqp_pushmessageiterator.h>
@@ -34,6 +35,7 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlbb_simpleblobbufferfactory.h>
 #include <bdlf_bind.h>
+#include <bdlf_placeholder.h>
 #include <bdlmt_threadpool.h>
 #include <bsl_cstdlib.h>
 #include <bsl_cstring.h>  // for bsl::strlen
@@ -218,6 +220,15 @@ bool isDefaultSubscription(
             bmqp::Protocol::k_DEFAULT_SUBSCRIPTION_ID);
 }
 
+/// @brief Create a blob at the `arena` address, using `bufferFactory` and
+///        `allocator`.
+static void createBlob(bdlbb::BlobBufferFactory* bufferFactory,
+                       void*                     arena,
+                       bslma::Allocator*         allocator)
+{
+    new (arena) bdlbb::Blob(bufferFactory, allocator);
+}
+
 /// @brief Build push events after all threads are ready.
 ///
 /// @param blobSpPool    Pool of blobs shared between the threads.
@@ -226,12 +237,12 @@ bool isDefaultSubscription(
 /// @param numMsgs       Number of messages packed in each event.
 /// @param startBarrier  Barrier to wait on before building.
 /// @param doneLatch     Latch to arrive at when done.
-static void buildPushEvents(bmqp::BlobPoolUtil::BlobSpPool* blobSpPool,
-                            bdlbb::BlobBufferFactory*       bufferFactory,
-                            int                             numEvents,
-                            int                             numMsgs,
-                            bslmt::Barrier*                 startBarrier,
-                            bslmt::Latch*                   doneLatch)
+static void buildPushEvents(bmqp::BlobPool::PoolType* blobSpPool,
+                            bdlbb::BlobBufferFactory* bufferFactory,
+                            int                       numEvents,
+                            int                       numMsgs,
+                            bslmt::Barrier*           startBarrier,
+                            bslmt::Latch*             doneLatch)
 {
     BSLS_ASSERT_OPT(blobSpPool);
     BSLS_ASSERT_OPT(bufferFactory);
@@ -283,9 +294,7 @@ static void runPushEventBenchmark(bmqtst::Table* table,
 
     bslma::Allocator* alloc = &bslma::NewDeleteAllocator::singleton();
 
-    bdlbb::PooledBlobBufferFactory   bufferFactory(4096, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(&bufferFactory, alloc));
+    bmqp::BlobPool blobPool(4096, alloc);
 
     bdlmt::ThreadPool threadPool(bslmt::ThreadAttributes(),
                                  numThreads,
@@ -305,8 +314,8 @@ static void runPushEventBenchmark(bmqtst::Table* table,
         threadPool.enqueueJob(
             bdlf::BindUtil::bindS(bmqtst::TestHelperUtil::allocator(),
                                   &buildPushEvents,
-                                  blobSpPool.get(),
-                                  &bufferFactory,
+                                  blobPool.blobSpPool(),
+                                  blobPool.bufferFactory(),
                                   eventsPerThread,
                                   numMsgs,
                                   &startBarrier,
@@ -362,13 +371,7 @@ static void test1_breathingTest()
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
         bmqtst::TestHelperUtil::allocator());
 
@@ -381,14 +384,15 @@ static void test1_breathingTest()
     // Use a value for 'numSubQueueInfos' which extends beyond 'static' part of
     // the 'SubQueueInfosArray'.
 
-    bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob payload(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
     bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
 
     BMQTST_ASSERT_EQ(static_cast<unsigned int>(payload.length()),
                      bsl::strlen(buffer));
 
     // Create PushEventBuilder
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(sizeof(bmqp::EventHeader),
                      static_cast<size_t>(peb.eventSize()));
@@ -427,7 +431,7 @@ static void test1_breathingTest()
     BSLS_ASSERT_SAFE(true == rawEvent.isValid());
     BSLS_ASSERT_SAFE(true == rawEvent.isPushEvent());
 
-    bmqp::PushMessageIterator pushIter(&bufferFactory,
+    bmqp::PushMessageIterator pushIter(blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPushMessageIterator(&pushIter, true);
 
@@ -490,13 +494,7 @@ static void test2_buildEventBackwardsCompatibility()
 {
     bmqtst::TestHelper::printTestName("BACKWARDS COMPATIBILITY");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
         bmqtst::TestHelperUtil::allocator());
 
@@ -509,14 +507,15 @@ static void test2_buildEventBackwardsCompatibility()
     // Use a value for 'numSubQueueInfos' which extends beyond 'static' part of
     // the 'SubQueueInfosArray'.
 
-    bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob payload(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
     bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
 
     BMQTST_ASSERT_EQ(static_cast<unsigned int>(payload.length()),
                      bsl::strlen(buffer));
 
     // Create PushEventBuilder
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(sizeof(bmqp::EventHeader),
                      static_cast<size_t>(peb.eventSize()));
@@ -555,7 +554,7 @@ static void test2_buildEventBackwardsCompatibility()
     BSLS_ASSERT_SAFE(true == rawEvent.isValid());
     BSLS_ASSERT_SAFE(true == rawEvent.isPushEvent());
 
-    bmqp::PushMessageIterator pushIter(&bufferFactory,
+    bmqp::PushMessageIterator pushIter(blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPushMessageIterator(&pushIter, true);
 
@@ -619,13 +618,7 @@ static void test3_buildEventWithPackedOption()
 {
     bmqtst::TestHelper::printTestName("PACKED OPTION");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
         bmqtst::TestHelperUtil::allocator());
 
@@ -634,14 +627,15 @@ static void test3_buildEventWithPackedOption()
     const char*             buffer = "abcdefghijklmnopqrstuvwxyz";
     const int               flags  = 0;
 
-    bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob payload(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
     bdlbb::BlobUtil::append(&payload, buffer, bsl::strlen(buffer));
 
     BMQTST_ASSERT_EQ(static_cast<unsigned int>(payload.length()),
                      bsl::strlen(buffer));
 
     // Create PushEventBuilder
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(sizeof(bmqp::EventHeader),
                      static_cast<size_t>(peb.eventSize()));
@@ -683,7 +677,7 @@ static void test3_buildEventWithPackedOption()
     BSLS_ASSERT_SAFE(true == rawEvent.isValid());
     BSLS_ASSERT_SAFE(true == rawEvent.isPushEvent());
 
-    bmqp::PushMessageIterator pushIter(&bufferFactory,
+    bmqp::PushMessageIterator pushIter(blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPushMessageIterator(&pushIter, true);
 
@@ -735,14 +729,8 @@ static void test4_buildEventWithMultipleMessages()
     bmqtst::TestHelper::printTestName("BUILD EVENT WITH MULTIPLE MESSAGES");
 
     // Create PushEventBuilder
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::BlobPool         blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
 
     bsl::vector<Data> data(bmqtst::TestHelperUtil::allocator());
@@ -754,7 +742,7 @@ static void test4_buildEventWithMultipleMessages()
             dataIdx,
             &peb,
             &data,
-            &bufferFactory,
+            blobPool.bufferFactory(),
             bmqtst::TestHelperUtil::allocator());
 
         BMQTST_ASSERT_EQ_D(dataIdx, rc, bmqt::EventBuilderResult::e_SUCCESS);
@@ -767,7 +755,7 @@ static void test4_buildEventWithMultipleMessages()
     BSLS_ASSERT_SAFE(true == rawEvent.isValid());
     BSLS_ASSERT_SAFE(true == rawEvent.isPushEvent());
 
-    bmqp::PushMessageIterator pushIter(&bufferFactory,
+    bmqp::PushMessageIterator pushIter(blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPushMessageIterator(&pushIter, true);
     BMQTST_ASSERT_EQ(true, pushIter.isValid());
@@ -845,15 +833,9 @@ static void test5_buildEventWithPayloadTooBig()
 {
     bmqtst::TestHelper::printTestName("PAYLOAD TOO BIG");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     const bmqt::MessageGUID            guid;
-    bdlbb::Blob                        bigMsgPayload(&bufferFactory,
+    bdlbb::Blob                        bigMsgPayload(blobPool.bufferFactory(),
                               bmqtst::TestHelperUtil::allocator());
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
         bmqtst::TestHelperUtil::allocator());
@@ -872,7 +854,7 @@ static void test5_buildEventWithPayloadTooBig()
                      bigMsgPayload.length());
 
     // Create PutEventBuilder
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(sizeof(bmqp::EventHeader),
                      static_cast<size_t>(peb.eventSize()));
@@ -911,7 +893,7 @@ static void test5_buildEventWithPayloadTooBig()
 
     // Now append a "regular"-sized message and make sure event builder
     // behaves as expected
-    bdlbb::Blob regularPayload(&bufferFactory,
+    bdlbb::Blob regularPayload(blobPool.bufferFactory(),
                                bmqtst::TestHelperUtil::allocator());
     const char* regularBuffer = "abcedefghijklmnopqrstuv";
 
@@ -938,7 +920,7 @@ static void test5_buildEventWithPayloadTooBig()
     BSLS_ASSERT_SAFE(true == rawEvent.isValid());
     BSLS_ASSERT_SAFE(true == rawEvent.isPushEvent());
 
-    bmqp::PushMessageIterator pushIter(&bufferFactory,
+    bmqp::PushMessageIterator pushIter(blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPushMessageIterator(&pushIter, true);
     BMQTST_ASSERT_EQ(true, pushIter.isValid());
@@ -969,19 +951,13 @@ static void test6_buildEventWithImplicitPayload()
 // Implicit payload test
 // --------------------------------------------------------------------
 {
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     const bmqt::MessageGUID guid;
     const int               queueId = 4321;
     const int               flags = bmqp::PushHeaderFlags::e_IMPLICIT_PAYLOAD;
 
     // Create PutEventBuilder
-    bmqp::PushEventBuilder         peb(blobSpPool.get(),
+    bmqp::PushEventBuilder         peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
     bmqt::EventBuilderResult::Enum rc = peb.packMessage(
         queueId,
@@ -1006,7 +982,7 @@ static void test6_buildEventWithImplicitPayload()
     BSLS_ASSERT_SAFE(true == rawEvent.isValid());
     BSLS_ASSERT_SAFE(true == rawEvent.isPushEvent());
 
-    bmqp::PushMessageIterator pushIter(&bufferFactory,
+    bmqp::PushMessageIterator pushIter(blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPushMessageIterator(&pushIter, true);
     BMQTST_ASSERT_EQ(true, pushIter.isValid());
@@ -1055,13 +1031,7 @@ static void test7_buildEventOptionTooBig()
 {
     bmqtst::TestHelper::printTestName("OPTION TOO BIG TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     int                                numSubQueueInfos;
     int                                optionSize;
     bmqp::Protocol::SubQueueInfosArray subQueueInfos(
@@ -1082,7 +1052,7 @@ static void test7_buildEventOptionTooBig()
     generateSubQueueInfos(&subQueueInfos, numSubQueueInfos);
 
     // Create PutEventBuilder
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
 
     // Add option larger than maximum allowed
@@ -1123,7 +1093,7 @@ static void test7_buildEventOptionTooBig()
 
     // Now append a valid-sized message and make sure event builder behaves as
     // expected
-    bdlbb::Blob             regularPayload(&bufferFactory,
+    bdlbb::Blob             regularPayload(blobPool.bufferFactory(),
                                bmqtst::TestHelperUtil::allocator());
     const char*             regularBuffer = "abcedefghijklmnopqrstuv";
     const int               queueId       = 1399;
@@ -1159,7 +1129,7 @@ static void test7_buildEventOptionTooBig()
     BSLS_ASSERT_SAFE(true == rawEvent.isValid());
     BSLS_ASSERT_SAFE(true == rawEvent.isPushEvent());
 
-    bmqp::PushMessageIterator pushIter(&bufferFactory,
+    bmqp::PushMessageIterator pushIter(blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPushMessageIterator(&pushIter, true);
     BMQTST_ASSERT_EQ(true, pushIter.isValid());
@@ -1217,15 +1187,9 @@ static void test8_buildEventTooBig()
 {
     bmqtst::TestHelper::printTestName("EVENT TOO BIG");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     const bmqt::MessageGUID guid;
-    bdlbb::Blob             validPayload1(&bufferFactory,
+    bdlbb::Blob             validPayload1(blobPool.bufferFactory(),
                               bmqtst::TestHelperUtil::allocator());
     const int               queueId  = 4321;
     int                     validLen = 0;
@@ -1240,7 +1204,7 @@ static void test8_buildEventTooBig()
     bdlbb::BlobUtil::append(&validPayload1, s.c_str(), validLen);
 
     // Create PutEventBuilder
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
 
     // Add message with valid payload size
@@ -1258,7 +1222,7 @@ static void test8_buildEventTooBig()
 
     // Add message with valid payload size such that it would make the event
     // have a size that is larger than the enforced maximum.
-    bdlbb::Blob validPayload2(&bufferFactory,
+    bdlbb::Blob validPayload2(blobPool.bufferFactory(),
                               bmqtst::TestHelperUtil::allocator());
     bdlbb::BlobUtil::append(&validPayload2, s.c_str(), validLen);
 
@@ -1309,17 +1273,19 @@ static void test9_buildEventMemoryUsage()
     const int              k_QID         = 5;
     const bsl::string_view k_PAYLOAD     = "abcdefghij";
 
-    bslma::TestAllocator             bufferAllocator("buffers");
-    bdlbb::SimpleBlobBufferFactory   bufferFactory(k_BUFFER_SIZE,
+    bslma::TestAllocator           bufferAllocator("buffers");
+    bdlbb::SimpleBlobBufferFactory bufferFactory(k_BUFFER_SIZE,
                                                  &bufferAllocator);
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool::PoolType       blobSpPool(
+        bdlf::BindUtil::bind(&createBlob,
+                             &bufferFactory,
+                             bdlf::PlaceHolders::_1,   // arena
+                             bdlf::PlaceHolders::_2),  // allocator
+        bmqtst::TestHelperUtil::allocator());
 
     bsl::shared_ptr<bdlbb::Blob> event;
     {
-        bmqp::PushEventBuilder peb(blobSpPool.get(),
+        bmqp::PushEventBuilder peb(&blobSpPool,
                                    bmqtst::TestHelperUtil::allocator());
 
         bdlbb::Blob payload(&bufferFactory,
@@ -1406,18 +1372,13 @@ static void testN1_decodeFromFile()
     const int   k_QID             = 9876;
     const int   k_SIZE            = 128;
     char        buf[k_SIZE]       = {0};
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bdlbb::Blob outBlob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    bdlbb::Blob payloadBlob(&bufferFactory,
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob    outBlob(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob    payloadBlob(blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
     bmqu::MemOutStream        os(bmqtst::TestHelperUtil::allocator());
-    bmqp::PushMessageIterator pushIter(&bufferFactory,
+    bmqp::PushMessageIterator pushIter(blobPool.bufferFactory(),
                                        bmqtst::TestHelperUtil::allocator());
     bmqt::MessageGUID         messageGUID;
     bdlb::Guid                guid;
@@ -1426,7 +1387,7 @@ static void testN1_decodeFromFile()
     bdlbb::BlobUtil::append(&payloadBlob, k_PAYLOAD, k_PAYLOAD_LEN);
 
     // Create PutEventBuilder
-    bmqp::PushEventBuilder obj(blobSpPool.get(),
+    bmqp::PushEventBuilder obj(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
 
     // Pack one msg

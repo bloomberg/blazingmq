@@ -16,6 +16,7 @@
 #include <bmqp_eventutil.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_event.h>
 #include <bmqp_messageproperties.h>
 #include <bmqp_protocol.h>
@@ -28,7 +29,6 @@
 // BDE
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_cstdlib.h>
 #include <bsl_ctime.h>
 #include <bsl_vector.h>
@@ -248,15 +248,9 @@ static void test1_breathingTest()
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool         blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::PushEventBuilder pushEventBuilder(
-        blobSpPool.get(),
+        blobPool.blobSpPool(),
         bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data> data(bmqtst::TestHelperUtil::allocator());
     int               payloadLength    = 0;
@@ -270,7 +264,7 @@ static void test1_breathingTest()
     appendDatum(&data,
                 numSubQueueInfos,
                 payloadLength,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator());
 
     // Msg2
@@ -279,7 +273,7 @@ static void test1_breathingTest()
     appendDatum(&data,
                 numSubQueueInfos,
                 payloadLength,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator());
 
     // Msg3
@@ -288,7 +282,7 @@ static void test1_breathingTest()
     appendDatum(&data,
                 numSubQueueInfos,
                 payloadLength,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator());
 
     // Msg4
@@ -297,7 +291,7 @@ static void test1_breathingTest()
     appendDatum(&data,
                 numSubQueueInfos,
                 payloadLength,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator());
 
     // Msg5
@@ -306,7 +300,7 @@ static void test1_breathingTest()
     appendDatum(&data,
                 numSubQueueInfos,
                 payloadLength,
-                &bufferFactory,
+                blobPool.bufferFactory(),
                 bmqtst::TestHelperUtil::allocator());
 
     // Create event
@@ -321,8 +315,8 @@ static void test1_breathingTest()
     rc = bmqp::EventUtil::flattenPushEvent(
         &eventInfos,
         event,
-        &bufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         theLearner,
         bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(rc, 0);
@@ -331,7 +325,7 @@ static void test1_breathingTest()
     // 3) Verify that the flattened event has the expected messages.
     bmqp::Event               flattenedEvent(eventInfos[0].d_blob_sp,
                                bmqtst::TestHelperUtil::allocator());
-    bmqp::PushMessageIterator msgIterator(&bufferFactory,
+    bmqp::PushMessageIterator msgIterator(blobPool.bufferFactory(),
                                           bmqtst::TestHelperUtil::allocator());
     flattenedEvent.loadPushMessageIterator(&msgIterator, true);
 
@@ -349,7 +343,7 @@ static void test1_breathingTest()
             rc = msgIterator.next();
             BSLS_ASSERT_OPT(rc == 1);
 
-            bdlbb::Blob payload(&bufferFactory,
+            bdlbb::Blob payload(blobPool.bufferFactory(),
                                 bmqtst::TestHelperUtil::allocator());
             rc = msgIterator.loadMessagePayload(&payload);
             BSLS_ASSERT_OPT(rc == 0);
@@ -380,7 +374,7 @@ static void test1_breathingTest()
             BSLS_ASSERT_OPT(rc == 1);
             BSLS_ASSERT_OPT(msgIterator.hasOptions());
 
-            bdlbb::Blob payload(&bufferFactory,
+            bdlbb::Blob payload(blobPool.bufferFactory(),
                                 bmqtst::TestHelperUtil::allocator());
             rc = msgIterator.loadMessagePayload(&payload);
             BSLS_ASSERT_OPT(rc == 0);
@@ -418,7 +412,8 @@ static void test1_breathingTest()
         //
         // TBD: figure out the right way to "fix" this.
 
-        Data dummy(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+        Data dummy(blobPool.bufferFactory(),
+                   bmqtst::TestHelperUtil::allocator());
         static_cast<void>(
             static_cast<
                 bslmf::NestedTraitDeclaration<Data,
@@ -455,15 +450,9 @@ static void test2_flattenExplodesEvent()
 {
     bmqtst::TestHelper::printTestName("FLATTEN EXPLODES EVENT");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool         blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::PushEventBuilder pushEventBuilder(
-        blobSpPool.get(),
+        blobPool.blobSpPool(),
         bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data> data(bmqtst::TestHelperUtil::allocator());
     int               payloadLength  = 0;
@@ -483,7 +472,7 @@ static void test2_flattenExplodesEvent()
         appendDatum(&data,
                     numSubQueueIds,
                     payloadLength,
-                    &bufferFactory,
+                    blobPool.bufferFactory(),
                     bmqtst::TestHelperUtil::allocator());
         total += data[count].d_payload.length();
         ++count;
@@ -502,8 +491,8 @@ static void test2_flattenExplodesEvent()
     rc = bmqp::EventUtil::flattenPushEvent(
         &eventInfos,
         event,
-        &bufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         theLearner,
         bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(rc, 0);
@@ -511,7 +500,7 @@ static void test2_flattenExplodesEvent()
 
     // 3) Verify that the flattening results in two event blobs, each having
     //    two messages with one SubQueueId each.
-    bmqp::PushMessageIterator msgIterator(&bufferFactory,
+    bmqp::PushMessageIterator msgIterator(blobPool.bufferFactory(),
                                           bmqtst::TestHelperUtil::allocator());
     int                       idx = 0;
 
@@ -531,7 +520,7 @@ static void test2_flattenExplodesEvent()
 
     // Verify payload
     {
-        bdlbb::Blob payload(&bufferFactory,
+        bdlbb::Blob payload(blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
         rc = msgIterator.loadMessagePayload(&payload);
         BSLS_ASSERT_OPT(rc == 0);
@@ -577,7 +566,7 @@ static void test2_flattenExplodesEvent()
 
     // Verify payload
     {
-        bdlbb::Blob payload(&bufferFactory,
+        bdlbb::Blob payload(blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
         rc = msgIterator.loadMessagePayload(&payload);
         BSLS_ASSERT_OPT(rc == 0);
@@ -621,7 +610,7 @@ static void test2_flattenExplodesEvent()
 
     // Verify payload
     {
-        bdlbb::Blob payload(&bufferFactory,
+        bdlbb::Blob payload(blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
         rc = msgIterator.loadMessagePayload(&payload);
         BSLS_ASSERT_OPT(rc == 0);
@@ -692,17 +681,11 @@ static void test3_flattenWithMessageProperties()
 {
     bmqtst::TestHelper::printTestName("FLATTEN WITH MESSAGE PROPERTIES");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::MessageProperties msgProperties(bmqtst::TestHelperUtil::allocator());
     bdlbb::Blob             appData(bmqtst::TestHelperUtil::allocator());
     bmqp::PushEventBuilder  pushEventBuilder(
-        blobSpPool.get(),
+        blobPool.blobSpPool(),
         bmqtst::TestHelperUtil::allocator());
     bmqt::EventBuilderResult::Enum result;
     int                            payloadLength    = 0;
@@ -713,7 +696,7 @@ static void test3_flattenWithMessageProperties()
 
     // 1) Create an event composed of one message having message properties
     //    and two SubQueueIds.
-    Data datum(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    Data datum(blobPool.bufferFactory(), bmqtst::TestHelperUtil::allocator());
 
     bmqp::PushHeaderFlagUtil::setFlag(
         &flags,
@@ -743,7 +726,8 @@ static void test3_flattenWithMessageProperties()
 
     bmqp::MessagePropertiesInfo logic =
         bmqp::MessagePropertiesInfo::makeInvalidSchema();
-    datum.d_properties = msgProperties.streamOut(&bufferFactory, logic);
+    datum.d_properties = msgProperties.streamOut(blobPool.bufferFactory(),
+                                                 logic);
     P(datum.d_properties.length());
 
     // Set and append the payload
@@ -783,8 +767,8 @@ static void test3_flattenWithMessageProperties()
     rc = bmqp::EventUtil::flattenPushEvent(
         &eventInfos,
         event,
-        &bufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         theLearner,
         bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(rc, 0);
@@ -797,7 +781,7 @@ static void test3_flattenWithMessageProperties()
                                bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT(flattenedEvent.isPushEvent());
 
-    bmqp::PushMessageIterator msgIterator(&bufferFactory,
+    bmqp::PushMessageIterator msgIterator(blobPool.bufferFactory(),
                                           bmqtst::TestHelperUtil::allocator());
     flattenedEvent.loadPushMessageIterator(&msgIterator, true);
 
@@ -809,7 +793,7 @@ static void test3_flattenWithMessageProperties()
         BSLS_ASSERT_OPT(msgIterator.hasOptions());
 
         // Verify msgProperties
-        bdlbb::Blob properties(&bufferFactory,
+        bdlbb::Blob properties(blobPool.bufferFactory(),
                                bmqtst::TestHelperUtil::allocator());
         rc = msgIterator.loadMessageProperties(&properties);
         P(msgIterator.messagePropertiesSize());
@@ -819,7 +803,7 @@ static void test3_flattenWithMessageProperties()
                          0);
 
         // Verify msgPayload
-        bdlbb::Blob payload(&bufferFactory,
+        bdlbb::Blob payload(blobPool.bufferFactory(),
                             bmqtst::TestHelperUtil::allocator());
         rc = msgIterator.loadMessagePayload(&payload);
         P(msgIterator.messagePayloadSize());
@@ -828,7 +812,7 @@ static void test3_flattenWithMessageProperties()
                          0);
 
         // Verify applicationData (msgProperties + msgPayload)
-        bdlbb::Blob applicationData(&bufferFactory,
+        bdlbb::Blob applicationData(blobPool.bufferFactory(),
                                     bmqtst::TestHelperUtil::allocator());
         rc = msgIterator.loadApplicationData(&applicationData);
         P(msgIterator.applicationDataSize());

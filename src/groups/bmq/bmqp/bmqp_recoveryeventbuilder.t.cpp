@@ -16,6 +16,7 @@
 #include <bmqp_recoveryeventbuilder.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_event.h>
 #include <bmqp_recoverymessageiterator.h>
 
@@ -23,7 +24,6 @@
 
 // BDE
 #include <bdlbb_blob.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlde_md5.h>
 
 // TEST DRIVER
@@ -115,13 +115,7 @@ static void test1_breathingTest()
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     const char* CHUNK = "abcdefghijklmnopqrstuvwx";
 
     // Note that chunk must be word aligned per RecoveryEventBuilder's
@@ -133,7 +127,7 @@ static void test1_breathingTest()
 
     // Create RecoveryEventBuilder.
 
-    bmqp::RecoveryEventBuilder reb(blobSpPool.get(),
+    bmqp::RecoveryEventBuilder reb(blobPool.blobSpPool(),
                                    bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(sizeof(bmqp::EventHeader),
                      static_cast<size_t>(reb.eventSize()));
@@ -211,14 +205,8 @@ static void test2_multipleMessagesTest()
 {
     bmqtst::TestHelper::printTestName("MULTIPLE MESSAGES TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::RecoveryEventBuilder reb(blobSpPool.get(),
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::RecoveryEventBuilder reb(blobPool.blobSpPool(),
                                    bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>          data(bmqtst::TestHelperUtil::allocator());
     const size_t               NUM_MSGS = 1000;
@@ -299,14 +287,8 @@ static void test3_eventTooBigTest()
 {
     bmqtst::TestHelper::printTestName("EVENT TOO BIG TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::RecoveryEventBuilder reb(blobSpPool.get(),
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::RecoveryEventBuilder reb(blobPool.blobSpPool(),
                                    bmqtst::TestHelperUtil::allocator());
     bsl::string                bigChunk(bmqtst::TestHelperUtil::allocator());
     bigChunk.resize(bmqp::RecoveryHeader::k_MAX_PAYLOAD_SIZE_SOFT + 4, 'a');
@@ -396,14 +378,8 @@ static void test4_emptyPayloadTest()
 {
     bmqtst::TestHelper::printTestName("EMPTY PAYLOAD TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::RecoveryEventBuilder reb(blobSpPool.get(),
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::RecoveryEventBuilder reb(blobPool.blobSpPool(),
                                    bmqtst::TestHelperUtil::allocator());
 
     bsl::shared_ptr<char> chunkBufferSp(

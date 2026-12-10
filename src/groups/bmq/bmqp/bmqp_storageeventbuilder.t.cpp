@@ -16,13 +16,13 @@
 #include <bmqp_storageeventbuilder.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_event.h>
 #include <bmqp_storagemessageiterator.h>
 
 // BDE
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_cstring.h>  // for bsl::strlen
 #include <bsl_iostream.h>
 #include <bsl_limits.h>
@@ -185,13 +185,7 @@ static void test1_breathingTest()
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool     blobPool(1024, bmqtst::TestHelperUtil::allocator());
     const char*        PAYLOAD         = "abcdefghijklmnopqrstuvwx";
     const unsigned int PAYLOAD_LEN     = bsl::strlen(PAYLOAD);  // 24
     const char*        JOURNAL_REC     = "12345678";
@@ -203,7 +197,7 @@ static void test1_breathingTest()
     // Create StorageEventBuilder
     bmqp::StorageEventBuilder seb(1,  // storage protocol version
                                   bmqp::EventType::e_STORAGE,
-                                  blobSpPool.get(),
+                                  blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     BMQTST_ASSERT_EQ(seb.eventSize(),
                      static_cast<int>(sizeof(bmqp::EventHeader)));
@@ -293,17 +287,11 @@ static void test2_storageEventHavingMultipleMessages()
                                       " MESSAGES");
 
     const int                      k_SPV = 2;  // Storage protocol version
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
 
     bmqp::StorageEventBuilder seb(k_SPV,
                                   bmqp::EventType::e_STORAGE,
-                                  blobSpPool.get(),
+                                  blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>         data(bmqtst::TestHelperUtil::allocator());
     const size_t              NUM_MSGS = 1000;
@@ -394,13 +382,7 @@ static void test3_packMessage_payloadTooBig()
 {
     bmqtst::TestHelper::printTestName("PACK MESSAGE - PAYLOAD TOO BIG");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
 
     const int          k_SPV               = 1;  // Storage proto version
     const char*        PAYLOAD             = "abcdefghijklmnopqrstuvwx";
@@ -411,7 +393,7 @@ static void test3_packMessage_payloadTooBig()
 
     bmqp::StorageEventBuilder seb(k_SPV,
                                   bmqp::EventType::e_STORAGE,
-                                  blobSpPool.get(),
+                                  blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bsl::string               bigPayload(bmqtst::TestHelperUtil::allocator());
     bigPayload.resize(bmqp::StorageHeader::k_MAX_PAYLOAD_SIZE_SOFT + 4, 'a');
@@ -534,16 +516,10 @@ static void test4_packMessageRaw()
     // messages packed in event 'A'.
 
     const int                      k_SPV = 2;  // Storage protocol version
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::StorageEventBuilder sebA(k_SPV,
                                    bmqp::EventType::e_STORAGE,
-                                   blobSpPool.get(),
+                                   blobPool.blobSpPool(),
                                    bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>         data(bmqtst::TestHelperUtil::allocator());
     const size_t              NUM_MSGS = 1000;
@@ -572,7 +548,7 @@ static void test4_packMessageRaw()
     // Iterate over event 'A', and create event 'B' using 'packMessageRaw'.
     bmqp::StorageEventBuilder sebB(k_SPV,
                                    bmqp::EventType::e_STORAGE,
-                                   blobSpPool.get(),
+                                   blobPool.blobSpPool(),
                                    bmqtst::TestHelperUtil::allocator());
 
     while (1 == iterA.next() && dataIndex < NUM_MSGS) {
@@ -679,19 +655,14 @@ static void test5_packMessageRaw_emptyMessage()
     bmqtst::TestHelper::printTestName("PACK MESSAGE RAW - EMPTY MESSAGE");
 
     const int                      k_SPV = 2;  // Storage protocol version
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqp::StorageEventBuilder seb(k_SPV,
                                   bmqp::EventType::e_STORAGE,
-                                  blobSpPool.get(),
+                                  blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
 
-    bdlbb::Blob emptyBlob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob emptyBlob(blobPool.bufferFactory(),
+                          bmqtst::TestHelperUtil::allocator());
     BSLS_ASSERT_OPT(emptyBlob.length() == 0);
     BMQTST_ASSERT_SAFE_FAIL(
         seb.packMessageRaw(emptyBlob, bmqu::BlobPosition(0, 0), 0));
@@ -726,18 +697,12 @@ static void test6_packMessageRaw_invalidPosition()
     bmqtst::TestHelper::printTestName("PACK MESSAGE RAW - INVALID POSITION");
 
     const int                      k_SPV = 2;  // Storage protocol version
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bdlbb::Blob               k_EMPTY_BLOB(&bufferFactory,
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob    k_EMPTY_BLOB(blobPool.bufferFactory(),
                              bmqtst::TestHelperUtil::allocator());
     bmqp::StorageEventBuilder seb(k_SPV,
                                   bmqp::EventType::e_STORAGE,
-                                  blobSpPool.get(),
+                                  blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
 
     // 1.
@@ -747,7 +712,8 @@ static void test6_packMessageRaw_invalidPosition()
                                        bmqtst::TestHelperUtil::allocator());
     bdlbb::BlobBuffer     dataBlobBuffer(dataBufferSp, payloadStr.length());
 
-    bdlbb::Blob message(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob message(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
     message.appendDataBuffer(dataBlobBuffer);
 
     bmqu::BlobPosition invalidPosition(-1, -1);

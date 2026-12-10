@@ -62,7 +62,7 @@
 //
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_messageproperties.h>
 #include <bmqp_protocol.h>
 #include <bmqt_compressionalgorithmtype.h>
@@ -90,7 +90,7 @@ namespace bmqp {
 class PutEventBuilder {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // TYPES

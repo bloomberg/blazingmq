@@ -16,6 +16,7 @@
 #include <bmqp_confirmeventbuilder.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_confirmmessageiterator.h>
 #include <bmqp_event.h>
 #include <bmqt_messageguid.h>
@@ -28,7 +29,6 @@
 #include <bdlb_guidutil.h>
 #include <bdlb_scopeexit.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bsl_fstream.h>
 #include <bsl_vector.h>
@@ -138,14 +138,8 @@ static void test1_breathingTest()
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        256,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::ConfirmEventBuilder obj(blobSpPool.get(),
+    bmqp::BlobPool blobPool(256, bmqtst::TestHelperUtil::allocator());
+    bmqp::ConfirmEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>         messages(bmqtst::TestHelperUtil::allocator());
 
@@ -169,14 +163,8 @@ static void test2_multiMessage()
 
     const int k_NUM_MSGS = 1000;
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        256,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::ConfirmEventBuilder obj(blobSpPool.get(),
+    bmqp::BlobPool blobPool(256, bmqtst::TestHelperUtil::allocator());
+    bmqp::ConfirmEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>         messages(bmqtst::TestHelperUtil::allocator());
 
@@ -192,14 +180,8 @@ static void test3_reset()
     bmqtst::TestHelper::printTestName("RESET");
     // Verifying reset: add two messages, reset, and add another message.
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        256,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::ConfirmEventBuilder obj(blobSpPool.get(),
+    bmqp::BlobPool blobPool(256, bmqtst::TestHelperUtil::allocator());
+    bmqp::ConfirmEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>         messages(bmqtst::TestHelperUtil::allocator());
 
@@ -228,14 +210,8 @@ static void test4_capacity()
     // Verify that once the event is full, AppendMessage returns error.
 
     int                            rc;
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        256,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::ConfirmEventBuilder obj(blobSpPool.get(),
+    bmqp::BlobPool blobPool(256, bmqtst::TestHelperUtil::allocator());
+    bmqp::ConfirmEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
 
     PVV("Computing max message");
@@ -290,17 +266,12 @@ static void testN1_decodeFromFile()
 {
     bmqtst::TestHelper::printTestName("DECODE FROM FILE");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        256,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::ConfirmEventBuilder obj(blobSpPool.get(),
+    bmqp::BlobPool blobPool(256, bmqtst::TestHelperUtil::allocator());
+    bmqp::ConfirmEventBuilder obj(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bsl::vector<Data>         messages(bmqtst::TestHelperUtil::allocator());
-    bdlbb::Blob outBlob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob               outBlob(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
     bmqu::MemOutStream os(bmqtst::TestHelperUtil::allocator());
     bdlb::Guid         guid       = bdlb::GuidUtil::generate();
     const int          k_NUM_MSGS = 10;

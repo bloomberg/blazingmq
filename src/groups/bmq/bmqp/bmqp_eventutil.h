@@ -29,7 +29,7 @@
 // Thread safe.
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_protocol.h>
 #include <bmqp_queueid.h>
 #include <bmqp_schemalearner.h>
@@ -117,7 +117,7 @@ struct EventUtilEventInfo {
 /// Utilities for BlazingMQ protocol events.
 struct EventUtil {
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     // CLASS METHODS
 

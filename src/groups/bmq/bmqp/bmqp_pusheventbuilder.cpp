@@ -43,9 +43,9 @@ bool isDefaultSubQueueInfo(const Protocol::SubQueueInfosArray& subQueueInfos)
 }
 
 struct BlobSpCreatorF {
-    bmqp::BlobPoolUtil::BlobSpPool* d_blobSpPool_p;
+    bmqp::BlobPool::PoolType* d_blobSpPool_p;
 
-    explicit BlobSpCreatorF(bmqp::BlobPoolUtil::BlobSpPool* blobSpPool)
+    explicit BlobSpCreatorF(bmqp::BlobPool::PoolType* blobSpPool)
     : d_blobSpPool_p(blobSpPool)
     {
         BSLS_ASSERT_SAFE(d_blobSpPool_p);
