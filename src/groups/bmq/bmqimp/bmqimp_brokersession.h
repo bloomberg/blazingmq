@@ -134,7 +134,7 @@ class BrokerSession_Executor {
 class BrokerSession BSLS_CPP11_FINAL {
   public:
     // PUBLIC TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     /// Invoked as a result of a response from the broker to a session event
     /// submitted by the user, `EventCallback` is an alias for a callback

@@ -17,6 +17,7 @@
 
 // BMQ
 #include <bmqimp_messagecorrelationidcontainer.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_compression.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_messageguidgenerator.h>
@@ -777,15 +778,11 @@ static void test6_comparisonOperatorTest()
     //   ----------------------------------------------------------------------
     bmqtst::TestHelper::printTestName("COMPARISON OPERATORS");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqimp::Event obj1(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    bmqimp::Event obj2(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqimp::Event  obj1(blobPool.bufferFactory(),
+                       bmqtst::TestHelperUtil::allocator());
+    bmqimp::Event  obj2(blobPool.bufferFactory(),
+                       bmqtst::TestHelperUtil::allocator());
     bmqt::SessionEventType::Enum sessionType =
         bmqt::SessionEventType::e_TIMEOUT;
     bmqimp::Event::EventType::Enum eventType =
@@ -794,7 +791,8 @@ static void test6_comparisonOperatorTest()
     bmqt::GenericResult::Enum result     = bmqt::GenericResult::e_UNKNOWN;
     bmqt::CorrelationId       correlationId(123);
     bsl::string               errorDescription("testing");
-    bdlbb::Blob eventBlob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob               eventBlob(blobPool.bufferFactory(),
+                          bmqtst::TestHelperUtil::allocator());
     bmqp::EventHeader eventHeader;
     bmqt::MessageGUID guid;
     guid.fromHex(k_HEX_REP);
@@ -824,10 +822,12 @@ static void test6_comparisonOperatorTest()
     BMQTST_ASSERT(obj1 == obj2);
 
     PV("Configure as MesageEvent");
-    bmqimp::Event obj3(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    bmqimp::Event obj4(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    obj3.configureAsMessageEvent(blobSpPool.get());
-    obj4.configureAsMessageEvent(blobSpPool.get());
+    bmqimp::Event obj3(blobPool.bufferFactory(),
+                       bmqtst::TestHelperUtil::allocator());
+    bmqimp::Event obj4(blobPool.bufferFactory(),
+                       bmqtst::TestHelperUtil::allocator());
+    obj3.configureAsMessageEvent(blobPool.blobSpPool());
+    obj4.configureAsMessageEvent(blobPool.blobSpPool());
 
     // NOTE: Message event can not be equal. Is it expected?
     BMQTST_ASSERT(obj3 != obj4);
@@ -838,8 +838,10 @@ static void test6_comparisonOperatorTest()
                                &guid,
                                bmqp::EventType::e_ACK);
     bmqp::Event   event(&eventBlob, bmqtst::TestHelperUtil::allocator());
-    bmqimp::Event obj5(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    bmqimp::Event obj6(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bmqimp::Event obj5(blobPool.bufferFactory(),
+                       bmqtst::TestHelperUtil::allocator());
+    bmqimp::Event obj6(blobPool.bufferFactory(),
+                       bmqtst::TestHelperUtil::allocator());
     obj5.configureAsRawEvent(event);
     obj6.configureAsRawEvent(event);
 
@@ -1110,13 +1112,7 @@ static void test8_putEventBuilder()
 
     bmqtst::TestHelper::printTestName("PUT EVENT BUILDER TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     const int                k_PROPERTY_VAL_ENCODING = 3;
     const bsl::string        k_PROPERTY_VAL_ID       = "myCoolId";
     const unsigned int       k_CRC32                 = 123;
@@ -1140,8 +1136,9 @@ static void test8_putEventBuilder()
     BMQTST_ASSERT_EQ(k_NUM_PROPERTIES, msgProps.numProperties());
 
     // Create PutEventBuilder
-    bmqimp::Event obj(&bufferFactory, bmqtst::TestHelperUtil::allocator());
-    obj.configureAsMessageEvent(blobSpPool.get());
+    bmqimp::Event obj(blobPool.bufferFactory(),
+                      bmqtst::TestHelperUtil::allocator());
+    obj.configureAsMessageEvent(blobPool.blobSpPool());
     bmqp::PutEventBuilder& builder = *(obj.putEventBuilder());
 
     builder.startMessage();
@@ -1184,7 +1181,7 @@ static void test8_putEventBuilder()
             k_PAYLOAD_LEN,
             &msgProps,
             test.d_hasProperties,
-            &bufferFactory,
+            blobPool.bufferFactory(),
             bmqtst::TestHelperUtil::allocator(),
             bmqt::CompressionAlgorithmType::e_NONE);
 
@@ -1213,7 +1210,7 @@ static void test8_putEventBuilder()
     // Test that the blob survives builder reset
     builder.reset();
 
-    bmqp::PutMessageIterator putIter(&bufferFactory,
+    bmqp::PutMessageIterator putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPutMessageIterator(&putIter, true);
 
@@ -1541,19 +1538,14 @@ static void test12_upgradeDowngradeMessageEvent()
     //   ----------------------------------------------------------------------
     bmqtst::TestHelper::printTestName("UPGRADE DOWNGRADE MESSAGE EVENT TEST");
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
 
     // 1. Create session event
-    bmqimp::Event obj(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bmqimp::Event obj(blobPool.bufferFactory(),
+                      bmqtst::TestHelperUtil::allocator());
 
     // 2. Configure event as message event in WRITE mode.
-    obj.configureAsMessageEvent(blobSpPool.get());
+    obj.configureAsMessageEvent(blobPool.blobSpPool());
     BMQTST_ASSERT_EQ(bmqimp::Event::MessageEventMode::e_WRITE,
                      obj.messageEventMode());
 

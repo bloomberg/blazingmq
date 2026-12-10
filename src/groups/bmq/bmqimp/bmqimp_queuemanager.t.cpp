@@ -18,6 +18,7 @@
 // BMQ
 #include <bmqimp_event.h>
 #include <bmqimp_stat.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_pusheventbuilder.h>
 #include <bmqp_puteventbuilder.h>
@@ -26,7 +27,6 @@
 
 // BDE
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bsl_string.h>
 #include <bsl_vector.h>
 #include <bsls_assert.h>
@@ -591,20 +591,15 @@ static void test9_pushStatsTest()
     const bmqt::CorrelationId k_CORID = bmqt::CorrelationId::autoValue();
     const bmqt::MessageGUID   k_GUID;
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PushEventBuilder peb(blobSpPool.get(),
+    bmqp::BlobPool         blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PushEventBuilder peb(blobPool.blobSpPool(),
                                bmqtst::TestHelperUtil::allocator());
-    bdlbb::Blob payload(&bufferFactory, bmqtst::TestHelperUtil::allocator());
+    bdlbb::Blob            payload(blobPool.bufferFactory(),
+                        bmqtst::TestHelperUtil::allocator());
     bmqt::Uri   uri(k_URI, bmqtst::TestHelperUtil::allocator());
     bmqimp::QueueManager::QueueSp queueSp;
     bmqp::QueueId                 queueId(bmqimp::Queue::k_INVALID_QUEUE_ID);
-    bmqp::PushMessageIterator     msgIterator(&bufferFactory,
+    bmqp::PushMessageIterator     msgIterator(blobPool.bufferFactory(),
                                           bmqtst::TestHelperUtil::allocator());
     bmqimp::QueueManager::EventInfos eventInfos(
         bmqtst::TestHelperUtil::allocator());
@@ -709,19 +704,13 @@ static void test10_putStatsTest()
     const bmqt::CorrelationId k_CORID = bmqt::CorrelationId::autoValue();
     const bmqt::MessageGUID   k_GUID;
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder peb(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder peb(blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
     bmqt::Uri             uri(k_URI, bmqtst::TestHelperUtil::allocator());
     bmqimp::QueueManager::QueueSp queueSp;
     bmqp::QueueId                 queueId(bmqimp::Queue::k_INVALID_QUEUE_ID);
-    bmqp::PutMessageIterator      msgIterator(&bufferFactory,
+    bmqp::PutMessageIterator      msgIterator(blobPool.bufferFactory(),
                                          bmqtst::TestHelperUtil::allocator());
     int                           eventMessageCount = 0;
     bsls::Types::Uint64           flags             = 0;

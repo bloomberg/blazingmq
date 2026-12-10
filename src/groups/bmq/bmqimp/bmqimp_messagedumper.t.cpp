@@ -20,6 +20,7 @@
 #include <bmqimp_queue.h>
 #include <bmqimp_queuemanager.h>
 #include <bmqp_ackeventbuilder.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_confirmeventbuilder.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_ctrlmsg_messages.h>
@@ -44,7 +45,6 @@
 #include <bdlb_tokenizer.h>
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bdlpcre_regex.h>
 #include <bsl_functional.h>
@@ -108,6 +108,10 @@ struct Tester BSLS_CPP11_FINAL {
 
   public:
     // PUBLIC DATA
+    bmqp::BlobPool d_blobPool;
+    // Pool of blobs and blob buffers
+    // provided to the various builders
+
     bmqimp::QueueManager d_queueManager;
     // Queue manager
 
@@ -134,13 +138,6 @@ struct Tester BSLS_CPP11_FINAL {
     // determine at which point to cease
     // dumping event for dump actions that
     // are of type 'E_TIME_IN_SECONDS'
-
-    bdlbb::PooledBlobBufferFactory d_bufferFactory;
-    // Buffer factory provided to the
-    // various builders
-
-    /// Blob shared pointer pool used in event builders.
-    bmqp::BlobPoolUtil::BlobSpPoolSp d_blobSpPool_sp;
 
     bmqp::PushEventBuilder d_pushEventBuilder;
     // PUSH event builder
@@ -313,21 +310,19 @@ bsls::Types::Int64 Tester::generateNextCorrelationId()
 
 // CREATORS
 Tester::Tester(bslma::Allocator* allocator)
-: d_queueManager(allocator)
+: d_blobPool(1024, allocator)
+, d_queueManager(allocator)
 , d_messageCorrelationIdContainer(allocator)
 , d_messageDumper(&d_queueManager,
                   &d_messageCorrelationIdContainer,
-                  &d_bufferFactory,
+                  d_blobPool.bufferFactory(),
                   allocator)
 , d_nextCorrelationId(0)
 , d_time(0, 0)
-, d_bufferFactory(1024, allocator)
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(&d_bufferFactory, allocator))
-, d_pushEventBuilder(d_blobSpPool_sp.get(), allocator)
-, d_ackEventBuilder(d_blobSpPool_sp.get(), allocator)
-, d_putEventBuilder(d_blobSpPool_sp.get(), allocator)
-, d_confirmEventBuilder(d_blobSpPool_sp.get(), allocator)
+, d_pushEventBuilder(d_blobPool.blobSpPool(), allocator)
+, d_ackEventBuilder(d_blobPool.blobSpPool(), allocator)
+, d_putEventBuilder(d_blobPool.blobSpPool(), allocator)
+, d_confirmEventBuilder(d_blobPool.blobSpPool(), allocator)
 , d_allocator_p(allocator)
 {
     bmqu::Time::initialize(
@@ -399,7 +394,7 @@ void Tester::packPushMessage(const bslstl::StringRef& uri,
                     "queue with 'uri' was not previously inserted ");
 
     bmqp::QueueId     queueId(bmqimp::Queue::k_INVALID_QUEUE_ID);
-    bdlbb::Blob       msgPayload(&d_bufferFactory, d_allocator_p);
+    bdlbb::Blob       msgPayload(d_blobPool.bufferFactory(), d_allocator_p);
     bmqt::MessageGUID msgGUID;
     int               rc = 0;
 
@@ -458,7 +453,7 @@ void Tester::packPutMessage(const bslstl::StringRef& uri,
                     "queue with 'uri' was not previously inserted ");
 
     bmqp::QueueId      queueId(bmqimp::Queue::k_INVALID_QUEUE_ID);
-    bdlbb::Blob        msgPayload(&d_bufferFactory, d_allocator_p);
+    bdlbb::Blob        msgPayload(d_blobPool.bufferFactory(), d_allocator_p);
     bmqt::MessageGUID  guid = bmqp::MessageGUIDGenerator::testGUID();
     bsls::Types::Int64 cid  = generateNextCorrelationId();
     d_messageCorrelationIdContainer.add(guid,
@@ -509,7 +504,7 @@ void Tester::dumpAckEvent(bsl::ostream& out, const bmqp::Event& event)
 
 void Tester::dumpPutEvent(bsl::ostream& out, const bmqp::Event& event)
 {
-    d_messageDumper.dumpPutEvent(out, event, &d_bufferFactory);
+    d_messageDumper.dumpPutEvent(out, event, d_blobPool.bufferFactory());
 
     d_putEventBuilder.reset();
 }

@@ -279,8 +279,7 @@ Event& Event::configureAsMessageEvent(const bmqp::Event& rawEvent)
     return *this;
 }
 
-Event&
-Event::configureAsMessageEvent(bmqp::BlobPoolUtil::BlobSpPool* blobSpPool_p)
+Event& Event::configureAsMessageEvent(bmqp::BlobPool::PoolType* blobSpPool_p)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(type() == EventType::e_UNINITIALIZED);

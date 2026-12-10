@@ -20,7 +20,7 @@
 #include <bmqimp_manualhosthealthmonitor.h>
 #include <bmqimp_queue.h>
 #include <bmqp_ackeventbuilder.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_confirmeventbuilder.h>
 #include <bmqp_conversionutil.h>
 #include <bmqp_crc32c.h>
@@ -407,12 +407,9 @@ struct TestSession BSLS_CPP11_FINAL {
     bslma::Allocator* d_allocator_p;
     // Allocator to use
 
-    bdlbb::PooledBlobBufferFactory d_blobBufferFactory;
-    // Buffer factory provided to the
-    // various builders
-
-    /// Blob pool used to provide blobs to event builders.
-    bmqp::BlobPoolUtil::BlobSpPoolSp d_blobSpPool_sp;
+    bmqp::BlobPool d_blobPool;
+    // Pool of blobs and blob buffers
+    // provided to the various builders
 
     bdlmt::EventScheduler& d_scheduler;
     // event scheduler used in the
@@ -465,7 +462,7 @@ struct TestSession BSLS_CPP11_FINAL {
     bmqimp::BrokerSession&          session();
     bmqio::TestChannel&             channel();
     bslma::Allocator*               allocator();
-    bmqp::BlobPoolUtil::BlobSpPool& blobSpPool();
+    bmqp::BlobPool::PoolType&       blobSpPool();
 
     // MANIPULATORS
 
@@ -841,16 +838,13 @@ TestSession::TestSession(const bmqt::SessionOptions& sessionOptions,
                          bool                        useEventHandler,
                          bslma::Allocator*           allocator)
 : d_allocator_p(allocator)
-, d_blobBufferFactory(1024, d_allocator_p)
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(&d_blobBufferFactory,
-                                         bmqtst::TestHelperUtil::allocator()))
+, d_blobPool(1024, d_allocator_p)
 , d_scheduler(scheduler)
 , d_testChannel(d_allocator_p)
 , d_eventQueue(bsls::SystemClockType::e_MONOTONIC, d_allocator_p)
 , d_brokerSession(&d_scheduler,
-                  &d_blobBufferFactory,
-                  d_blobSpPool_sp.get(),
+                  d_blobPool.bufferFactory(),
+                  d_blobPool.blobSpPool(),
                   sessionOptions,
                   useEventHandler
                       ? bdlf::BindUtil::bind(&sessionEventHandler,
@@ -878,16 +872,13 @@ TestSession::TestSession(const bmqt::SessionOptions& sessionOptions,
                          bool                        useEventHandler,
                          bslma::Allocator*           allocator)
 : d_allocator_p(allocator)
-, d_blobBufferFactory(1024, d_allocator_p)
-, d_blobSpPool_sp(
-      bmqp::BlobPoolUtil::createBlobPool(&d_blobBufferFactory,
-                                         bmqtst::TestHelperUtil::allocator()))
+, d_blobPool(1024, d_allocator_p)
 , d_scheduler(testClock.d_scheduler)
 , d_testChannel(d_allocator_p)
 , d_eventQueue(bsls::SystemClockType::e_MONOTONIC, d_allocator_p)
 , d_brokerSession(&d_scheduler,
-                  &d_blobBufferFactory,
-                  d_blobSpPool_sp.get(),
+                  d_blobPool.bufferFactory(),
+                  d_blobPool.blobSpPool(),
                   sessionOptions,
                   useEventHandler
                       ? bdlf::BindUtil::bind(&sessionEventHandler,
@@ -939,9 +930,9 @@ bslma::Allocator* TestSession::allocator()
     return d_allocator_p;
 }
 
-bmqp::BlobPoolUtil::BlobSpPool& TestSession::blobSpPool()
+bmqp::BlobPool::PoolType& TestSession::blobSpPool()
 {
-    return *d_blobSpPool_sp;
+    return *d_blobPool.blobSpPool();
 }
 
 // MANIPULATORS
@@ -1989,7 +1980,7 @@ void TestSession::getOutboundControlMessage(
 void TestSession::sendControlMessage(
     const bmqp_ctrlmsg::ControlMessage& message)
 {
-    bmqp::SchemaEventBuilder builder(d_blobSpPool_sp.get(),
+    bmqp::SchemaEventBuilder builder(d_blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      d_allocator_p);
     int rc = builder.setMessage(message, bmqp::EventType::e_CONTROL);
@@ -2423,13 +2414,7 @@ static void test1_breathingTest()
                                     bmqtst::TestHelperUtil::allocator());
     scheduler.start();
 
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool       blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqt::SessionOptions sessionOptions;
     sessionOptions.setNumProcessingThreads(1);
 
@@ -2439,8 +2424,8 @@ static void test1_breathingTest()
 
     bmqimp::BrokerSession session(
         &scheduler,
-        &blobBufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         sessionOptions,
         emptyEventHandler,  // emptyEventHandler,
         bdlf::BindUtil::bind(&stateCb,
@@ -2494,13 +2479,7 @@ static void test2_basicAccessorsTest()
     bmqt::Uri                 uri(k_URI, bmqtst::TestHelperUtil::allocator());
     const bmqp::QueueId       k_QUEUE_ID(0, 0);
     const bmqt::CorrelationId corrId(bmqt::CorrelationId::autoValue());
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool       blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqt::SessionOptions sessionOptions;
 
     bdlmt::EventScheduler scheduler(bsls::SystemClockType::e_MONOTONIC,
@@ -2510,8 +2489,8 @@ static void test2_basicAccessorsTest()
     bmqimp::BrokerSession::StateFunctor      emptyStateCb;
 
     bmqimp::BrokerSession obj(&scheduler,
-                              &blobBufferFactory,
-                              blobSpPool.get(),
+                              blobPool.bufferFactory(),
+                              blobPool.blobSpPool(),
                               sessionOptions,
                               emptyEventHandler,
                               emptyStateCb,
@@ -2546,13 +2525,7 @@ static void test3_nullChannelTest()
     bmqtst::TestHelper::printTestName("NULL CHANNEL");
 
     const int                      k_NUM_EVENTS = 3;
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqt::SessionOptions  sessionOptions;
     bsls::AtomicInt       eventCounter(0);
     bsls::AtomicInt       startCounter(0);
@@ -2564,8 +2537,8 @@ static void test3_nullChannelTest()
 
     bmqimp::BrokerSession obj(
         &scheduler,
-        &blobBufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         sessionOptions,
         bdlf::BindUtil::bind(&channelEventHandler,
                              bdlf::PlaceHolders::_1,
@@ -2646,21 +2619,15 @@ static void test4_createEventTest()
     bdlmt::EventScheduler scheduler(bsls::SystemClockType::e_MONOTONIC,
                                     bmqtst::TestHelperUtil::allocator());
 
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool       blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqt::SessionOptions sessionOptions;
 
     bmqimp::EventQueue::EventHandlerCallback emptyEventHandler;
     bmqimp::BrokerSession::StateFunctor      emptyStateCb;
 
     bmqimp::BrokerSession obj(&scheduler,
-                              &blobBufferFactory,
-                              blobSpPool.get(),
+                              blobPool.bufferFactory(),
+                              blobPool.blobSpPool(),
                               sessionOptions,
                               emptyEventHandler,
                               emptyStateCb,
@@ -2676,13 +2643,7 @@ static void queueErrorsTest(bsls::Types::Uint64 queueFlags)
     bmqt::Uri                 uri(k_URI, bmqtst::TestHelperUtil::allocator());
     const bsls::TimeInterval& timeout = bsls::TimeInterval();
     bsl::shared_ptr<bmqimp::Queue> pQueue;
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqt::SessionOptions           sessionOptions;
     bmqt::QueueOptions             queueOptions;
     bsl::shared_ptr<bmqimp::Event> eventSp;
@@ -2711,8 +2672,8 @@ static void queueErrorsTest(bsls::Types::Uint64 queueFlags)
 
     bmqimp::BrokerSession session(
         &scheduler,
-        &blobBufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         sessionOptions,
         eventCallback,
         bdlf::BindUtil::bind(&stateCb,
@@ -2917,13 +2878,7 @@ static void test6_setChannelTest()
     // - CONNECTION_LOST
     const int                      k_NUM_CALLS  = 4;
     const int                      k_NUM_EVENTS = 2 + 3 * (k_NUM_CALLS - 1);
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqt::SessionOptions  sessionOptions;
     bsls::AtomicInt       eventCounter(0);
     bsls::AtomicInt       startCounter(0);
@@ -2936,8 +2891,8 @@ static void test6_setChannelTest()
 
     bmqimp::BrokerSession obj(
         &scheduler,
-        &blobBufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         sessionOptions,
         bdlf::BindUtil::bind(&channelSetEventHandler,
                              bdlf::PlaceHolders::_1,
@@ -3594,13 +3549,7 @@ static void test11_disconnect()
 
     bdlmt::EventScheduler scheduler(bsls::SystemClockType::e_MONOTONIC,
                                     bmqtst::TestHelperUtil::allocator());
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bdlcc::Deque<bsl::shared_ptr<bmqimp::Event> > eventQueue(
         bsls::SystemClockType::e_MONOTONIC,
         bmqtst::TestHelperUtil::allocator());
@@ -3622,8 +3571,8 @@ static void test11_disconnect()
 
         bmqimp::BrokerSession obj(
             &scheduler,
-            &blobBufferFactory,
-            blobSpPool.get(),
+            blobPool.bufferFactory(),
+            blobPool.blobSpPool(),
             options,
             bdlf::BindUtil::bind(&sessionEventHandler,
                                  &eventQueue,
@@ -3692,7 +3641,7 @@ static void test11_disconnect()
             disconnectMessage.rId().value());
         disconnectResponseMessage.choice().makeDisconnectResponse();
 
-        bmqp::SchemaEventBuilder builder(blobSpPool.get(),
+        bmqp::SchemaEventBuilder builder(blobPool.blobSpPool(),
                                          bmqp::EncodingType::e_BER,
                                          bmqtst::TestHelperUtil::allocator());
         rc = builder.setMessage(disconnectResponseMessage,
@@ -3732,8 +3681,8 @@ static void test11_disconnect()
         bmqt::SessionOptions  options;
         bmqimp::BrokerSession obj(
             &scheduler,
-            &blobBufferFactory,
-            blobSpPool.get(),
+            blobPool.bufferFactory(),
+            blobPool.blobSpPool(),
             options,
             bmqimp::EventQueue::EventHandlerCallback(),
             bdlf::BindUtil::bind(&stateCb,
@@ -3797,7 +3746,7 @@ static void test11_disconnect()
             disconnectMessage.rId().value());
         disconnectResponseMessage.choice().makeDisconnectResponse();
 
-        bmqp::SchemaEventBuilder builder(blobSpPool.get(),
+        bmqp::SchemaEventBuilder builder(blobPool.blobSpPool(),
                                          bmqp::EncodingType::e_BER,
                                          bmqtst::TestHelperUtil::allocator());
         rc = builder.setMessage(disconnectResponseMessage,
@@ -5366,13 +5315,7 @@ static void test25_sessionFsmTable()
         monitor,
         bmqtst::TestHelperUtil::allocator());
 
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool       blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqt::SessionOptions sessionOptions;
     sessionOptions.setNumProcessingThreads(1).setHostHealthMonitor(monitor_sp);
 
@@ -5386,8 +5329,8 @@ static void test25_sessionFsmTable()
 
     bmqimp::BrokerSession obj(
         &scheduler,
-        &blobBufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         sessionOptions,
         emptyEventHandler,  // emptyEventHandler,
         bdlf::BindUtil::bind(&transitionCb,
@@ -6083,14 +6026,8 @@ static void test33_queueNackTest()
     const bsls::TimeInterval       timeout = bsls::TimeInterval(5);
     bmqt::SessionOptions           sessionOptions;
     bmqt::QueueOptions             queueOptions;
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder     eventBuilder(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder eventBuilder(blobPool.blobSpPool(),
                                        bmqtst::TestHelperUtil::allocator());
     const bmqt::CorrelationId corrId(243);
     bmqt::MessageGUID         guid = bmqp::MessageGUIDGenerator::testGUID();
@@ -7203,13 +7140,7 @@ static void test40_syncCalledFromEventHandler()
     bmqt::Uri                 uri(k_URI, bmqtst::TestHelperUtil::allocator());
     const bsls::TimeInterval& timeout = bsls::TimeInterval();
     bsl::shared_ptr<bmqimp::Queue> pQueue;
-    bdlbb::PooledBlobBufferFactory blobBufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &blobBufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
     bmqt::SessionOptions           sessionOptions;
     bmqt::QueueOptions             queueOptions;
     bsl::shared_ptr<bmqimp::Event> eventSp;
@@ -7232,8 +7163,8 @@ static void test40_syncCalledFromEventHandler()
 
     bmqimp::BrokerSession session(
         &scheduler,
-        &blobBufferFactory,
-        blobSpPool.get(),
+        blobPool.bufferFactory(),
+        blobPool.blobSpPool(),
         sessionOptions,
         bdlf::BindUtil::bind(&eventHandlerSyncCall,
                              &eventSp,
@@ -8515,18 +8446,12 @@ static void test50_putRetransmittingTest()
     int                            phFlags = 0;
     bmqt::SessionOptions           sessionOptions;
     bmqt::QueueOptions             queueOptions;
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder     putEventBuilder(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder putEventBuilder(blobPool.blobSpPool(),
                                           bmqtst::TestHelperUtil::allocator());
-    bmqp::PutMessageIterator  putIter(&bufferFactory,
+    bmqp::PutMessageIterator  putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
-    bmqp::AckEventBuilder     ackEventBuilder(blobSpPool.get(),
+    bmqp::AckEventBuilder     ackEventBuilder(blobPool.blobSpPool(),
                                           bmqtst::TestHelperUtil::allocator());
     bmqp::Event               rawEvent(bmqtst::TestHelperUtil::allocator());
     const bmqt::CorrelationId corrIdFirst(243);
@@ -8809,16 +8734,10 @@ static void test51_putRetransmittingNoAckTest()
     int                            phFlags = 0;
     bmqt::SessionOptions           sessionOptions;
     bmqt::QueueOptions             queueOptions;
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder     putEventBuilder(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder putEventBuilder(blobPool.blobSpPool(),
                                           bmqtst::TestHelperUtil::allocator());
-    bmqp::PutMessageIterator  putIter(&bufferFactory,
+    bmqp::PutMessageIterator  putIter(blobPool.bufferFactory(),
                                      bmqtst::TestHelperUtil::allocator());
     bmqp::Event               rawEvent(bmqtst::TestHelperUtil::allocator());
     const bmqt::CorrelationId corrId(243);
@@ -9767,14 +9686,8 @@ static void test67_malformedAckEvent()
     const bsls::TimeInterval       timeout = bsls::TimeInterval(5);
     bmqt::SessionOptions           sessionOptions;
     bmqt::QueueOptions             queueOptions;
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder     putEventBuilder(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder putEventBuilder(blobPool.blobSpPool(),
                                           bmqtst::TestHelperUtil::allocator());
     const bmqt::CorrelationId corrIdFirst(243);
     const bmqt::CorrelationId corrIdSecond(987);
@@ -9838,7 +9751,7 @@ static void test67_malformedAckEvent()
 
     PVV_SAFE("Step 3. Inject ACK event with zero per-message words");
     {
-        bmqp::AckEventBuilder builder(blobSpPool.get(),
+        bmqp::AckEventBuilder builder(blobPool.blobSpPool(),
                                       bmqtst::TestHelperUtil::allocator());
         builder.appendMessage(k_ACK_STATUS_SUCCESS,
                               bmqp::AckMessage::k_NULL_CORRELATION_ID,
@@ -9859,7 +9772,7 @@ static void test67_malformedAckEvent()
 
     PVV_SAFE("Step 4. Inject ACK event with a truncated last message");
     {
-        bmqp::AckEventBuilder builder(blobSpPool.get(),
+        bmqp::AckEventBuilder builder(blobPool.blobSpPool(),
                                       bmqtst::TestHelperUtil::allocator());
         builder.appendMessage(k_ACK_STATUS_SUCCESS,
                               bmqp::AckMessage::k_NULL_CORRELATION_ID,
@@ -9880,7 +9793,7 @@ static void test67_malformedAckEvent()
 
     PVV_SAFE("Step 5. Inject valid ACK event and verify it is delivered");
     {
-        bmqp::AckEventBuilder builder(blobSpPool.get(),
+        bmqp::AckEventBuilder builder(blobPool.blobSpPool(),
                                       bmqtst::TestHelperUtil::allocator());
         builder.appendMessage(k_ACK_STATUS_SUCCESS,
                               bmqp::AckMessage::k_NULL_CORRELATION_ID,

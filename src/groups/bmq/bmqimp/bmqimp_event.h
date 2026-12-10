@@ -355,8 +355,7 @@ class Event {
     /// Behavior is undefined unless `bufferFactory` points to a valid blob
     /// buffer factory.  Also change the type of this Event to be
     /// `MESSAGEEVENT`, and type of message event mode to `WRITE`.
-    Event&
-    configureAsMessageEvent(bmqp::BlobPoolUtil::BlobSpPool* blobSpPool_p);
+    Event& configureAsMessageEvent(bmqp::BlobPool::PoolType* blobSpPool_p);
 
     /// Change the message event mode with which this instance is currently
     /// configured to MessageEventMode::READ *without* *any* modification to

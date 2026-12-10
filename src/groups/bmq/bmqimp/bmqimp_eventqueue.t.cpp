@@ -16,6 +16,7 @@
 #include <bmqimp_eventqueue.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqst_statcontext.h>
 #include <bmqst_statvalue.h>
 #include <bmqt_resultcode.h>
@@ -265,19 +266,13 @@ static void test2_capacityTest()
 
     const int k_INITIAL_CAPACITY = 3;
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder         builder(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder builder(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bmqimp::EventQueue::EventPool eventPool(
         bdlf::BindUtil::bind(&poolCreateEvent,
                              bdlf::PlaceHolders::_1,  // address
-                             &bufferFactory,
+                             blobPool.bufferFactory(),
                              bdlf::PlaceHolders::_2),  // allocator
         -1,
         bmqtst::TestHelperUtil::allocator());
@@ -578,19 +573,13 @@ static void test6_workingStatsTest()
     TestClock          testClock;
     bmqu::MemOutStream out(bmqtst::TestHelperUtil::allocator());
     bmqu::MemOutStream expected(bmqtst::TestHelperUtil::allocator());
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool(
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator()));
-    bmqp::PutEventBuilder         builder(blobSpPool.get(),
+    bmqp::BlobPool        blobPool(1024, bmqtst::TestHelperUtil::allocator());
+    bmqp::PutEventBuilder builder(blobPool.blobSpPool(),
                                   bmqtst::TestHelperUtil::allocator());
     bmqimp::EventQueue::EventPool eventPool(
         bdlf::BindUtil::bind(&poolCreateEvent,
                              bdlf::PlaceHolders::_1,  // address
-                             &bufferFactory,
+                             blobPool.bufferFactory(),
                              bdlf::PlaceHolders::_2),  // allocator
         -1,
         bmqtst::TestHelperUtil::allocator());
