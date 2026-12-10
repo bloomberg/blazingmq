@@ -126,7 +126,7 @@ class FileStore BSLS_KEYWORD_FINAL : public DataStore {
   public:
     // TYPES
 
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     /// Pool of shared pointers to AtomicStates
     typedef bdlcc::SharedObjectPool<
