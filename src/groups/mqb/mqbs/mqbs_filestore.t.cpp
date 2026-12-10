@@ -37,8 +37,8 @@
 #include <mqbu_storagekey.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_blobpoolsource.h>
-#include <bmqp_blobpoolutil.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_protocol.h>
@@ -242,17 +242,17 @@ static int journalDeletionCount(const bsl::string& journalFilePath)
 /// and `qlistOffsetWords`, and apply it to the specified `fs` as a
 /// partition-sync event received from `source`.  Use the specified
 /// `blobSpPool`, `bufferFactory`, `partitionId` and `allocator`.
-void applyReplicatedSyncPoint(mqbs::FileStore*                fs,
-                              bmqp::BlobPoolUtil::BlobSpPool* blobSpPool,
-                              bdlbb::BlobBufferFactory*       bufferFactory,
-                              mqbnet::ClusterNode*            source,
-                              int                             partitionId,
-                              unsigned int                    leaseId,
-                              bsls::Types::Uint64             seqNum,
-                              unsigned int      journalOffsetWords,
-                              unsigned int      dataOffsetDwords,
-                              unsigned int      qlistOffsetWords,
-                              bslma::Allocator* allocator)
+void applyReplicatedSyncPoint(mqbs::FileStore*          fs,
+                              bmqp::BlobPool::PoolType* blobSpPool,
+                              bdlbb::BlobBufferFactory* bufferFactory,
+                              mqbnet::ClusterNode*      source,
+                              int                       partitionId,
+                              unsigned int              leaseId,
+                              bsls::Types::Uint64       seqNum,
+                              unsigned int              journalOffsetWords,
+                              unsigned int              dataOffsetDwords,
+                              unsigned int              qlistOffsetWords,
+                              bslma::Allocator*         allocator)
 {
     // Lay out a regular SyncPt journal record in a fresh blob buffer.  The
     // RecordHeader carries the PSN that 'processStorageEvent' validates.
@@ -307,10 +307,9 @@ class Tester {
     // DATA
     bslma::Allocator*                      d_allocator_p;
     bdlmt::EventScheduler                  d_scheduler;
-    bdlbb::PooledBlobBufferFactory         d_bufferFactory;
+    bmqp::BlobPool                         d_blobPool;
     bsl::string                            d_clusterLocation;
     bsl::string                            d_clusterArchiveLocation;
-    bmqp::BlobPoolUtil::BlobSpPoolSp       d_blobSpPool_sp;
     bmqp::BlobPoolSource                   d_blobPoolSource;
     mqbcfg::PartitionConfig                d_partitionCfg;
     mqbcfg::ClusterDefinition              d_clusterCfg;
@@ -333,11 +332,9 @@ class Tester {
                     bsls::Types::Uint64 maxJournalFileSize = 1 * 1024 * 1024)
     : d_allocator_p(bmqtst::TestHelperUtil::allocator())
     , d_scheduler(bsls::SystemClockType::e_MONOTONIC, d_allocator_p)
-    , d_bufferFactory(1024, d_allocator_p)
+    , d_blobPool(1024, d_allocator_p)
     , d_clusterLocation(location, d_allocator_p)
     , d_clusterArchiveLocation(d_clusterLocation, d_allocator_p)
-    , d_blobSpPool_sp(
-          bmqp::BlobPoolUtil::createBlobPool(&d_bufferFactory, d_allocator_p))
     , d_blobPoolSource(1024, d_allocator_p)
     , d_partitionCfg(d_allocator_p)
     , d_clusterCfg(d_allocator_p)
@@ -431,7 +428,7 @@ class Tester {
             &d_dispatcher,
             d_cluster_mp.get(),
             d_clusterStats.getPartitionStats(d_dsCfg.partitionId()),
-            d_blobSpPool_sp.get(),
+            d_blobPool.blobSpPool(),
             &d_statePool,
             &d_miscWorkThreadPool,
             true,  // isFSMWorkflow
@@ -581,7 +578,7 @@ class Tester {
                 mqbu::MessageGUIDUtil::generateGUID(&rec.d_guid);
                 rec.d_appData_sp.createInplace(
                     bmqtst::TestHelperUtil::allocator(),
-                    &d_bufferFactory,
+                    d_blobPool.bufferFactory(),
                     bmqtst::TestHelperUtil::allocator());
                 bsl::string payloadStr(i * 10,
                                        'x',
@@ -927,7 +924,10 @@ class Tester {
 
     bdlmt::EventScheduler& scheduler() { return d_scheduler; }
 
-    bdlbb::BlobBufferFactory& bufferFactory() { return d_bufferFactory; }
+    bdlbb::BlobBufferFactory& bufferFactory()
+    {
+        return *d_blobPool.bufferFactory();
+    }
 };
 
 // ============================================================================
@@ -1440,13 +1440,7 @@ static void test5_writeHeadFollowsAppliedLease()
     int rc = fs.open(0, primaryLeaseId);
     BMQTST_ASSERT_EQ(0, rc);
 
-    bdlbb::PooledBlobBufferFactory bufferFactory(
-        1024,
-        bmqtst::TestHelperUtil::allocator());
-    bmqp::BlobPoolUtil::BlobSpPoolSp blobSpPool =
-        bmqp::BlobPoolUtil::createBlobPool(
-            &bufferFactory,
-            bmqtst::TestHelperUtil::allocator());
+    bmqp::BlobPool blobPool(1024, bmqtst::TestHelperUtil::allocator());
 
     const int          k_PARTITION_ID   = 0;
     const unsigned int dataOffsetDwords = k_SIZEOF_HEADERS_DATA_FILE /
@@ -1467,8 +1461,8 @@ static void test5_writeHeadFollowsAppliedLease()
     BMQTST_ASSERT_EQ(1ULL, fs.writeHeadSeqNum());
 
     applyReplicatedSyncPoint(&fs,
-                             blobSpPool.get(),
-                             &bufferFactory,
+                             blobPool.blobSpPool(),
+                             blobPool.bufferFactory(),
                              tester.node(),
                              k_PARTITION_ID,
                              primaryLeaseId,
@@ -1484,8 +1478,8 @@ static void test5_writeHeadFollowsAppliedLease()
     primaryLeaseId = fs.writeHeadLeaseId() + 1;
     for (bsls::Types::Uint64 seqNum = 1; seqNum <= 4; ++seqNum) {
         applyReplicatedSyncPoint(&fs,
-                                 blobSpPool.get(),
-                                 &bufferFactory,
+                                 blobPool.blobSpPool(),
+                                 blobPool.bufferFactory(),
                                  tester.node(),
                                  k_PARTITION_ID,
                                  primaryLeaseId,
