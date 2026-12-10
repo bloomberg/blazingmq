@@ -31,12 +31,12 @@
 #include <mqbplug_credentialprovider.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqu_atomicgate.h>
 
 // BDE
 #include <ball_log.h>
 #include <bdlbb_blob.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bdlmt_eventscheduler.h>
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
@@ -67,11 +67,7 @@ class AuthenticationClient : public mqbnet::AuthenticationClient {
     // TYPES
 
     /// Pool of shared pointers to Blobs
-    typedef bdlcc::SharedObjectPool<
-        bdlbb::Blob,
-        bdlcc::ObjectPoolFunctors::DefaultCreator,
-        bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-        BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // DATA

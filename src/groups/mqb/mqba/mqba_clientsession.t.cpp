@@ -35,6 +35,7 @@
 
 // BMQ
 #include <bmqp_ackmessageiterator.h>
+#include <bmqp_blobpool.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
@@ -58,9 +59,6 @@
 #include <ball_loggermanager.h>
 #include <ball_severity.h>
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
-#include <bdlcc_objectpool.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bdlf_bind.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
@@ -82,12 +80,6 @@ using namespace bsl;
 //                            TEST HELPERS UTILITY
 // ----------------------------------------------------------------------------
 namespace {
-
-typedef bdlcc::SharedObjectPool<
-    bdlbb::Blob,
-    bdlcc::ObjectPoolFunctors::DefaultCreator,
-    bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-    BlobSpPool;
 
 /// Struct to initialize system time component
 struct TestClock {
@@ -641,15 +633,6 @@ class MyMockDomain : public mqbmock::Domain {
     }
 };
 
-/// Create a new blob at the specified `arena` address, using the specified
-/// `bufferFactory` and `allocator`.
-void createBlob(bdlbb::BlobBufferFactory* bufferFactory,
-                void*                     arena,
-                bslma::Allocator*         allocator)
-{
-    new (arena) bdlbb::Blob(bufferFactory, allocator);
-}
-
 /// Utility function that assert-fails.
 template <typename T>
 T assertFail()
@@ -676,8 +659,7 @@ class TestAuthorizer : public mqbi::Authorizer {
 class TestBench {
   public:
     // DATA
-    bdlbb::PooledBlobBufferFactory            d_bufferFactory;
-    BlobSpPool                                d_blobSpPool;
+    bmqp::BlobPool                            d_blobPool;
     bsl::shared_ptr<bmqio::TestChannel>       d_channel_sp;
     mqbmock::Cluster                          d_cluster;
     mqbmock::Dispatcher                       d_mockDispatcher;
@@ -699,13 +681,7 @@ class TestBench {
     TestBench(const bmqp_ctrlmsg::NegotiationMessage& negotiationMessage,
               const bool                              atMostOnce,
               bslma::Allocator*                       allocator)
-    : d_bufferFactory(256, allocator)
-    , d_blobSpPool(bdlf::BindUtil::bind(&createBlob,
-                                        &d_bufferFactory,
-                                        bdlf::PlaceHolders::_1,   // arena
-                                        bdlf::PlaceHolders::_2),  // alloc
-                   1024,  // blob pool growth strategy
-                   allocator)
+    : d_blobPool(256, allocator)
     , d_channel_sp(new bmqio::TestChannel(allocator))
     , d_cluster(allocator)
     , d_mockDispatcher(allocator)
@@ -723,8 +699,8 @@ class TestBench {
            0,  // ClusterCatalog
            &d_mockDomainFactory,
            d_clientStatContext_sp,
-           &d_blobSpPool,
-           &d_bufferFactory,
+           d_blobPool.blobSpPool(),
+           d_blobPool.bufferFactory(),
            &d_scheduler,
            d_authorizer_sp,
            allocator)
@@ -793,7 +769,7 @@ class TestBench {
     /// this testbench's `ClientSession`.
     void openQueue(const bsl::string& uri, int queueId)
     {
-        bmqp::SchemaEventBuilder     obj(&d_blobSpPool,
+        bmqp::SchemaEventBuilder     obj(d_blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      d_allocator_p);
         bmqp_ctrlmsg::ControlMessage controlMessage(d_allocator_p);
@@ -820,7 +796,7 @@ class TestBench {
     /// this testbench's `ClientSession`.
     void closeQueue(const bsl::string& uri, int queueId)
     {
-        bmqp::SchemaEventBuilder     obj(&d_blobSpPool,
+        bmqp::SchemaEventBuilder     obj(d_blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      d_allocator_p);
         bmqp_ctrlmsg::ControlMessage controlMessage(d_allocator_p);
@@ -881,7 +857,7 @@ class TestBench {
 
         bsl::shared_ptr<bdlbb::Blob> eventBlob;
         eventBlob.createInplace(d_allocator_p,
-                                &d_bufferFactory,
+                                d_blobPool.bufferFactory(),
                                 d_allocator_p);
 
         // Populate blob
@@ -897,7 +873,7 @@ class TestBench {
                                       correlationId,
                                       properties,
                                       isAckRequested,
-                                      &d_bufferFactory,
+                                      d_blobPool.bufferFactory(),
                                       cat);
 
         // Internal-ticket D167598037.
@@ -908,10 +884,14 @@ class TestBench {
         BSLS_ASSERT(rawEvent.isValid());
         BSLS_ASSERT(rawEvent.isPutEvent());
 
-        bmqp::PutMessageIterator pIt1(&d_bufferFactory, d_allocator_p, false);
+        bmqp::PutMessageIterator pIt1(d_blobPool.bufferFactory(),
+                                      d_allocator_p,
+                                      false);
         rawEvent.loadPutMessageIterator(&pIt1, false);
         bmqp::PutMessageIterator pIt2(pIt1, d_allocator_p);
-        bmqp::PutMessageIterator pIt3(&d_bufferFactory, d_allocator_p, true);
+        bmqp::PutMessageIterator pIt3(d_blobPool.bufferFactory(),
+                                      d_allocator_p,
+                                      true);
         rawEvent.loadPutMessageIterator(&pIt3, false);
 
         BSLS_ASSERT(pIt1.next());
@@ -955,8 +935,8 @@ class TestBench {
                       int                offset,
                       int                length = k_PAYLOAD_LENGTH)
     {
-        bdlbb::Blob in(&d_bufferFactory, d_allocator_p);
-        bdlbb::Blob out(&d_bufferFactory, d_allocator_p);
+        bdlbb::Blob in(d_blobPool.bufferFactory(), d_allocator_p);
+        bdlbb::Blob out(d_blobPool.bufferFactory(), d_allocator_p);
 
         bmqp::PutTester::populateBlob(&in, length);
         bdlbb::BlobUtil::append(&out, blob, offset, d_allocator_p);
@@ -1058,7 +1038,8 @@ class TestBench {
 
         BMQTST_ASSERT(pushEvent.isPushEvent());
 
-        bmqp::PushMessageIterator pushIt(&d_bufferFactory, d_allocator_p);
+        bmqp::PushMessageIterator pushIt(d_blobPool.bufferFactory(),
+                                         d_allocator_p);
         pushEvent.loadPushMessageIterator(&pushIt, true);
 
         BMQTST_ASSERT(pushIt.next());
@@ -1086,7 +1067,7 @@ class TestBench {
         BMQTST_ASSERT(
             !bmqp::MessagePropertiesInfo::hasSchema(pushIt.header()));
 
-        bdlbb::Blob payloadBlob(&d_bufferFactory, d_allocator_p);
+        bdlbb::Blob payloadBlob(d_blobPool.bufferFactory(), d_allocator_p);
         pushIt.loadApplicationData(&payloadBlob);
 
         bmqu::BlobObjectProxy<bmqp::MessagePropertiesHeader> mpsh(
@@ -1959,9 +1940,9 @@ static void test9_newStylePush()
     bmqp::MessageProperties in(bmqtst::TestHelperUtil::allocator());
     encode(&in);
 
-    bmqp::PutEventBuilder peb(&tb.d_blobSpPool,
+    bmqp::PutEventBuilder peb(tb.d_blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
-    bdlbb::Blob           payload(&tb.d_bufferFactory,
+    bdlbb::Blob           payload(tb.d_blobPool.bufferFactory(),
                         bmqtst::TestHelperUtil::allocator());
 
     bmqp::PutTester::populateBlob(&payload, 99);
@@ -1983,7 +1964,7 @@ static void test9_newStylePush()
     BSLS_ASSERT(rawEvent.isValid());
     BSLS_ASSERT(rawEvent.isPutEvent());
 
-    bmqp::PutMessageIterator putIt(&tb.d_bufferFactory,
+    bmqp::PutMessageIterator putIt(tb.d_blobPool.bufferFactory(),
                                    bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPutMessageIterator(&putIt, false);
     BSLS_ASSERT(putIt.next());
@@ -2073,9 +2054,9 @@ static void test10_newStyleCompressedPush()
     bmqp::MessageProperties in(bmqtst::TestHelperUtil::allocator());
     encode(&in);
 
-    bmqp::PutEventBuilder peb(&tb.d_blobSpPool,
+    bmqp::PutEventBuilder peb(tb.d_blobPool.blobSpPool(),
                               bmqtst::TestHelperUtil::allocator());
-    bdlbb::Blob           payload(&tb.d_bufferFactory,
+    bdlbb::Blob           payload(tb.d_blobPool.bufferFactory(),
                         bmqtst::TestHelperUtil::allocator());
 
     bmqp::PutTester::populateBlob(
@@ -2098,7 +2079,7 @@ static void test10_newStyleCompressedPush()
     BSLS_ASSERT(rawEvent.isValid());
     BSLS_ASSERT(rawEvent.isPutEvent());
 
-    bmqp::PutMessageIterator putIt(&tb.d_bufferFactory,
+    bmqp::PutMessageIterator putIt(tb.d_blobPool.bufferFactory(),
                                    bmqtst::TestHelperUtil::allocator());
     rawEvent.loadPutMessageIterator(&putIt, false);
     BSLS_ASSERT(putIt.next());

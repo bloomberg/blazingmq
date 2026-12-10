@@ -28,6 +28,7 @@
 #include <mqbu_messageguidutil.h>
 
 // BMQ
+#include <bmqp_blobpool.h>
 #include <bmqp_crc32c.h>
 #include <bmqp_ctrlmsg_messages.h>
 #include <bmqp_event.h>
@@ -41,9 +42,6 @@
 
 // BDE
 #include <bdlbb_blobutil.h>
-#include <bdlbb_pooledblobbufferfactory.h>
-#include <bdlcc_objectpool.h>
-#include <bdlcc_sharedobjectpool.h>
 #include <bdlf_bind.h>
 #include <bdlmt_eventscheduler.h>
 #include <bdlmt_threadpool.h>
@@ -72,12 +70,6 @@ using namespace bsl;
 // ----------------------------------------------------------------------------
 namespace {
 
-typedef bdlcc::SharedObjectPool<
-    bdlbb::Blob,
-    bdlcc::ObjectPoolFunctors::DefaultCreator,
-    bdlcc::ObjectPoolFunctors::RemoveAll<bdlbb::Blob> >
-    BlobSpPool;
-
 bmqp_ctrlmsg::NegotiationMessage client()
 // Create a 'NegotiationMessage' that represents a client configuration for
 // the specified 'clientType'.
@@ -90,15 +82,6 @@ bmqp_ctrlmsg::NegotiationMessage client()
     clientIdentity.guidInfo().nanoSecondsFromEpoch() = 1261440000;
 
     return negotiationMessage;
-}
-
-/// Create a new blob at the specified `arena` address, using the specified
-/// `bufferFactory` and `allocator`.
-void createBlob(bdlbb::BlobBufferFactory* bufferFactory,
-                void*                     arena,
-                bslma::Allocator*         allocator)
-{
-    new (arena) bdlbb::Blob(bufferFactory, allocator);
 }
 
 /// Authorizer for testing that records the actions it is asked about.
@@ -169,8 +152,7 @@ authnContext(bdlmt::EventScheduler* scheduler, bslma::Allocator* allocator)
 class TestBench {
   public:
     // DATA
-    bdlbb::PooledBlobBufferFactory                 d_bufferFactory;
-    BlobSpPool                                     d_blobSpPool;
+    bmqp::BlobPool                                 d_blobPool;
     bsl::shared_ptr<bmqio::TestChannel>            d_channel_sp;
     mqbmock::Dispatcher                            d_mockDispatcher;
     bsl::shared_ptr<TestAuthorizer>                d_authorizer_sp;
@@ -186,13 +168,7 @@ class TestBench {
     TestBench(const bmqp_ctrlmsg::NegotiationMessage&       negotiationMessage,
               const mqbnet::Session::AdminCommandEnqueueCb& adminEnqueueCb,
               bslma::Allocator*                             allocator)
-    : d_bufferFactory(256, allocator)
-    , d_blobSpPool(bdlf::BindUtil::bind(&createBlob,
-                                        &d_bufferFactory,
-                                        bdlf::PlaceHolders::_1,   // arena
-                                        bdlf::PlaceHolders::_2),  // alloc
-                   1024,  // blob pool growth strategy
-                   allocator)
+    : d_blobPool(256, allocator)
     , d_channel_sp(new bmqio::TestChannel(allocator))
     , d_mockDispatcher(allocator)
     , d_authorizer_sp(bsl::allocate_shared<TestAuthorizer>(allocator))
@@ -202,7 +178,7 @@ class TestBench {
            negotiationMessage,
            "sessionDescription",
            &d_mockDispatcher,
-           &d_blobSpPool,
+           d_blobPool.blobSpPool(),
            adminEnqueueCb,
            d_authorizer_sp,
            d_authnContext_sp,
@@ -443,7 +419,7 @@ static void test1_watermark()
     admin.choice().makeAdminCommand();
     admin.choice().adminCommand().command() = command;
 
-    bmqp::SchemaEventBuilder builder(&tb.d_blobSpPool,
+    bmqp::SchemaEventBuilder builder(tb.d_blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_JSON,
                                      tb.d_allocator_p);
 
@@ -528,13 +504,7 @@ static void test2_safeConcurrentTeardown()
     const int k_NUM_ITERATIONS = 1000;
 
     // Shared blob infrastructure.
-    bdlbb::PooledBlobBufferFactory bufferFactory(256, alloc);
-    BlobSpPool                     blobSpPool(bdlf::BindUtil::bind(&createBlob,
-                                               &bufferFactory,
-                                               bdlf::PlaceHolders::_1,
-                                               bdlf::PlaceHolders::_2),
-                          1024,
-                          alloc);
+    bmqp::BlobPool blobPool(256, alloc);
 
     // Dispatcher driven by a dedicated processor thread.
     mqbmock::Dispatcher dispatcher(alloc);
@@ -562,7 +532,7 @@ static void test2_safeConcurrentTeardown()
     admin.choice().makeAdminCommand();
     admin.choice().adminCommand().command() = "sample command";
 
-    bmqp::SchemaEventBuilder builder(&blobSpPool,
+    bmqp::SchemaEventBuilder builder(blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      alloc);
     rc = builder.setMessage(admin, bmqp::EventType::e_CONTROL);
@@ -587,7 +557,7 @@ static void test2_safeConcurrentTeardown()
                                                      negotiationMessage,
                                                      description,
                                                      &dispatcher,
-                                                     &blobSpPool,
+                                                     blobPool.blobSpPool(),
                                                      adminCb,
                                                      authorizer,
                                                      authn);
@@ -653,7 +623,7 @@ static void test3_unauthorizedCommand()
     admin.rId()                                 = k_RID;
     admin.choice().makeAdminCommand().command() = k_COMMAND;
 
-    bmqp::SchemaEventBuilder builder(&tb.d_blobSpPool,
+    bmqp::SchemaEventBuilder builder(tb.d_blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      alloc);
     int rc = builder.setMessage(admin, bmqp::EventType::e_CONTROL);
