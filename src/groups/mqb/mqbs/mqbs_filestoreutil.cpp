@@ -35,10 +35,8 @@
 #include <bmqu_stringutil.h>
 
 // BDE
-#include <bdlb_scopeexit.h>
 #include <bdlb_string.h>
 #include <bdlb_stringviewutil.h>
-#include <bdlf_bind.h>
 #include <bdls_filesystemutil.h>
 #include <bdlt_currenttime.h>
 #include <bdlt_datetimeutil.h>
@@ -50,6 +48,7 @@
 #include <bsl_iostream.h>
 #include <bslim_printer.h>
 #include <bsls_assert.h>
+#include <bsls_keyword.h>
 #include <bsls_timeinterval.h>
 
 // SYS
@@ -205,33 +204,91 @@ int openFileSet(bsl::ostream&         errorDescription,
     return rc_SUCCESS;
 }
 
-void closeAndDeleteFileSet(const FileStoreSet&   fileSet,
-                           bool                  deleteOnFailure,
-                           MappedFileDescriptor* journalFd = 0,
-                           MappedFileDescriptor* dataFd    = 0,
-                           MappedFileDescriptor* qlistFd   = 0)
-{
-    // PRECONDITIONS
-    BSLS_ASSERT_SAFE(journalFd || dataFd || qlistFd);
+// =========================
+// class FileSetFailureGuard
+// =========================
 
-    if (journalFd) {
-        FileSystemUtil::close(journalFd);
-    }
-    if (dataFd) {
-        FileSystemUtil::close(dataFd);
-    }
-    if (qlistFd) {
-        FileSystemUtil::close(qlistFd);
+/// @brief On destruction, close the files of a file set and optionally
+/// delete them from disk, unless released.
+class FileSetFailureGuard {
+  private:
+    // DATA
+    const FileStoreSet* d_fileSet_p;
+
+    MappedFileDescriptor* d_journalFd_p;
+
+    MappedFileDescriptor* d_dataFd_p;
+
+    MappedFileDescriptor* d_qlistFd_p;
+
+    bool d_deleteFiles;
+
+    bool d_released;
+
+  private:
+    // NOT IMPLEMENTED
+    FileSetFailureGuard(const FileSetFailureGuard&) BSLS_KEYWORD_DELETED;
+    FileSetFailureGuard&
+    operator=(const FileSetFailureGuard&) BSLS_KEYWORD_DELETED;
+
+  public:
+    // CREATORS
+
+    /// @brief Create a guard for the specified file descriptors.
+    ///
+    /// @param fileSet     The file set whose files to delete.
+    /// @param deleteFiles Whether to delete the files from disk.
+    /// @param journalFd   The journal file to close, or null.
+    /// @param dataFd      The data file to close, or null.
+    /// @param qlistFd     The qlist file to close, or null.
+    FileSetFailureGuard(const FileStoreSet*   fileSet,
+                        bool                  deleteFiles,
+                        MappedFileDescriptor* journalFd,
+                        MappedFileDescriptor* dataFd,
+                        MappedFileDescriptor* qlistFd)
+    : d_fileSet_p(fileSet)
+    , d_journalFd_p(journalFd)
+    , d_dataFd_p(dataFd)
+    , d_qlistFd_p(qlistFd)
+    , d_deleteFiles(deleteFiles)
+    , d_released(false)
+    {
+        BSLS_ASSERT_OPT(d_fileSet_p);
+        BSLS_ASSERT_OPT(d_journalFd_p || d_dataFd_p || d_qlistFd_p);
     }
 
-    if (deleteOnFailure) {
-        // Even if only one file encountered failure, we will remove all files.
+    /// @brief Close and optionally delete the files, unless released.
+    ~FileSetFailureGuard()
+    {
+        if (d_released) {
+            return;  // RETURN
+        }
 
-        bdls::FilesystemUtil::remove(fileSet.journalFile());
-        bdls::FilesystemUtil::remove(fileSet.dataFile());
-        bdls::FilesystemUtil::remove(fileSet.qlistFile());
+        if (d_journalFd_p) {
+            FileSystemUtil::close(d_journalFd_p);
+        }
+        if (d_dataFd_p) {
+            FileSystemUtil::close(d_dataFd_p);
+        }
+        if (d_qlistFd_p) {
+            FileSystemUtil::close(d_qlistFd_p);
+        }
+
+        if (d_deleteFiles) {
+            // Even if only one file encountered failure, we will remove all
+            // files.
+
+            bdls::FilesystemUtil::remove(d_fileSet_p->journalFile());
+            bdls::FilesystemUtil::remove(d_fileSet_p->dataFile());
+            bdls::FilesystemUtil::remove(d_fileSet_p->qlistFile());
+        }
     }
-}
+
+    // MANIPULATORS
+
+    /// @brief Do not perform any cleanup on destruction.
+    void release() { d_released = true; }
+};
 
 }  // close unnamed namespace
 
@@ -1004,12 +1061,11 @@ int FileStoreUtil::openFileSetWriteMode(bsl::ostream&         errorDescription,
         rc_QLIST_GROW_FAILURE   = -4
     };
 
-    bdlb::ScopeExitAny failureGuard(bdlf::BindUtil::bind(closeAndDeleteFileSet,
-                                                         fileSet,
-                                                         deleteOnFailure,
-                                                         journalFd,
-                                                         dataFd,
-                                                         qlistFd));
+    FileSetFailureGuard failureGuard(&fileSet,
+                                     deleteOnFailure,
+                                     journalFd,
+                                     dataFd,
+                                     qlistFd);
 
     int rc = openFileSet(errorDescription,
                          fileSet,
