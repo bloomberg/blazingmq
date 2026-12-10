@@ -141,7 +141,7 @@ struct IncoreClusterStateLedger_ClusterMessageInfo {
 class IncoreClusterStateLedger BSLS_KEYWORD_FINAL : public ClusterStateLedger {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     typedef IncoreClusterStateLedger_ClusterMessageInfo ClusterMessageInfo;
 
