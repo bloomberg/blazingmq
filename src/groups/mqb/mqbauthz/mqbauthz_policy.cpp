@@ -35,6 +35,7 @@
 #include <bsla_maybeunused.h>
 #include <bsla_nodiscard.h>
 #include <bslma_constructionutil.h>
+#include <bslmf_assert.h>
 #include <bslmf_movableref.h>
 
 // Helpers for writing AA-aware move constructors
@@ -81,10 +82,13 @@ struct Policy_UriResourceMatcher {
 // Policy_UriResource
 // ==================
 
+// Guards against this assumption changing in bmqt::Uri
+BSLMF_ASSERT(bmqt::Uri::k_QUEUENAME_MAX_LENGTH == 64);
+
 const char* Policy_UriResource::k_PATTERN =
-    "^(?P<allResources>\\*)|"
-    "^(?P<domainResource>[a-zA-Z0-9-_.]+)(/"
-    "(?P<queueResource>[a-zA-Z0-9-_.]+))?";
+    "^(?:(?P<allResources>\\*)|"
+    "(?P<domainResource>(?![^/]*\\.\\.)[a-zA-Z0-9_.-]+)"
+    "(?:/(?P<queueResource>[a-zA-Z0-9_.-]{1,64}))?)\\z";
 
 Policy_UriResourceDomain::Policy_UriResourceDomain(
     bsl::string_view      domainName,

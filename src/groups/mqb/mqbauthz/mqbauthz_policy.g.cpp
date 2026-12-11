@@ -191,6 +191,59 @@ TEST_F(TestPolicy_UriResource, queuePatternMatchesQueue)
     }
 }
 
+TEST_F(TestPolicy_UriResource, resourceSyntax)
+{
+    bsl::allocator<> alloc = bmqtst::TestHelperUtil::allocator();
+
+    const bsl::string maxQueue(bmqt::Uri::k_QUEUENAME_MAX_LENGTH, 'q', alloc);
+    const bsl::string longQueue(bmqt::Uri::k_QUEUENAME_MAX_LENGTH + 1,
+                                'q',
+                                alloc);
+
+    bsl::vector<bsl::string> valid(alloc);
+    valid.emplace_back("*");
+    valid.emplace_back("bmq-test-domain");
+    valid.emplace_back("bmq.test.domain.");
+    valid.emplace_back("a-b_c.d/q-1_2.3");
+    valid.emplace_back("bmq-test-domain/" + maxQueue);
+    valid.emplace_back("bmq-test-domain/a..b");
+
+    bsl::vector<bsl::string> invalid(alloc);
+    invalid.emplace_back("");
+    invalid.emplace_back("*.example.com");
+    invalid.emplace_back("**");
+    invalid.emplace_back("prod/");
+    invalid.emplace_back("prod/*");
+    invalid.emplace_back("prod domain/q");
+    invalid.emplace_back("prod/q1,q2");
+    invalid.emplace_back("prod/q/r");
+    invalid.emplace_back("/q");
+    invalid.emplace_back("dom.~dv");
+    invalid.emplace_back("dom.~dv/q");
+    invalid.emplace_back("a..b");
+    invalid.emplace_back("a..b/q");
+    invalid.emplace_back("prod\n");
+    invalid.emplace_back("bmq-test-domain/" + longQueue);
+
+    for (bsl::vector<bsl::string>::const_iterator it  = valid.cbegin(),
+                                                  end = valid.cend();
+         it != end;
+         ++it) {
+        mqbauthz::Policy_UriResource uriResource(alloc);
+        EXPECT_EQ(0, mqbauthz::Policy_UriResource::parse(&uriResource, *it))
+            << '"' << *it << '"';
+    }
+
+    for (bsl::vector<bsl::string>::const_iterator it  = invalid.cbegin(),
+                                                  end = invalid.cend();
+         it != end;
+         ++it) {
+        mqbauthz::Policy_UriResource uriResource(alloc);
+        EXPECT_NE(0, mqbauthz::Policy_UriResource::parse(&uriResource, *it))
+            << '"' << *it << '"';
+    }
+}
+
 class TestPolicy_Permission : public BaseTest {
   protected:
     ~TestPolicy_Permission() BSLS_KEYWORD_OVERRIDE;
