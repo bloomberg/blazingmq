@@ -71,7 +71,7 @@
 /// ASSERT(0 == fromJson(&policyDefinition, json));
 ///
 /// Policy policy;  // create an empty policy set
-/// ASSERT(0 == Policy::load(&policy, policyDefinition));
+/// ASSERT(0 == Policy::parse(&policy, policyDefinition));
 ///
 /// // Now check user "anonymous"'s permissions
 /// const Policy::Permission& anonPermission = policy.get("anonymous");
@@ -323,7 +323,7 @@ class Policy {
 
     /// Get a handle to the permissions for the role specified by `role`, or
     /// none if none were defined.
-    bsl::optional<const Permission*> get(bsl::string_view role);
+    bsl::optional<const Permission*> get(bsl::string_view role) const;
 
     allocator_type get_allocator() const;
 };

@@ -23,9 +23,11 @@
 
 // BDE
 #include <bdlb_pairutil.h>
+#include <bdlma_localsequentialallocator.h>
 #include <bdlpcre_regex.h>
 #include <bsl_algorithm.h>
 #include <bsl_optional.h>
+#include <bsl_set.h>
 #include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_variant.h>
@@ -47,19 +49,6 @@ namespace BloombergLP {
 namespace mqbauthz {
 
 namespace {
-
-typedef bsl::unordered_map<BloombergLP::mqbpoly::Identity,
-                           BloombergLP::mqbauthz::Policy_Permission>
-    RoleMap;
-
-struct ContainsRole {
-    bsl::string_view d_role;
-
-    bool operator()(const RoleMap::value_type& entry)
-    {
-        return entry.first.name() == d_role;
-    }
-};
 
 struct Policy_UriResource_Matcher {
     const bmqt::Uri* d_uri;
@@ -205,7 +194,7 @@ Policy_Permission::Policy_Permission(const Policy_Permission& other,
 Policy_Permission& Policy_Permission::operator=(const Policy_Permission& other)
 {
     if (this == &other) {
-        return *this;
+        return *this;  // RETURN
     }
 
     d_id                  = other.d_id;
@@ -252,23 +241,17 @@ Policy_Permission::operator=(bslmf::MovableRef<Policy_Permission> other)
 {
     Policy_Permission& otherRef = other;
     if (this == &otherRef) {
-        return *this;
+        return *this;  // RETURN
     }
 
-    if (get_allocator() != otherRef.get_allocator()) {
-        *this = otherRef;
-    }
-    else {
-        typedef bslmf::MovableRefUtil Move;
-        d_id                  = Move::move(otherRef.d_id);
-        d_connectClient       = otherRef.d_connectClient;
-        d_connectProxy        = otherRef.d_connectProxy;
-        d_connectAdmin        = otherRef.d_connectAdmin;
-        d_connectClusterNode  = otherRef.d_connectClusterNode;
-        d_queueRead           = Move::move(otherRef.d_queueRead);
-        d_queueWrite          = Move::move(otherRef.d_queueWrite);
-        d_executeAdminCommand = otherRef.d_executeAdminCommand;
-    }
+    d_id                  = MOVE_FIELD(other, d_id);
+    d_connectClient       = otherRef.d_connectClient;
+    d_connectProxy        = otherRef.d_connectProxy;
+    d_connectAdmin        = otherRef.d_connectAdmin;
+    d_connectClusterNode  = otherRef.d_connectClusterNode;
+    d_queueRead           = MOVE_FIELD(other, d_queueRead);
+    d_queueWrite          = MOVE_FIELD(other, d_queueWrite);
+    d_executeAdminCommand = otherRef.d_executeAdminCommand;
 
     return *this;
 }
@@ -456,7 +439,7 @@ Policy::Policy(const Policy& other, const allocator_type& allocator)
 Policy& Policy::operator=(const Policy& other)
 {
     if (this == &other) {
-        return *this;
+        return *this;  // RETURN
     }
 
     d_rolePermissions = other.d_rolePermissions;
@@ -480,16 +463,10 @@ Policy& Policy::operator=(bslmf::MovableRef<Policy> other)
 {
     Policy& otherRef = other;
     if (this == &otherRef) {
-        return *this;
+        return *this;  // RETURN
     }
 
-    if (get_allocator() != otherRef.get_allocator()) {
-        *this = otherRef;
-    }
-    else {
-        typedef bslmf::MovableRefUtil Move;
-        d_rolePermissions = Move::move(otherRef.d_rolePermissions);
-    }
+    d_rolePermissions = MOVE_FIELD(other, d_rolePermissions);
 
     return *this;
 }
@@ -519,7 +496,7 @@ int Policy::parse(Policy*                 result,
          it != end;
          ++it) {
         // Validate the permission
-        Permission permission;
+        Permission permission(allocator);
         int        rc = Permission::parse(&permission, *it, allocator);
         if (rc != 0) {
             return k_INVALID_PERMISSION;
@@ -541,13 +518,14 @@ int Policy::parse(Policy*                 result,
     return k_OK;
 }
 
-bsl::optional<const Policy::Permission*> Policy::get(bsl::string_view role)
+bsl::optional<const Policy::Permission*>
+Policy::get(bsl::string_view role) const
 {
-    bsl::optional<const Permission*> result;
-    ContainsRole                     containsRole = {role};
-    RoleMap::const_iterator permIt = bsl::find_if(d_rolePermissions.cbegin(),
-                                                  d_rolePermissions.cend(),
-                                                  containsRole);
+    bsl::optional<const Permission*>     result;
+    bdlma::LocalSequentialAllocator<128> localAllocator;
+    mqbpoly::Identity                    key(&localAllocator);
+    key.name().assign(role.data(), role.length());
+    RoleMap::const_iterator permIt = d_rolePermissions.find(key);
     if (permIt != d_rolePermissions.cend()) {
         result = &permIt->second;
     }
