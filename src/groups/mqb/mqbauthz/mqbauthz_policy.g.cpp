@@ -31,6 +31,8 @@
 #include <bslma_bslallocator.h>
 #include <bslma_managedptr.h>
 #include <bslma_testallocatormonitor.h>
+#include <bslma_usesbslmaallocator.h>
+#include <bslmf_assert.h>
 
 // TEST_DRIVER
 #include <bmqtst_testhelper.h>
@@ -90,6 +92,13 @@ class TestPolicy_UriResource : public BaseTest {
 TestPolicy_UriResource::~TestPolicy_UriResource()
 {
 }
+
+// Allocator-aware checks
+BSLMF_ASSERT(bslma::UsesBslmaAllocator<mqbauthz::Policy_UriResource>::value);
+BSLMF_ASSERT(
+    bslma::UsesBslmaAllocator<mqbauthz::Policy_UriResourceDomain>::value);
+BSLMF_ASSERT(
+    bslma::UsesBslmaAllocator<mqbauthz::Policy_UriResourceQueue>::value);
 
 TEST_F(TestPolicy_UriResource, defaultMatchesNone)
 {

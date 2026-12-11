@@ -150,6 +150,7 @@
 // BDE
 #include <ball_log.h>
 #include <bsl_optional.h>
+#include <bsl_string.h>
 #include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_variant.h>
@@ -169,20 +170,75 @@ namespace mqbauthz {
 // class Policy
 // =======================
 
-struct Policy_UriResourceAll {};
+class Policy_UriResourceAll {};
 
-struct Policy_UriResourceDomain {
-    bsl::string_view d_domainName;
+class Policy_UriResourceDomain {
+  private:
+    bsl::string d_domainName;
 
-    Policy_UriResourceDomain(bsl::string_view domainName);
+  public:
+    typedef bsl::allocator<> allocator_type;
+
+    explicit Policy_UriResourceDomain(
+        bsl::string_view      domainName,
+        const allocator_type& allocator = allocator_type());
+
+    Policy_UriResourceDomain(
+        const Policy_UriResourceDomain& other,
+        const allocator_type&           allocator = allocator_type());
+
+    Policy_UriResourceDomain(bslmf::MovableRef<Policy_UriResourceDomain> other)
+        BSLS_KEYWORD_NOEXCEPT;
+
+    Policy_UriResourceDomain(bslmf::MovableRef<Policy_UriResourceDomain> other,
+                             const allocator_type& allocator);
+
+    Policy_UriResourceDomain& operator=(const Policy_UriResourceDomain& other);
+
+    Policy_UriResourceDomain&
+    operator=(bslmf::MovableRef<Policy_UriResourceDomain> other);
+
+    allocator_type get_allocator() const;
+
+    /// Get the string representation of the domain name for the resource.
+    const bsl::string& domainName() const;
 };
 
-struct Policy_UriResourceQueue {
-    bsl::string_view d_domainName;
-    bsl::string_view d_queueName;
+class Policy_UriResourceQueue {
+  private:
+    bsl::string d_domainName;
+    bsl::string d_queueName;
 
-    Policy_UriResourceQueue(bsl::string_view domainName,
-                            bsl::string_view queueName);
+  public:
+    typedef bsl::allocator<> allocator_type;
+
+    Policy_UriResourceQueue(
+        bsl::string_view      domainName,
+        bsl::string_view      queueName,
+        const allocator_type& allocator = allocator_type());
+
+    Policy_UriResourceQueue(
+        const Policy_UriResourceQueue& other,
+        const allocator_type&          allocator = allocator_type());
+
+    Policy_UriResourceQueue(bslmf::MovableRef<Policy_UriResourceQueue> other)
+        BSLS_KEYWORD_NOEXCEPT;
+
+    Policy_UriResourceQueue(bslmf::MovableRef<Policy_UriResourceQueue> other,
+                            const allocator_type& allocator);
+
+    Policy_UriResourceQueue& operator=(const Policy_UriResourceQueue& other);
+
+    Policy_UriResourceQueue&
+    operator=(bslmf::MovableRef<Policy_UriResourceQueue> other);
+
+    allocator_type get_allocator() const;
+
+    /// Get the string representation of the domain name for the resource.
+    const bsl::string& domainName() const;
+
+    /// Get the string representation of the queue name for the resource.
+    const bsl::string& queueName() const;
 };
 
 class Policy_UriResource {
@@ -198,7 +254,26 @@ class Policy_UriResource {
         d_resource;
 
   public:
+    typedef bsl::allocator<> allocator_type;
+
     Policy_UriResource();
+
+    explicit Policy_UriResource(const allocator_type& allocator);
+
+    Policy_UriResource(const Policy_UriResource& other,
+                       const allocator_type&     allocator = allocator_type());
+
+    Policy_UriResource(bslmf::MovableRef<Policy_UriResource> other)
+        BSLS_KEYWORD_NOEXCEPT;
+
+    Policy_UriResource(bslmf::MovableRef<Policy_UriResource> other,
+                       const allocator_type&                 allocator);
+
+    Policy_UriResource& operator=(const Policy_UriResource& other);
+
+    Policy_UriResource& operator=(bslmf::MovableRef<Policy_UriResource> other);
+
+    allocator_type get_allocator() const;
 
     BSLA_NODISCARD
     static int parse(Policy_UriResource* result,

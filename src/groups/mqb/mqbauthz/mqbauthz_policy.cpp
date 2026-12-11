@@ -50,24 +50,19 @@ namespace mqbauthz {
 
 namespace {
 
-struct Policy_UriResource_Matcher {
+struct Policy_UriResourceMatcher {
     const bmqt::Uri* d_uri;
 
-    Policy_UriResource_Matcher(const bmqt::Uri* uri)
-    : d_uri(uri)
+    bool operator()(bsl::monostate) const { return false; }
+    bool operator()(Policy_UriResourceAll) const { return true; }
+    bool operator()(const Policy_UriResourceDomain& domain) const
     {
+        return d_uri->domain() == domain.domainName();
     }
-
-    bool operator()(bsl::monostate) { return false; }
-    bool operator()(Policy_UriResourceAll) { return true; }
-    bool operator()(const Policy_UriResourceDomain& domain)
+    bool operator()(const Policy_UriResourceQueue& queue) const
     {
-        return d_uri->domain() == domain.d_domainName;
-    }
-    bool operator()(const Policy_UriResourceQueue& queue)
-    {
-        return d_uri->domain() == queue.d_domainName &&
-               d_uri->queue() == queue.d_queueName;
+        return d_uri->domain() == queue.domainName() &&
+               d_uri->queue() == queue.queueName();
     }
 };
 
@@ -82,20 +77,195 @@ const char* Policy_UriResource::k_PATTERN =
     "^(?P<domainResource>[a-zA-Z0-9-_.]+)(/"
     "(?P<queueResource>[a-zA-Z0-9-_.]+))?";
 
-Policy_UriResourceDomain::Policy_UriResourceDomain(bsl::string_view domainName)
-: d_domainName(domainName)
+Policy_UriResourceDomain::Policy_UriResourceDomain(
+    bsl::string_view      domainName,
+    const allocator_type& allocator)
+: d_domainName(domainName.data(), domainName.length(), allocator)
 {
 }
 
-Policy_UriResourceQueue::Policy_UriResourceQueue(bsl::string_view domainName,
-                                                 bsl::string_view queueName)
-: d_domainName(domainName)
-, d_queueName(queueName)
+Policy_UriResourceDomain::Policy_UriResourceDomain(
+    const Policy_UriResourceDomain& other,
+    const allocator_type&           allocator)
+: COPY_INIT_ALLOC(other, d_domainName, allocator)
 {
+}
+
+Policy_UriResourceDomain::Policy_UriResourceDomain(
+    bslmf::MovableRef<Policy_UriResourceDomain> other) BSLS_KEYWORD_NOEXCEPT
+: MOVE_INIT(other, d_domainName)
+{
+}
+
+Policy_UriResourceDomain::Policy_UriResourceDomain(
+    bslmf::MovableRef<Policy_UriResourceDomain> other,
+    const allocator_type&                       allocator)
+: MOVE_INIT_ALLOC(other, d_domainName, allocator)
+{
+}
+
+Policy_UriResourceDomain&
+Policy_UriResourceDomain::operator=(const Policy_UriResourceDomain& other)
+{
+    if (this == &other) {
+        return *this;  // RETURN
+    }
+
+    d_domainName = other.d_domainName;
+    return *this;
+}
+
+Policy_UriResourceDomain& Policy_UriResourceDomain::operator=(
+    bslmf::MovableRef<Policy_UriResourceDomain> other)
+{
+    Policy_UriResourceDomain& otherRef = other;
+    if (this == &otherRef) {
+        return *this;  // RETURN
+    }
+
+    d_domainName = MOVE_FIELD(other, d_domainName);
+    return *this;
+}
+
+Policy_UriResourceDomain::allocator_type
+Policy_UriResourceDomain::get_allocator() const
+{
+    return d_domainName.get_allocator();
+}
+
+const bsl::string& Policy_UriResourceDomain::domainName() const
+{
+    return d_domainName;
+}
+
+Policy_UriResourceQueue::Policy_UriResourceQueue(
+    bsl::string_view      domainName,
+    bsl::string_view      queueName,
+    const allocator_type& allocator)
+: d_domainName(domainName.data(), domainName.length(), allocator)
+, d_queueName(queueName.data(), queueName.length(), allocator)
+{
+}
+
+Policy_UriResourceQueue::Policy_UriResourceQueue(
+    const Policy_UriResourceQueue& other,
+    const allocator_type&          allocator)
+: COPY_INIT_ALLOC(other, d_domainName, allocator)
+, COPY_INIT_ALLOC(other, d_queueName, allocator)
+{
+}
+
+Policy_UriResourceQueue::Policy_UriResourceQueue(
+    bslmf::MovableRef<Policy_UriResourceQueue> other) BSLS_KEYWORD_NOEXCEPT
+: MOVE_INIT(other, d_domainName),
+  MOVE_INIT(other, d_queueName)
+{
+}
+
+Policy_UriResourceQueue::Policy_UriResourceQueue(
+    bslmf::MovableRef<Policy_UriResourceQueue> other,
+    const allocator_type&                      allocator)
+: MOVE_INIT_ALLOC(other, d_domainName, allocator)
+, MOVE_INIT_ALLOC(other, d_queueName, allocator)
+{
+}
+
+Policy_UriResourceQueue&
+Policy_UriResourceQueue::operator=(const Policy_UriResourceQueue& other)
+{
+    if (this == &other) {
+        return *this;  // RETURN
+    }
+
+    d_domainName = other.d_domainName;
+    d_queueName  = other.d_queueName;
+    return *this;
+}
+
+Policy_UriResourceQueue& Policy_UriResourceQueue::operator=(
+    bslmf::MovableRef<Policy_UriResourceQueue> other)
+{
+    Policy_UriResourceQueue& otherRef = other;
+    if (this == &otherRef) {
+        return *this;  // RETURN
+    }
+
+    d_domainName = MOVE_FIELD(other, d_domainName);
+    d_queueName  = MOVE_FIELD(other, d_queueName);
+    return *this;
+}
+
+Policy_UriResourceQueue::allocator_type
+Policy_UriResourceQueue::get_allocator() const
+{
+    return d_domainName.get_allocator();
+}
+
+const bsl::string& Policy_UriResourceQueue::domainName() const
+{
+    return d_domainName;
+}
+
+const bsl::string& Policy_UriResourceQueue::queueName() const
+{
+    return d_queueName;
 }
 
 Policy_UriResource::Policy_UriResource()
+: d_resource()
 {
+}
+
+Policy_UriResource::Policy_UriResource(const allocator_type& allocator)
+: d_resource(bsl::allocator_arg, allocator)
+{
+}
+
+Policy_UriResource::Policy_UriResource(const Policy_UriResource& other,
+                                       const allocator_type&     allocator)
+: d_resource(bsl::allocator_arg, allocator, other.d_resource)
+{
+}
+
+Policy_UriResource::Policy_UriResource(
+    bslmf::MovableRef<Policy_UriResource> other) BSLS_KEYWORD_NOEXCEPT
+: MOVE_INIT(other, d_resource)
+{
+}
+
+Policy_UriResource::Policy_UriResource(
+    bslmf::MovableRef<Policy_UriResource> other,
+    const allocator_type&                 allocator)
+: d_resource(bsl::allocator_arg, allocator, MOVE_FIELD(other, d_resource))
+{
+}
+
+Policy_UriResource&
+Policy_UriResource::operator=(const Policy_UriResource& other)
+{
+    if (this == &other) {
+        return *this;  // RETURN
+    }
+
+    d_resource = other.d_resource;
+    return *this;
+}
+
+Policy_UriResource&
+Policy_UriResource::operator=(bslmf::MovableRef<Policy_UriResource> other)
+{
+    Policy_UriResource& otherRef = other;
+    if (this == &otherRef) {
+        return *this;  // RETURN
+    }
+
+    d_resource = MOVE_FIELD(other, d_resource);
+    return *this;
+}
+
+Policy_UriResource::allocator_type Policy_UriResource::get_allocator() const
+{
+    return d_resource.get_allocator();
 }
 
 BSLA_NODISCARD
@@ -114,7 +284,7 @@ int Policy_UriResource::parse(Policy_UriResource* result,
         return k_NO_MATCH;
     }
 
-    *result = Policy_UriResource();
+    result->d_resource.emplace<bsl::monostate>();
 
     // Empty strings in matches indicate the pattern was not found.
 
@@ -146,7 +316,7 @@ int Policy_UriResource::parse(Policy_UriResource* result,
 
 bool Policy_UriResource::matches(const bmqt::Uri& uri) const
 {
-    Policy_UriResource_Matcher matcher(&uri);
+    Policy_UriResourceMatcher matcher = {&uri};
     return bsl::visit(matcher, d_resource);
 }
 
