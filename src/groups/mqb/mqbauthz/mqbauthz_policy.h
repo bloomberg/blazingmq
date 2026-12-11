@@ -286,7 +286,8 @@ class Policy_UriResource {
 
 class Policy_Permission {
   private:
-    typedef bsl::vector<mqbpoly::Resource> ResourceList;
+    typedef bsl::vector<mqbpoly::Resource>  ResourceList;
+    typedef bsl::vector<Policy_UriResource> UriResourceList;
 
     BALL_LOG_SET_CLASS_CATEGORY("MQBAUTHZ.POLICY_URIRESOURCE");
 
@@ -295,8 +296,8 @@ class Policy_Permission {
     bool              d_connectProxy;
     bool              d_connectAdmin;
     bool              d_connectClusterNode;
-    ResourceList      d_queueRead;
-    ResourceList      d_queueWrite;
+    UriResourceList   d_queueRead;
+    UriResourceList   d_queueWrite;
     bool              d_executeAdminCommand;
 
   public:
@@ -327,8 +328,12 @@ class Policy_Permission {
   private:
     int updateAction(const bsl::string& action, const ResourceList& resources);
 
-    static bool matchUri(bsl::string_view    uriStr,
-                         const ResourceList& resources);
+    BSLA_NODISCARD
+    static int parseResources(UriResourceList*    result,
+                              const ResourceList& resources);
+
+    static bool matchUri(bsl::string_view       uriStr,
+                         const UriResourceList& resources);
 
   public:
     BSLA_NODISCARD

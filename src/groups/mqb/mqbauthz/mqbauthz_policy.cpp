@@ -50,6 +50,15 @@ namespace mqbauthz {
 
 namespace {
 
+struct MatchesUri {
+    const bmqt::Uri* d_uri;
+
+    bool operator()(const Policy_UriResource& resource) const
+    {
+        return resource.matches(*d_uri);
+    }
+};
+
 struct Policy_UriResourceMatcher {
     const bmqt::Uri* d_uri;
 
@@ -434,7 +443,7 @@ Policy_Permission::allocator_type Policy_Permission::get_allocator() const
 int Policy_Permission::updateAction(const bsl::string&  action,
                                     const ResourceList& resources)
 {
-    enum { k_OK = 0, k_INVALID_ACTION };
+    enum { k_OK = 0, k_INVALID_ACTION, k_INVALID_RESOURCE };
 
     if (action == "connectClient") {
         d_connectClient = true;
@@ -448,11 +457,12 @@ int Policy_Permission::updateAction(const bsl::string&  action,
     else if (action == "connectClusterNode") {
         d_connectClusterNode = true;
     }
-    else if (action == "queueRead") {
-        d_queueRead = resources;
-    }
-    else if (action == "queueWrite") {
-        d_queueWrite = resources;
+    else if (action == "queueRead" || action == "queueWrite") {
+        UriResourceList* target = action == "queueRead" ? &d_queueRead
+                                                        : &d_queueWrite;
+        if (0 != parseResources(target, resources)) {
+            return k_INVALID_RESOURCE;  // RETURN
+        }
     }
     else if (action == "executeAdminCommand") {
         d_executeAdminCommand = true;
@@ -464,8 +474,29 @@ int Policy_Permission::updateAction(const bsl::string&  action,
     return k_OK;
 }
 
-bool Policy_Permission::matchUri(bsl::string_view    uriStr,
-                                 const ResourceList& resources)
+int Policy_Permission::parseResources(UriResourceList*    result,
+                                      const ResourceList& resources)
+{
+    enum { k_OK = 0, k_INVALID_RESOURCE };
+
+    result->clear();
+    result->reserve(resources.size());
+
+    for (ResourceList::const_iterator it  = resources.cbegin(),
+                                      end = resources.cend();
+         it != end;
+         ++it) {
+        result->emplace_back();
+        if (0 != Policy_UriResource::parse(&result->back(), it->id())) {
+            return k_INVALID_RESOURCE;  // RETURN
+        }
+    }
+
+    return k_OK;
+}
+
+bool Policy_Permission::matchUri(bsl::string_view       uriStr,
+                                 const UriResourceList& resources)
 {
     /*
     Ok so we need to define the syntax of patterns on URI matching
@@ -481,32 +512,21 @@ bool Policy_Permission::matchUri(bsl::string_view    uriStr,
     "*"
 
     */
-    bmqt::Uri uri;
-    int       rc = bmqt::UriParser::parse(&uri, NULL, uriStr);
+    if (resources.empty()) {
+        return false;  // RETURN
+    }
+
+    bdlma::LocalSequentialAllocator<256> localAllocator;
+    bmqt::Uri                            uri(&localAllocator);
+    int rc = bmqt::UriParser::parse(&uri, NULL, uriStr);
     if (rc != 0) {
         // Invalid URIs don't match
         return false;
     }
 
-    for (ResourceList::const_iterator it  = resources.cbegin(),
-                                      end = resources.cend();
-         it != end;
-         ++it) {
-        Policy_UriResource uriResource;
-        rc = Policy_UriResource::parse(&uriResource, it->id());
-
-        if (rc != 0) {
-            // TODO(tfoxhall): Maybe we should parse the resource as a URI
-            // matcher earlier?
-            return false;  // RETURN
-        }
-
-        if (uriResource.matches(uri)) {
-            return true;
-        }
-    }
-
-    return false;
+    MatchesUri matchesUri = {&uri};
+    return bsl::find_if(resources.cbegin(), resources.cend(), matchesUri) !=
+           resources.cend();
 }
 
 BSLA_NODISCARD
