@@ -2021,6 +2021,82 @@ static void test22_resumeAfterTTL()
     BMQTST_ASSERT_EQ(C1->_numMessages("b"), 6);
 }
 
+static void test23_purgeAppWithStuckMessage()
+// ------------------------------------------------------------------------
+// PURGE APP WITH STUCK MESSAGE
+//
+// Concerns:
+//   1. Purging an App whose message is stuck in the PushStream does not
+//      affect delivery of the same message to other Apps.
+//
+// Plan:
+//  Make the data stream of 1   2
+//                          |   |
+//  where   "a" state is   PAL  RP
+//          "b" state is    -   PS
+//                              |
+//                              iterator
+//
+//  PS - PushStream, PAL - PutAsideList, RP - Resume Point
+//  Then purge "a" (twice) and verify that "b" receives 2.
+//
+// Testing:
+//   'afterQueuePurged'.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("PURGE APP WITH STUCK MESSAGE");
+
+    mqbconfm::Domain          config = fanoutConfig();
+    bsl::vector<bsl::string>& appIDs = config.mode().fanout().appIDs();
+    appIDs.emplace_back("a");
+    appIDs.emplace_back("b");
+
+    mqbblp::QueueEngineTester                                tester(config,
+                                     false,  // start scheduler
+                                     bmqtst::TestHelperUtil::allocator());
+    mqbblp::QueueEngineTesterGuard<mqbblp::RelayQueueEngine> guard(&tester);
+
+    mqbmock::QueueHandle* C1 = tester.getHandle("C1@a readCount=1");
+    BMQTST_ASSERT_NE(C1, k_nullHandle_p);
+    BMQTST_ASSERT_EQ(C1, tester.getHandle("C1@b readCount=1"));
+
+    BMQTST_ASSERT_EQ(tester.configureHandle(
+                         "C1@a consumerPriority=1 consumerPriorityCount=1"),
+                     0);
+    BMQTST_ASSERT_EQ(tester.configureHandle(
+                         "C1@b consumerPriority=1 consumerPriorityCount=1"),
+                     0);
+
+    C1->_setCanDeliver("a", false);
+
+    // {a, 1} goes to the PAL
+    tester.post("1", 0);
+    tester.push(guard.engine(), "a", "1", false);
+    guard.engine()->afterNewMessage();
+
+    // {a, 2} is stuck in the PushStream (Resume Point)
+    tester.post("2", 0);
+    tester.push(guard.engine(), "a", "2", false);
+    guard.engine()->afterNewMessage();
+
+    BMQTST_ASSERT_EQ(C1->_numMessages("a"), 0);
+    BMQTST_ASSERT_EQ(C1->_numMessages("b"), 0);
+
+    // {b, 2} joins the stuck message
+    tester.push(guard.engine(), "b", "2", false);
+
+    tester.purgeQueue("a");
+    tester.purgeQueue("a");
+
+    guard.engine()->afterNewMessage();
+
+    PVV(L_ << ": C1@a Messages: " << C1->_messages("a"));
+    PVV(L_ << ": C1@b Messages: " << C1->_messages("b"));
+
+    BMQTST_ASSERT_EQ(C1->_numMessages("a"), 0);
+    BMQTST_ASSERT_EQ(C1->_numMessages("b"), 1);
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -2042,6 +2118,7 @@ int main(int argc, char* argv[])
 
         switch (_testCase) {
         case 0:
+        case 23: test23_purgeAppWithStuckMessage(); break;
         case 22: test22_resumeAfterTTL(); break;
         case 21: test21_deliverOutOfOrder(); break;
         case 20: test20_handleParametersLimits(); break;

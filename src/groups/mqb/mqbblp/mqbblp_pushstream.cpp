@@ -145,6 +145,12 @@ void PushStreamIterator::removeAllElements()
 }
 
 // MANIPULATORS
+void PushStreamIterator::resetElement()
+{
+    d_currentElement = 0;
+    d_currentOrdinal = mqbi::Storage::k_INVALID_ORDINAL;
+}
+
 bool PushStreamIterator::advance()
 {
     // PRECONDITIONS

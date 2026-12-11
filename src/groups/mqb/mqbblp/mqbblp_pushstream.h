@@ -362,6 +362,13 @@ class PushStreamIterator : public mqbi::StorageIterator {
     /// TODO: refactor iterators to remove cached data.
     void clearCache() BSLS_KEYWORD_OVERRIDE;
 
+    /// @brief Forget the cached element so the next `element` call looks it
+    ///        up again from the current PUSH GUID.
+    ///
+    /// Must be called after removing elements of the current PUSH GUID
+    /// without using this iterator.
+    void resetElement();
+
     bool advance() BSLS_KEYWORD_OVERRIDE;
 
     /// If the specified `atEnd` is `true`, reset the iterator to point to the
