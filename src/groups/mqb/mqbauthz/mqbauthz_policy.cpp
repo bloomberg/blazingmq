@@ -23,9 +23,11 @@
 
 // BDE
 #include <bdlb_pairutil.h>
+#include <bdlma_localsequentialallocator.h>
 #include <bdlpcre_regex.h>
 #include <bsl_algorithm.h>
 #include <bsl_optional.h>
+#include <bsl_set.h>
 #include <bsl_string_view.h>
 #include <bsl_unordered_map.h>
 #include <bsl_variant.h>
@@ -33,6 +35,7 @@
 #include <bsla_maybeunused.h>
 #include <bsla_nodiscard.h>
 #include <bslma_constructionutil.h>
+#include <bslmf_assert.h>
 #include <bslmf_movableref.h>
 
 // Helpers for writing AA-aware move constructors
@@ -48,37 +51,28 @@ namespace mqbauthz {
 
 namespace {
 
-typedef bsl::unordered_map<BloombergLP::mqbpoly::Identity,
-                           BloombergLP::mqbauthz::Policy_Permission>
-    RoleMap;
+struct MatchesUri {
+    const bmqt::Uri* d_uri;
 
-struct ContainsRole {
-    bsl::string_view d_role;
-
-    bool operator()(const RoleMap::value_type& entry)
+    bool operator()(const Policy_UriResource& resource) const
     {
-        return entry.first.name() == d_role;
+        return resource.matches(*d_uri);
     }
 };
 
-struct Policy_UriResource_Matcher {
+struct Policy_UriResourceMatcher {
     const bmqt::Uri* d_uri;
 
-    Policy_UriResource_Matcher(const bmqt::Uri* uri)
-    : d_uri(uri)
+    bool operator()(bsl::monostate) const { return false; }
+    bool operator()(Policy_UriResourceAll) const { return true; }
+    bool operator()(const Policy_UriResourceDomain& domain) const
     {
+        return d_uri->domain() == domain.domainName();
     }
-
-    bool operator()(bsl::monostate) { return false; }
-    bool operator()(Policy_UriResourceAll) { return true; }
-    bool operator()(const Policy_UriResourceDomain& domain)
+    bool operator()(const Policy_UriResourceQueue& queue) const
     {
-        return d_uri->domain() == domain.d_domainName;
-    }
-    bool operator()(const Policy_UriResourceQueue& queue)
-    {
-        return d_uri->domain() == queue.d_domainName &&
-               d_uri->queue() == queue.d_queueName;
+        return d_uri->domain() == queue.domainName() &&
+               d_uri->queue() == queue.queueName();
     }
 };
 
@@ -88,25 +82,203 @@ struct Policy_UriResource_Matcher {
 // Policy_UriResource
 // ==================
 
-const char* Policy_UriResource::k_PATTERN =
-    "^(?P<allResources>\\*)|"
-    "^(?P<domainResource>[a-zA-Z0-9-_.]+)(/"
-    "(?P<queueResource>[a-zA-Z0-9-_.]+))?";
+// Guards against this assumption changing in bmqt::Uri
+BSLMF_ASSERT(bmqt::Uri::k_QUEUENAME_MAX_LENGTH == 64);
 
-Policy_UriResourceDomain::Policy_UriResourceDomain(bsl::string_view domainName)
-: d_domainName(domainName)
+const char* Policy_UriResource::k_PATTERN =
+    "^(?:(?P<allResources>\\*)|"
+    "(?P<domainResource>(?![^/]*\\.\\.)[a-zA-Z0-9_.-]+)"
+    "(?:/(?P<queueResource>[a-zA-Z0-9_.-]{1,64}))?)\\z";
+
+Policy_UriResourceDomain::Policy_UriResourceDomain(
+    bsl::string_view      domainName,
+    const allocator_type& allocator)
+: d_domainName(domainName.data(), domainName.length(), allocator)
 {
 }
 
-Policy_UriResourceQueue::Policy_UriResourceQueue(bsl::string_view domainName,
-                                                 bsl::string_view queueName)
-: d_domainName(domainName)
-, d_queueName(queueName)
+Policy_UriResourceDomain::Policy_UriResourceDomain(
+    const Policy_UriResourceDomain& other,
+    const allocator_type&           allocator)
+: COPY_INIT_ALLOC(other, d_domainName, allocator)
 {
+}
+
+Policy_UriResourceDomain::Policy_UriResourceDomain(
+    bslmf::MovableRef<Policy_UriResourceDomain> other) BSLS_KEYWORD_NOEXCEPT
+: MOVE_INIT(other, d_domainName)
+{
+}
+
+Policy_UriResourceDomain::Policy_UriResourceDomain(
+    bslmf::MovableRef<Policy_UriResourceDomain> other,
+    const allocator_type&                       allocator)
+: MOVE_INIT_ALLOC(other, d_domainName, allocator)
+{
+}
+
+Policy_UriResourceDomain&
+Policy_UriResourceDomain::operator=(const Policy_UriResourceDomain& other)
+{
+    if (this == &other) {
+        return *this;  // RETURN
+    }
+
+    d_domainName = other.d_domainName;
+    return *this;
+}
+
+Policy_UriResourceDomain& Policy_UriResourceDomain::operator=(
+    bslmf::MovableRef<Policy_UriResourceDomain> other)
+{
+    Policy_UriResourceDomain& otherRef = other;
+    if (this == &otherRef) {
+        return *this;  // RETURN
+    }
+
+    d_domainName = MOVE_FIELD(other, d_domainName);
+    return *this;
+}
+
+Policy_UriResourceDomain::allocator_type
+Policy_UriResourceDomain::get_allocator() const
+{
+    return d_domainName.get_allocator();
+}
+
+const bsl::string& Policy_UriResourceDomain::domainName() const
+{
+    return d_domainName;
+}
+
+Policy_UriResourceQueue::Policy_UriResourceQueue(
+    bsl::string_view      domainName,
+    bsl::string_view      queueName,
+    const allocator_type& allocator)
+: d_domainName(domainName.data(), domainName.length(), allocator)
+, d_queueName(queueName.data(), queueName.length(), allocator)
+{
+}
+
+Policy_UriResourceQueue::Policy_UriResourceQueue(
+    const Policy_UriResourceQueue& other,
+    const allocator_type&          allocator)
+: COPY_INIT_ALLOC(other, d_domainName, allocator)
+, COPY_INIT_ALLOC(other, d_queueName, allocator)
+{
+}
+
+Policy_UriResourceQueue::Policy_UriResourceQueue(
+    bslmf::MovableRef<Policy_UriResourceQueue> other) BSLS_KEYWORD_NOEXCEPT
+: MOVE_INIT(other, d_domainName),
+  MOVE_INIT(other, d_queueName)
+{
+}
+
+Policy_UriResourceQueue::Policy_UriResourceQueue(
+    bslmf::MovableRef<Policy_UriResourceQueue> other,
+    const allocator_type&                      allocator)
+: MOVE_INIT_ALLOC(other, d_domainName, allocator)
+, MOVE_INIT_ALLOC(other, d_queueName, allocator)
+{
+}
+
+Policy_UriResourceQueue&
+Policy_UriResourceQueue::operator=(const Policy_UriResourceQueue& other)
+{
+    if (this == &other) {
+        return *this;  // RETURN
+    }
+
+    d_domainName = other.d_domainName;
+    d_queueName  = other.d_queueName;
+    return *this;
+}
+
+Policy_UriResourceQueue& Policy_UriResourceQueue::operator=(
+    bslmf::MovableRef<Policy_UriResourceQueue> other)
+{
+    Policy_UriResourceQueue& otherRef = other;
+    if (this == &otherRef) {
+        return *this;  // RETURN
+    }
+
+    d_domainName = MOVE_FIELD(other, d_domainName);
+    d_queueName  = MOVE_FIELD(other, d_queueName);
+    return *this;
+}
+
+Policy_UriResourceQueue::allocator_type
+Policy_UriResourceQueue::get_allocator() const
+{
+    return d_domainName.get_allocator();
+}
+
+const bsl::string& Policy_UriResourceQueue::domainName() const
+{
+    return d_domainName;
+}
+
+const bsl::string& Policy_UriResourceQueue::queueName() const
+{
+    return d_queueName;
 }
 
 Policy_UriResource::Policy_UriResource()
+: d_resource()
 {
+}
+
+Policy_UriResource::Policy_UriResource(const allocator_type& allocator)
+: d_resource(bsl::allocator_arg, allocator)
+{
+}
+
+Policy_UriResource::Policy_UriResource(const Policy_UriResource& other,
+                                       const allocator_type&     allocator)
+: d_resource(bsl::allocator_arg, allocator, other.d_resource)
+{
+}
+
+Policy_UriResource::Policy_UriResource(
+    bslmf::MovableRef<Policy_UriResource> other) BSLS_KEYWORD_NOEXCEPT
+: MOVE_INIT(other, d_resource)
+{
+}
+
+Policy_UriResource::Policy_UriResource(
+    bslmf::MovableRef<Policy_UriResource> other,
+    const allocator_type&                 allocator)
+: d_resource(bsl::allocator_arg, allocator, MOVE_FIELD(other, d_resource))
+{
+}
+
+Policy_UriResource&
+Policy_UriResource::operator=(const Policy_UriResource& other)
+{
+    if (this == &other) {
+        return *this;  // RETURN
+    }
+
+    d_resource = other.d_resource;
+    return *this;
+}
+
+Policy_UriResource&
+Policy_UriResource::operator=(bslmf::MovableRef<Policy_UriResource> other)
+{
+    Policy_UriResource& otherRef = other;
+    if (this == &otherRef) {
+        return *this;  // RETURN
+    }
+
+    d_resource = MOVE_FIELD(other, d_resource);
+    return *this;
+}
+
+Policy_UriResource::allocator_type Policy_UriResource::get_allocator() const
+{
+    return d_resource.get_allocator();
 }
 
 BSLA_NODISCARD
@@ -125,7 +297,7 @@ int Policy_UriResource::parse(Policy_UriResource* result,
         return k_NO_MATCH;
     }
 
-    *result = Policy_UriResource();
+    result->d_resource.emplace<bsl::monostate>();
 
     // Empty strings in matches indicate the pattern was not found.
 
@@ -157,7 +329,7 @@ int Policy_UriResource::parse(Policy_UriResource* result,
 
 bool Policy_UriResource::matches(const bmqt::Uri& uri) const
 {
-    Policy_UriResource_Matcher matcher(&uri);
+    Policy_UriResourceMatcher matcher = {&uri};
     return bsl::visit(matcher, d_resource);
 }
 
@@ -205,7 +377,7 @@ Policy_Permission::Policy_Permission(const Policy_Permission& other,
 Policy_Permission& Policy_Permission::operator=(const Policy_Permission& other)
 {
     if (this == &other) {
-        return *this;
+        return *this;  // RETURN
     }
 
     d_id                  = other.d_id;
@@ -252,23 +424,17 @@ Policy_Permission::operator=(bslmf::MovableRef<Policy_Permission> other)
 {
     Policy_Permission& otherRef = other;
     if (this == &otherRef) {
-        return *this;
+        return *this;  // RETURN
     }
 
-    if (get_allocator() != otherRef.get_allocator()) {
-        *this = otherRef;
-    }
-    else {
-        typedef bslmf::MovableRefUtil Move;
-        d_id                  = Move::move(otherRef.d_id);
-        d_connectClient       = otherRef.d_connectClient;
-        d_connectProxy        = otherRef.d_connectProxy;
-        d_connectAdmin        = otherRef.d_connectAdmin;
-        d_connectClusterNode  = otherRef.d_connectClusterNode;
-        d_queueRead           = Move::move(otherRef.d_queueRead);
-        d_queueWrite          = Move::move(otherRef.d_queueWrite);
-        d_executeAdminCommand = otherRef.d_executeAdminCommand;
-    }
+    d_id                  = MOVE_FIELD(other, d_id);
+    d_connectClient       = otherRef.d_connectClient;
+    d_connectProxy        = otherRef.d_connectProxy;
+    d_connectAdmin        = otherRef.d_connectAdmin;
+    d_connectClusterNode  = otherRef.d_connectClusterNode;
+    d_queueRead           = MOVE_FIELD(other, d_queueRead);
+    d_queueWrite          = MOVE_FIELD(other, d_queueWrite);
+    d_executeAdminCommand = otherRef.d_executeAdminCommand;
 
     return *this;
 }
@@ -281,7 +447,7 @@ Policy_Permission::allocator_type Policy_Permission::get_allocator() const
 int Policy_Permission::updateAction(const bsl::string&  action,
                                     const ResourceList& resources)
 {
-    enum { k_OK = 0, k_INVALID_ACTION };
+    enum { k_OK = 0, k_INVALID_ACTION, k_INVALID_RESOURCE };
 
     if (action == "connectClient") {
         d_connectClient = true;
@@ -295,11 +461,12 @@ int Policy_Permission::updateAction(const bsl::string&  action,
     else if (action == "connectClusterNode") {
         d_connectClusterNode = true;
     }
-    else if (action == "queueRead") {
-        d_queueRead = resources;
-    }
-    else if (action == "queueWrite") {
-        d_queueWrite = resources;
+    else if (action == "queueRead" || action == "queueWrite") {
+        UriResourceList* target = action == "queueRead" ? &d_queueRead
+                                                        : &d_queueWrite;
+        if (0 != parseResources(target, resources)) {
+            return k_INVALID_RESOURCE;  // RETURN
+        }
     }
     else if (action == "executeAdminCommand") {
         d_executeAdminCommand = true;
@@ -311,8 +478,29 @@ int Policy_Permission::updateAction(const bsl::string&  action,
     return k_OK;
 }
 
-bool Policy_Permission::matchUri(bsl::string_view    uriStr,
-                                 const ResourceList& resources)
+int Policy_Permission::parseResources(UriResourceList*    result,
+                                      const ResourceList& resources)
+{
+    enum { k_OK = 0, k_INVALID_RESOURCE };
+
+    result->clear();
+    result->reserve(resources.size());
+
+    for (ResourceList::const_iterator it  = resources.cbegin(),
+                                      end = resources.cend();
+         it != end;
+         ++it) {
+        result->emplace_back();
+        if (0 != Policy_UriResource::parse(&result->back(), it->id())) {
+            return k_INVALID_RESOURCE;  // RETURN
+        }
+    }
+
+    return k_OK;
+}
+
+bool Policy_Permission::matchUri(bsl::string_view       uriStr,
+                                 const UriResourceList& resources)
 {
     /*
     Ok so we need to define the syntax of patterns on URI matching
@@ -328,32 +516,21 @@ bool Policy_Permission::matchUri(bsl::string_view    uriStr,
     "*"
 
     */
-    bmqt::Uri uri;
-    int       rc = bmqt::UriParser::parse(&uri, NULL, uriStr);
+    if (resources.empty()) {
+        return false;  // RETURN
+    }
+
+    bdlma::LocalSequentialAllocator<256> localAllocator;
+    bmqt::Uri                            uri(&localAllocator);
+    int rc = bmqt::UriParser::parse(&uri, NULL, uriStr);
     if (rc != 0) {
         // Invalid URIs don't match
         return false;
     }
 
-    for (ResourceList::const_iterator it  = resources.cbegin(),
-                                      end = resources.cend();
-         it != end;
-         ++it) {
-        Policy_UriResource uriResource;
-        rc = Policy_UriResource::parse(&uriResource, it->id());
-
-        if (rc != 0) {
-            // TODO(tfoxhall): Maybe we should parse the resource as a URI
-            // matcher earlier?
-            return false;  // RETURN
-        }
-
-        if (uriResource.matches(uri)) {
-            return true;
-        }
-    }
-
-    return false;
+    MatchesUri matchesUri = {&uri};
+    return bsl::find_if(resources.cbegin(), resources.cend(), matchesUri) !=
+           resources.cend();
 }
 
 BSLA_NODISCARD
@@ -456,7 +633,7 @@ Policy::Policy(const Policy& other, const allocator_type& allocator)
 Policy& Policy::operator=(const Policy& other)
 {
     if (this == &other) {
-        return *this;
+        return *this;  // RETURN
     }
 
     d_rolePermissions = other.d_rolePermissions;
@@ -480,16 +657,10 @@ Policy& Policy::operator=(bslmf::MovableRef<Policy> other)
 {
     Policy& otherRef = other;
     if (this == &otherRef) {
-        return *this;
+        return *this;  // RETURN
     }
 
-    if (get_allocator() != otherRef.get_allocator()) {
-        *this = otherRef;
-    }
-    else {
-        typedef bslmf::MovableRefUtil Move;
-        d_rolePermissions = Move::move(otherRef.d_rolePermissions);
-    }
+    d_rolePermissions = MOVE_FIELD(other, d_rolePermissions);
 
     return *this;
 }
@@ -519,7 +690,7 @@ int Policy::parse(Policy*                 result,
          it != end;
          ++it) {
         // Validate the permission
-        Permission permission;
+        Permission permission(allocator);
         int        rc = Permission::parse(&permission, *it, allocator);
         if (rc != 0) {
             return k_INVALID_PERMISSION;
@@ -541,13 +712,14 @@ int Policy::parse(Policy*                 result,
     return k_OK;
 }
 
-bsl::optional<const Policy::Permission*> Policy::get(bsl::string_view role)
+bsl::optional<const Policy::Permission*>
+Policy::get(bsl::string_view role) const
 {
-    bsl::optional<const Permission*> result;
-    ContainsRole                     containsRole = {role};
-    RoleMap::const_iterator permIt = bsl::find_if(d_rolePermissions.cbegin(),
-                                                  d_rolePermissions.cend(),
-                                                  containsRole);
+    bsl::optional<const Permission*>     result;
+    bdlma::LocalSequentialAllocator<128> localAllocator;
+    mqbpoly::Identity                    key(&localAllocator);
+    key.name().assign(role.data(), role.length());
+    RoleMap::const_iterator permIt = d_rolePermissions.find(key);
     if (permIt != d_rolePermissions.cend()) {
         result = &permIt->second;
     }

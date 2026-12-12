@@ -31,6 +31,8 @@
 #include <bslma_bslallocator.h>
 #include <bslma_managedptr.h>
 #include <bslma_testallocatormonitor.h>
+#include <bslma_usesbslmaallocator.h>
+#include <bslmf_assert.h>
 
 // TEST_DRIVER
 #include <bmqtst_testhelper.h>
@@ -90,6 +92,13 @@ class TestPolicy_UriResource : public BaseTest {
 TestPolicy_UriResource::~TestPolicy_UriResource()
 {
 }
+
+// Allocator-aware checks
+BSLMF_ASSERT(bslma::UsesBslmaAllocator<mqbauthz::Policy_UriResource>::value);
+BSLMF_ASSERT(
+    bslma::UsesBslmaAllocator<mqbauthz::Policy_UriResourceDomain>::value);
+BSLMF_ASSERT(
+    bslma::UsesBslmaAllocator<mqbauthz::Policy_UriResourceQueue>::value);
 
 TEST_F(TestPolicy_UriResource, defaultMatchesNone)
 {
@@ -179,6 +188,59 @@ TEST_F(TestPolicy_UriResource, queuePatternMatchesQueue)
          ++it) {
         ASSERT_EQ(0, bmqt::UriParser::parse(&uri, NULL, it->d_uri));
         EXPECT_EQ(it->d_shouldMatch, uriResource.matches(uri));
+    }
+}
+
+TEST_F(TestPolicy_UriResource, resourceSyntax)
+{
+    bsl::allocator<> alloc = bmqtst::TestHelperUtil::allocator();
+
+    const bsl::string maxQueue(bmqt::Uri::k_QUEUENAME_MAX_LENGTH, 'q', alloc);
+    const bsl::string longQueue(bmqt::Uri::k_QUEUENAME_MAX_LENGTH + 1,
+                                'q',
+                                alloc);
+
+    bsl::vector<bsl::string> valid(alloc);
+    valid.emplace_back("*");
+    valid.emplace_back("bmq-test-domain");
+    valid.emplace_back("bmq.test.domain.");
+    valid.emplace_back("a-b_c.d/q-1_2.3");
+    valid.emplace_back("bmq-test-domain/" + maxQueue);
+    valid.emplace_back("bmq-test-domain/a..b");
+
+    bsl::vector<bsl::string> invalid(alloc);
+    invalid.emplace_back("");
+    invalid.emplace_back("*.example.com");
+    invalid.emplace_back("**");
+    invalid.emplace_back("prod/");
+    invalid.emplace_back("prod/*");
+    invalid.emplace_back("prod domain/q");
+    invalid.emplace_back("prod/q1,q2");
+    invalid.emplace_back("prod/q/r");
+    invalid.emplace_back("/q");
+    invalid.emplace_back("dom.~dv");
+    invalid.emplace_back("dom.~dv/q");
+    invalid.emplace_back("a..b");
+    invalid.emplace_back("a..b/q");
+    invalid.emplace_back("prod\n");
+    invalid.emplace_back("bmq-test-domain/" + longQueue);
+
+    for (bsl::vector<bsl::string>::const_iterator it  = valid.cbegin(),
+                                                  end = valid.cend();
+         it != end;
+         ++it) {
+        mqbauthz::Policy_UriResource uriResource(alloc);
+        EXPECT_EQ(0, mqbauthz::Policy_UriResource::parse(&uriResource, *it))
+            << '"' << *it << '"';
+    }
+
+    for (bsl::vector<bsl::string>::const_iterator it  = invalid.cbegin(),
+                                                  end = invalid.cend();
+         it != end;
+         ++it) {
+        mqbauthz::Policy_UriResource uriResource(alloc);
+        EXPECT_NE(0, mqbauthz::Policy_UriResource::parse(&uriResource, *it))
+            << '"' << *it << '"';
     }
 }
 
@@ -724,6 +786,95 @@ TEST_F(TestPolicy_Permission, invalidActionNameFails)
 
     mqbauthz::Policy_Permission permission;
     EXPECT_NE(0, mqbauthz::Policy_Permission::parse(&permission, role, alloc));
+}
+
+TEST_F(TestPolicy_Permission, invalidResourceFails)
+{
+    bsl::allocator<> alloc = bmqtst::TestHelperUtil::allocator();
+
+    bsl::vector<bsl::string_view> testCases(alloc);
+    testCases.emplace_back("{"
+                           "   \"id\": { \"name\": \"testUser\" },"
+                           "   \"permissions\": ["
+                           "       {"
+                           "           \"action\": \"queueRead\","
+                           "           \"resources\": ["
+                           "               { \"id\": \"\" },"
+                           "               { \"id\": \"*\" }"
+                           "           ]"
+                           "       }"
+                           "   ]"
+                           "}");
+    testCases.emplace_back("{"
+                           "   \"id\": { \"name\": \"testUser\" },"
+                           "   \"permissions\": ["
+                           "       {"
+                           "           \"action\": \"queueWrite\","
+                           "           \"resources\": ["
+                           "               { \"id\": \"*\" },"
+                           "               { \"id\": \"/test-queue\" }"
+                           "           ]"
+                           "       }"
+                           "   ]"
+                           "}");
+
+    for (bsl::vector<bsl::string_view>::const_iterator it = testCases.cbegin(),
+                                                       end = testCases.cend();
+         it != end;
+         ++it) {
+        mqbpoly::Role role(alloc.mechanism());
+        ASSERT_EQ(0, decodeRoleJson(&role, *it));
+
+        mqbauthz::Policy_Permission permission;
+        EXPECT_NE(
+            0,
+            mqbauthz::Policy_Permission::parse(&permission, role, alloc));
+    }
+}
+
+TEST_F(TestPolicy_Permission, resourcesOutliveRole)
+{
+    bsl::allocator<> alloc = bmqtst::TestHelperUtil::allocator();
+
+    mqbauthz::Policy_Permission permission(alloc);
+    {
+        bsl::string_view roleJson =
+            "{"
+            "   \"id\": { \"name\": \"testUser\" },"
+            "   \"permissions\": ["
+            "       {"
+            "           \"action\": \"queueRead\","
+            "           \"resources\": ["
+            "               { \"id\": \"bmq-test-domain-with-a-long-name\" }"
+            "           ]"
+            "       },"
+            "       {"
+            "           \"action\": \"queueWrite\","
+            "           \"resources\": ["
+            "               { \"id\": "
+            "\"bmq-test-domain-with-a-long-name/test-queue-with-a-long-name\" "
+            "}"
+            "           ]"
+            "       }"
+            "   ]"
+            "}";
+
+        mqbpoly::Role role(alloc.mechanism());
+        ASSERT_EQ(0, decodeRoleJson(&role, roleJson));
+        ASSERT_EQ(
+            0,
+            mqbauthz::Policy_Permission::parse(&permission, role, alloc));
+    }
+
+    mqbauthz::Policy_Permission copy(permission, alloc);
+
+    EXPECT_TRUE(copy.isQueueReadAllowed(
+        "bmq://bmq-test-domain-with-a-long-name/any-queue"));
+    EXPECT_FALSE(copy.isQueueReadAllowed("bmq://other-domain/any-queue"));
+    EXPECT_TRUE(copy.isQueueWriteAllowed(
+        "bmq://bmq-test-domain-with-a-long-name/test-queue-with-a-long-name"));
+    EXPECT_FALSE(copy.isQueueWriteAllowed(
+        "bmq://bmq-test-domain-with-a-long-name/other-queue"));
 }
 
 class TestPolicy : public BaseTest {
