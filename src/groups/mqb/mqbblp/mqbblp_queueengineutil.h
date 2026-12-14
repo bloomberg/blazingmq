@@ -90,8 +90,9 @@ struct QueueEngineUtil {
     // CLASS METHODS
 
     /// Checks if the current number of connected producers and consumers
-    /// for the appId in the specified `handleParameters` in the specified
-    /// `queueState`, plus the read and write counters in the
+    /// for the specified `appId` (the appId in the specified
+    /// `handleParameters`) in the specified `queueState`, plus the read and
+    /// write counters in the
     /// `handleParameters` exceeds the predefined limit.  The limit checked
     /// against is the corresponding `maxConsumers` and `maxProducers` as
     /// set in the `Domain` structure.  If any of those limits is set to 0,
@@ -102,7 +103,8 @@ struct QueueEngineUtil {
     static bool consumerAndProducerLimitsAreValid(
         QueueState*                                queueState,
         bsl::ostream&                              errorDescription,
-        const bmqp_ctrlmsg::QueueHandleParameters& handleParameters);
+        const bmqp_ctrlmsg::QueueHandleParameters& handleParameters,
+        const bsl::string&                         appId);
 
     /// Return 0 if the specified `handleParameters` contains a uri that
     /// matches the uri of the queue associated with the specified `handle`,
@@ -383,6 +385,9 @@ struct QueueEngineUtil_AppState {
 
     bool d_isAuthorized;
 
+    /// `true` if the engine was told the appId is in the domain config.
+    bool d_isDomainApp;
+
     bdlmt::EventScheduler* d_scheduler_p;
 
     /// EventHandle for poison pill message throttling.
@@ -554,6 +559,10 @@ struct QueueEngineUtil_AppState {
     /// pending data.
     void unauthorize();
 
+    /// Set whether the appId is in the domain config to the specified
+    /// `value`.
+    void setDomainApp(bool value);
+
     /// Save the specified `guid` in the PutAside list of messages for which
     /// there is no matching subscription.  The delivery of those messages will
     // be attempted upon configuration change.
@@ -622,6 +631,10 @@ struct QueueEngineUtil_AppState {
 
     /// Return `true` if this App is authorized.
     bool isAuthorized() const;
+
+    /// Return `true` if the engine was told the appId is in the domain
+    /// config.
+    bool isDomainApp() const;
 
     /// Return the current resume point (empty when none).
     const bmqt::MessageGUID& resumePoint() const;
@@ -1001,6 +1014,11 @@ inline const bsl::string& QueueEngineUtil_AppState::appId() const
 inline bool QueueEngineUtil_AppState::isAuthorized() const
 {
     return d_isAuthorized;
+}
+
+inline bool QueueEngineUtil_AppState::isDomainApp() const
+{
+    return d_isDomainApp;
 }
 
 inline const bmqt::MessageGUID& QueueEngineUtil_AppState::resumePoint() const

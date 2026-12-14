@@ -166,15 +166,13 @@ void QueueState::updateStats()
         .setWriterCount(handleParameters().writeCount());
 }
 
-mqbi::QueueCounts QueueState::consumerAndProducerCounts(
-    const bmqp_ctrlmsg::QueueHandleParameters& params) const
+mqbi::QueueCounts
+QueueState::consumerAndProducerCounts(const bsl::string& appId) const
 {
     // executed by the *QUEUE DISPATCHER* thread
 
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(queue()->inDispatcherThread());
-
-    const char* appId = bmqp::QueueUtil::extractAppId(params);
 
     SubQueuesHandleParameters::const_iterator it =
         d_subQueuesHandleParameters.find(appId);

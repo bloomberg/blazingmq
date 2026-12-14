@@ -160,8 +160,7 @@ class RootQueueEngine BSLS_KEYWORD_FINAL : public mqbi::QueueEngine {
     ///
     /// THREAD: This method is called from any thread.
     int initializeAppId(const bsl::string& appId,
-                        unsigned int       upstreamSubQueueId,
-                        bool               isReconfigure);
+                        unsigned int       upstreamSubQueueId);
 
     /// Return true if the specified `handle` is registered for the
     /// specified `appId`.  Return false otherwise.
@@ -176,6 +175,10 @@ class RootQueueEngine BSLS_KEYWORD_FINAL : public mqbi::QueueEngine {
     Apps::iterator makeSubStream(const bsl::string&      appId,
                                  const mqbu::StorageKey& appKey,
                                  unsigned int            upstreamSubQueueId);
+
+    /// Erase the App at the specified `iter` if the App is not in the domain
+    /// config, has no virtual storage, and has no readers.
+    void eraseAppIfUnused(Apps::iterator iter);
 
     bool validate(unsigned int upstreamSubQueueId) const;
 

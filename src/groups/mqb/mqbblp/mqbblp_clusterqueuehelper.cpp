@@ -1744,14 +1744,11 @@ void ClusterQueueHelper::processOpenQueueRequest(
         if (d_clusterState_p->isSelfPrimary(pid)) {
             // At primary.
 
-            // Allocate the upstream subQueueId here too, though there is no
-            // upstream to advertise it to.  It is this node's own id for the
-            // App and it outlives the role: 'convertToLocal' keeps the ones a
-            // replica allocated, and a queue this node has been primary for
-            // since creation needs them just the same if primaryship moves
-            // away.  Without this, such a queue is the one shape that has
-            // none, and its Apps end up numbered by 'QueueState::adopt's
-            // fallback instead.
+            // Allocate the upstream subQueueId here too, though self has no
+            // upstream.  'RootQueueEngine::getHandle' gives the App this id.
+            // The id outlives the role: 'convertToLocal' keeps the ids a
+            // replica allocated, and the Reopen request carries the id after
+            // primaryship moves away.
             assignUpstreamSubqueueId(context);
 
             // As for a replica: the id is this node's own and outlives the
@@ -3830,6 +3827,15 @@ void ClusterQueueHelper::closeQueueDispatched(
             // REVISIT: why 'E_SUCCESS' when 'hasReopenFailed'?
             status.code() = 0;
             callback(status);
+        }
+
+        if (d_cluster_p->isRaftEnabled() &&
+            d_clusterState_p->isSelfPrimary(queueContext->partitionId())) {
+            // The relay engine dispatched this close while self was a
+            // replica.  Keep the stream.  This is to avoid erasing the
+            // upstream subQueueId that a later open on self reuses
+            // ('assignUpstreamSubqueueId', 'RootQueueEngine::getHandle').
+            return;  // RETURN
         }
 
         subtractCounters(&qinfo, handleParameters, iter);

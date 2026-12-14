@@ -289,13 +289,13 @@ class BroadcastVisitor : public Routers::Visitor {
 bool QueueEngineUtil::consumerAndProducerLimitsAreValid(
     QueueState*                                queueState,
     bsl::ostream&                              errorDescription,
-    const bmqp_ctrlmsg::QueueHandleParameters& handleParameters)
+    const bmqp_ctrlmsg::QueueHandleParameters& handleParameters,
+    const bsl::string&                         appId)
 {
     BSLS_ASSERT_SAFE(queueState);
 
     bool              isValid = true;
-    mqbi::QueueCounts counts  = queueState->consumerAndProducerCounts(
-        handleParameters);
+    mqbi::QueueCounts counts  = queueState->consumerAndProducerCounts(appId);
     bsl::shared_ptr<const mqbconfm::Domain> domainConfig =
         queueState->queue()->domain()->config();
 
@@ -923,6 +923,7 @@ QueueEngineUtil_AppState::QueueEngineUtil_AppState(
 , d_priorityCount(0)
 , d_queue_p(queue)
 , d_isAuthorized(false)
+, d_isDomainApp(false)
 , d_scheduler_p(scheduler)
 , d_appKey(appKey)
 , d_appId(appId, allocator)
@@ -1500,6 +1501,11 @@ void QueueEngineUtil_AppState::unauthorize()
     d_isAuthorized = false;
 
     clear();
+}
+
+void QueueEngineUtil_AppState::setDomainApp(bool value)
+{
+    d_isDomainApp = value;
 }
 
 void QueueEngineUtil_AppState::clear()
