@@ -25,7 +25,9 @@
 
 // BDE
 #include <ball_log.h>
+#include <ball_logthrottle.h>
 #include <bdlbb_blob.h>
+#include <bdlt_timeunitratio.h>
 #include <bsl_algorithm.h>
 #include <bsls_assert.h>
 
@@ -40,6 +42,13 @@ namespace {
 /// unbounded memory growth if commit is pathologically delayed, at which
 /// point excess writes are NACK-ed as in phase 1.
 const bsl::size_t k_MAX_BUFFERED_PROPOSALS = 4096;
+
+/// Throttling of the buffer-full warning in `bufferProposal`: at most
+/// `k_MAX_INSTANT_MESSAGES` lines at once, then one line every
+/// `k_NS_PER_MESSAGE` nanoseconds.
+const int                k_MAX_INSTANT_MESSAGES = 10;
+const bsls::Types::Int64 k_NS_PER_MESSAGE =
+    bdlt::TimeUnitRatio::k_NANOSECONDS_PER_MINUTE / k_MAX_INSTANT_MESSAGES;
 
 /// `append` failure code: the journal is no longer where the offset anchor
 /// says it is, so nothing was written.
@@ -139,9 +148,6 @@ int PartitionRaftLog::bufferProposal(const bsl::shared_ptr<Proposal>& pw)
     // drained into the new file set once the rollover commits.
     if (d_bufferedProposals.size() >= k_MAX_BUFFERED_PROPOSALS) {
         // Backstop: buffer is full, fall back to NACK-ing the write.
-        BALL_LOG_WARN << "PartitionRaftLog: buffered-proposal buffer full ("
-                      << k_MAX_BUFFERED_PROPOSALS
-                      << ") during rollover window; NACK-ing write.";
         return rc_ROLLOVER_PENDING;  // RETURN
     }
 
@@ -150,6 +156,17 @@ int PartitionRaftLog::bufferProposal(const bsl::shared_ptr<Proposal>& pw)
     // 'pw->d_handle' becomes valid; until then the write has no handle, and
     // no Raft caller reads one before the commit that follows.
     d_bufferedProposals.push_back(pw);
+
+    if (d_bufferedProposals.size() == k_MAX_BUFFERED_PROPOSALS) {
+        // Log once per rollover window, when the buffer fills, and throttle
+        // across windows.  This is to avoid one line per NACK on the
+        // partition thread.
+        BALL_LOGTHROTTLE_WARN(k_MAX_INSTANT_MESSAGES, k_NS_PER_MESSAGE)
+            << "[THROTTLED] PartitionRaftLog: buffered-proposal buffer full ("
+            << k_MAX_BUFFERED_PROPOSALS
+            << ") during rollover window; NACK-ing writes until the rollover "
+            << "commits.";
+    }
 
     return rc_SUCCESS;
 }

@@ -5916,11 +5916,18 @@ void ClusterQueueHelper::onConversionToRemoteDispatched(
         return;  // RETURN
     }
 
-    // Overwrite: as the primary, self had no upstream, so this view is either
-    // zero or, if the queue was remote before, whatever it held then, which
-    // the local opens and closes since have not tracked.  The handles are the
-    // truth.
-    subStreamIt->value().d_parameters = handleParameters;
+    // Overwrite the flags and counts: as the primary, self had no upstream, so
+    // this view is either zero or, if the queue was remote before, whatever it
+    // held then, which the local opens and closes since have not tracked.  The
+    // handles are the truth.  Keep the uri and 'subIdInfo'.  This is to avoid
+    // the Reopen request advertising the downstream subId of the first handle
+    // of this appId ('QueueState::add') in place of the upstream subQueueId.
+    bmqp_ctrlmsg::QueueHandleParameters& parameters =
+        subStreamIt->value().d_parameters;
+    parameters.flags()      = handleParameters.flags();
+    parameters.readCount()  = handleParameters.readCount();
+    parameters.writeCount() = handleParameters.writeCount();
+    parameters.adminCount() = handleParameters.adminCount();
 
     BMQ_LOGTHROTTLE_INFO << d_cluster_p->description()
                          << ": upstream view of stream ["

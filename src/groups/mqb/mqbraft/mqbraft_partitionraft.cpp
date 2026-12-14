@@ -1400,6 +1400,14 @@ void PartitionRaft::tickDispatched()
     d_raftNode_mp->tick();
     dispatchOutput();
 
+    // Run a send round ('flushSends') on each tick.  The dispatcher calls
+    // 'flush' only once this partition's queue is empty, and 'propose' sends
+    // only every 'k_SEND_TRIGGER_ENTRIES' appends.  This is to avoid a leader
+    // sending no AppendEntries or heartbeats while the queue never empties and
+    // nothing is appended (the rollover window under load), and the followers
+    // electing a new leader.
+    flush();
+
     // Refresh the partition stats on each tick.  Raft has no periodic sync
     // point to refresh the stats.
     d_fileStore_sp->updatePartitionStats();
