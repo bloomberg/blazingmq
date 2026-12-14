@@ -249,11 +249,10 @@ class QueueState {
     mqbi::QueueCounts
     subtract(const bmqp_ctrlmsg::QueueHandleParameters& params);
 
-    /// Return readers and writers counts associated with the specified
-    /// `handleParameters`.  If the `handleParameters` are unknown, return
-    /// {0, 0}
-    mqbi::QueueCounts consumerAndProducerCounts(
-        const bmqp_ctrlmsg::QueueHandleParameters& handleParameters) const;
+    /// Return readers and writers counts of the specified `appId`.  If the
+    /// `appId` is unknown, return {0, 0}.
+    mqbi::QueueCounts
+    consumerAndProducerCounts(const bsl::string& appId) const;
 
     /// Cache the reference to subStream of the specified `app`.  If the
     /// `app` does not have assigned upstreamSubQueueId, generate and assign
@@ -501,12 +500,10 @@ inline void QueueState::setStopping()
 inline void
 QueueState::adopt(const bsl::shared_ptr<QueueEngineUtil_AppState>& app)
 {
-    unsigned int upstreamSubQueueId = app->upstreamSubQueueId();
+    const unsigned int upstreamSubQueueId = app->upstreamSubQueueId();
 
-    if (upstreamSubQueueId == bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID) {
-        upstreamSubQueueId = static_cast<unsigned int>(d_subStreams.size());
-        app->setUpstreamSubQueueId(upstreamSubQueueId);
-    }
+    BSLS_ASSERT_SAFE(upstreamSubQueueId !=
+                     bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID);
 
     if (upstreamSubQueueId >= d_subStreams.size()) {
         d_subStreams.resize(upstreamSubQueueId + 1);
