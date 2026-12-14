@@ -2511,14 +2511,14 @@ void PartitionRaft::recordIteratorToHandle(
     d_fileStore_sp->recordIteratorToHandle(handle, it);
 }
 
-void PartitionRaft::createStorage(
-    bsl::shared_ptr<mqbs::ReplicatedStorage>* storageSp,
-    const bmqt::Uri&                          queueUri,
-    const mqbu::StorageKey&                   queueKey,
-    mqbi::Domain*                             domain)
+bsl::shared_ptr<mqbs::ReplicatedStorage>
+PartitionRaft::createStorage(mqbi::Domain*           domain,
+                             const bmqt::Uri&        queueUri,
+                             const mqbu::StorageKey& queueKey)
 {
-    BSLS_ASSERT_SAFE(storageSp);
     BSLS_ASSERT_SAFE(domain);
+
+    bsl::shared_ptr<mqbs::ReplicatedStorage> storageSp;
 
     bsl::shared_ptr<const mqbconfm::Domain> domainCfg  = domain->config();
     const mqbconfm::StorageDefinition&      storageDef = domainCfg->storage();
@@ -2527,28 +2527,30 @@ void PartitionRaft::createStorage(
     BSLS_ASSERT_SAFE(!storageCfg.isUndefinedValue());
 
     if (storageCfg.isInMemoryValue()) {
-        storageSp->reset(new (*d_allocator_p)
-                             mqbs::InMemoryStorage(this,
-                                                   queueUri,
-                                                   queueKey,
-                                                   domain,
-                                                   d_partitionId,
-                                                   *domainCfg,
-                                                   domain->capacityMeter(),
-                                                   d_allocator_p),
-                         d_allocator_p);
+        storageSp.reset(new (*d_allocator_p)
+                            mqbs::InMemoryStorage(this,
+                                                  queueUri,
+                                                  queueKey,
+                                                  domain,
+                                                  d_partitionId,
+                                                  *domainCfg,
+                                                  domain->capacityMeter(),
+                                                  d_allocator_p),
+                        d_allocator_p);
     }
     else {
         BSLS_ASSERT_SAFE(storageCfg.isFileBackedValue());
-        storageSp->reset(new (*d_allocator_p)
-                             mqbs::FileBackedStorage(this,
-                                                     queueUri,
-                                                     queueKey,
-                                                     domain,
-                                                     *domainCfg,
-                                                     d_allocator_p),
-                         d_allocator_p);
+        storageSp.reset(new (*d_allocator_p)
+                            mqbs::FileBackedStorage(this,
+                                                    queueUri,
+                                                    queueKey,
+                                                    domain,
+                                                    *domainCfg,
+                                                    d_allocator_p),
+                        d_allocator_p);
     }
+
+    return storageSp;
 }
 
 void PartitionRaft::removeRecordRaw(const mqbs::DataStoreRecordHandle& handle)

@@ -2140,8 +2140,9 @@ void StorageUtil::recoveredQueuesCb(
             // EXIT
         }
 
-        StorageSp rs_sp;
-        recordStore->createStorage(&rs_sp, queueUri, queueKey, domain);
+        StorageSp rs_sp = recordStore->createStorage(domain,
+                                                     queueUri,
+                                                     queueKey);
         BSLS_ASSERT_SAFE(rs_sp);
 
         BSLS_ASSERT_SAFE(
@@ -2676,7 +2677,8 @@ void StorageUtil::shutdown(int                              partitionId,
         BALL_LOG_INFO << clusterDescription << ": Closing Partition ["
                       << partitionId << "].";
 
-        recordStore->close(clusterConfig.partitionConfig().flushAtShutdown());
+        recordStore->close(clusterConfig.partitionConfig().flushAtShutdown(),
+                           false);
 
         BALL_LOG_INFO << clusterDescription << ": Partition [" << partitionId
                       << "] closed.";
@@ -3190,7 +3192,7 @@ StorageUtil::createQueueStorageImpl(mqbs::RecordStore*      rs,
         return storageSp;  // RETURN
     }
 
-    rs->createStorage(&storageSp, uri, queueKey, domain);
+    storageSp = rs->createStorage(domain, uri, queueKey);
     BSLS_ASSERT_SAFE(storageSp);
 
     if (0 != addVirtualStoragesInternal(storageSp.get(),

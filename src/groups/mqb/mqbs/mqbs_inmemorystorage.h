@@ -186,7 +186,8 @@ class InMemoryStorage BSLS_KEYWORD_FINAL : public ReplicatedStorage {
     // DATA
     bslma::Allocator* d_allocator_p;
 
-    /// The pointer to the parent DataStore object that contains this storage.
+    /// The pointer to the parent RecordStore object that contains this
+    /// storage.
     /// Held, not owned.
     /// Might be NULL:
     /// - On a proxy (in this case `gcExpired` is not called)
@@ -264,7 +265,7 @@ class InMemoryStorage BSLS_KEYWORD_FINAL : public ReplicatedStorage {
     /// Constructor of a new object associated to the queue having specified
     /// `uri` and using the specified `parentCapacityMeter`, and
     /// `allocator`.
-    InMemoryStorage(RecordStore*                   dataStore_p,
+    InMemoryStorage(RecordStore*                   store_p,
                     const bmqt::Uri&               uri,
                     const mqbu::StorageKey&        queueKey,
                     mqbi::Domain*                  domain,
