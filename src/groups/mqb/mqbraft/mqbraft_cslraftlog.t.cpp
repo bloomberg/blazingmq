@@ -22,7 +22,7 @@
 #include <mqbsl_memorymappedondisklog.h>
 
 // BMQ
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 
 #include <bmqu_tempdirectory.h>
 
@@ -160,7 +160,7 @@ class Tester {
     mqbsi::LogConfig                 d_logConfig;
     bsl::shared_ptr<mqbsi::Log>      d_log_sp;
     bdlbb::PooledBlobBufferFactory   d_bufferFactory;
-    bmqp::BlobPoolUtil::BlobSpPoolSp d_blobSpPool_sp;
+    bmqp::BlobPool                   d_blobPool;
     CslRaftLog                       d_cslRaftLog;
     bslma::Allocator*                d_allocator_p;
 
@@ -186,9 +186,8 @@ class Tester {
                                                                   d_logConfig,
                                                                   allocator))
     , d_bufferFactory(256, allocator)
-    , d_blobSpPool_sp(
-          bmqp::BlobPoolUtil::createBlobPool(&d_bufferFactory, allocator))
-    , d_cslRaftLog(d_log_sp, d_blobSpPool_sp.get(), allocator)
+    , d_blobPool(256, allocator)
+    , d_cslRaftLog(d_log_sp, d_blobPool.blobSpPool(), allocator)
     , d_allocator_p(allocator)
     {
     }
@@ -334,8 +333,7 @@ static void test5_openPrePopulated()
     bslma::Allocator*              alloc = bmqtst::TestHelperUtil::allocator();
     bmqu::TempDirectory            tempDir(alloc);
     bdlbb::PooledBlobBufferFactory factory(256, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp poolSp =
-        bmqp::BlobPoolUtil::createBlobPool(&factory, alloc);
+    bmqp::BlobPool                 blobPool(256, alloc);
 
     bsl::string      logPath = tempDir.path() + "/csl_prepop.bmq";
     mqbsi::LogConfig logConfig(k_LOG_MAX_SIZE,
@@ -375,7 +373,7 @@ static void test5_openPrePopulated()
         int rc = log->open(0);
         BMQTST_ASSERT_EQ(rc, 0);
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         rc = raftLog.open();
         BMQTST_ASSERT_EQ(rc, 0);
 
@@ -397,8 +395,7 @@ static void test6_installSnapshotMatchesOpen()
     bslma::Allocator*              alloc = bmqtst::TestHelperUtil::allocator();
     bmqu::TempDirectory            tempDir(alloc);
     bdlbb::PooledBlobBufferFactory factory(256, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp poolSp =
-        bmqp::BlobPoolUtil::createBlobPool(&factory, alloc);
+    bmqp::BlobPool                 blobPool(256, alloc);
 
     // The record a leader ships: the entry at index 18, term 1.
     const bsls::Types::Uint64 k_RECORD_INDEX = 18;
@@ -435,7 +432,7 @@ static void test6_installSnapshotMatchesOpen()
                       0,
                       static_cast<int>(sizeof(mqbc::ClusterStateFileHeader)));
 
-        CslRaftLog raftLog(oldLog, poolSp.get(), alloc);
+        CslRaftLog raftLog(oldLog, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
         for (bsls::Types::Uint64 i = 1; i <= 2; ++i) {
             raftLog.append(1, makeRecord(1, i, &factory, alloc));
@@ -483,7 +480,7 @@ static void test6_installSnapshotMatchesOpen()
             alloc);
         BMQTST_ASSERT_EQ(log->open(0), 0);
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
 
         BMQTST_ASSERT_EQ(raftLog.snapshotIndex(), installedSnapshotIndex);
@@ -505,8 +502,7 @@ static void test7_rolloverMatchesOpen()
     bslma::Allocator*              alloc = bmqtst::TestHelperUtil::allocator();
     bmqu::TempDirectory            tempDir(alloc);
     bdlbb::PooledBlobBufferFactory factory(256, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp poolSp =
-        bmqp::BlobPoolUtil::createBlobPool(&factory, alloc);
+    bmqp::BlobPool                 blobPool(256, alloc);
 
     // Compact at 3 of 5 entries, leaving 4 and 5 as the uncommitted tail.
     const bsls::Types::Uint64 k_COMPACT_INDEX = 3;
@@ -544,7 +540,7 @@ static void test7_rolloverMatchesOpen()
                       0,
                       static_cast<int>(sizeof(mqbc::ClusterStateFileHeader)));
 
-        CslRaftLog raftLog(oldLog, poolSp.get(), alloc);
+        CslRaftLog raftLog(oldLog, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
         for (bsls::Types::Uint64 i = 1; i <= k_LAST_INDEX; ++i) {
             raftLog.append(k_COMPACT_TERM,
@@ -590,7 +586,7 @@ static void test7_rolloverMatchesOpen()
             alloc);
         BMQTST_ASSERT_EQ(log->open(0), 0);
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
 
         BMQTST_ASSERT_EQ(raftLog.snapshotIndex(), rolledSnapshotIndex);
@@ -616,8 +612,7 @@ static void test8_openAfterCrashRestart()
     bslma::Allocator*              alloc = bmqtst::TestHelperUtil::allocator();
     bmqu::TempDirectory            tempDir(alloc);
     bdlbb::PooledBlobBufferFactory factory(256, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp poolSp =
-        bmqp::BlobPoolUtil::createBlobPool(&factory, alloc);
+    bmqp::BlobPool                 blobPool(256, alloc);
 
     bsl::string      logPath = tempDir.path() + "/csl_crash.bmq";
     mqbsi::LogConfig logConfig(k_LOG_MAX_SIZE,
@@ -645,7 +640,7 @@ static void test8_openAfterCrashRestart()
                    0,
                    static_cast<int>(sizeof(mqbc::ClusterStateFileHeader)));
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
 
         for (bsls::Types::Uint64 i = 1; i <= k_NUM_RECORDS; ++i) {
@@ -671,7 +666,7 @@ static void test8_openAfterCrashRestart()
             alloc);
         BMQTST_ASSERT_EQ(log->open(mqbsi::Log::e_CREATE_IF_MISSING), 0);
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
 
         // The index is rebuilt from the records -- this part already worked.
@@ -710,7 +705,7 @@ static void test8_openAfterCrashRestart()
             alloc);
         BMQTST_ASSERT_EQ(log->open(0), 0);
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
 
         BMQTST_ASSERT_EQ(raftLog.lastIndex(), k_NUM_RECORDS + 1);
@@ -738,8 +733,7 @@ static void test9_appendPastTruncationPoint()
     bslma::Allocator*              alloc = bmqtst::TestHelperUtil::allocator();
     bmqu::TempDirectory            tempDir(alloc);
     bdlbb::PooledBlobBufferFactory factory(256, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp poolSp =
-        bmqp::BlobPoolUtil::createBlobPool(&factory, alloc);
+    bmqp::BlobPool                 blobPool(256, alloc);
 
     bsl::string      logPath = tempDir.path() + "/csl_truncate.bmq";
     mqbsi::LogConfig logConfig(k_LOG_MAX_SIZE,
@@ -765,7 +759,7 @@ static void test9_appendPastTruncationPoint()
                    0,
                    static_cast<int>(sizeof(mqbc::ClusterStateFileHeader)));
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
 
         for (bsls::Types::Uint64 i = 1; i <= k_NUM_RECORDS; ++i) {
@@ -807,7 +801,7 @@ static void test9_appendPastTruncationPoint()
             alloc);
         BMQTST_ASSERT_EQ(log->open(mqbsi::Log::e_CREATE_IF_MISSING), 0);
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
 
         BMQTST_ASSERT_EQ(raftLog.lastIndex(), k_KEEP + k_REAPPEND);
@@ -832,8 +826,7 @@ static void test10_openLegacyFile()
     bslma::Allocator*              alloc = bmqtst::TestHelperUtil::allocator();
     bmqu::TempDirectory            tempDir(alloc);
     bdlbb::PooledBlobBufferFactory factory(256, alloc);
-    bmqp::BlobPoolUtil::BlobSpPoolSp poolSp =
-        bmqp::BlobPoolUtil::createBlobPool(&factory, alloc);
+    bmqp::BlobPool                 blobPool(256, alloc);
 
     bsl::string      logPath = tempDir.path() + "/csl_legacy.bmq";
     mqbsi::LogConfig logConfig(k_LOG_MAX_SIZE,
@@ -886,7 +879,7 @@ static void test10_openLegacyFile()
             alloc);
         BMQTST_ASSERT_EQ(log->open(0), 0);
 
-        CslRaftLog raftLog(log, poolSp.get(), alloc);
+        CslRaftLog raftLog(log, blobPool.blobSpPool(), alloc);
         BMQTST_ASSERT_EQ(raftLog.open(), 0);
 
         BMQTST_ASSERT_EQ(raftLog.snapshotIndex(), 8ULL);

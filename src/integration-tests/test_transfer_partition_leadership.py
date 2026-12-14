@@ -331,6 +331,49 @@ def test_transfer_preserves_subscriptions(
     ]
 
 
+def test_transfer_fanout_readers_of_different_apps(
+    fsm_multi_cluster: Cluster, domain_urls: tc.DomainUrls
+):
+    """
+    Two clients on the node that gets demoted read different appIds of a
+    fanout queue.  Each client numbers its substreams from 1, and the queue
+    numbers its appIds from 1 in the order of the first opens, so:
+
+    - 'writer' writes and reads 'foo': one handle with the producer's default
+      substream (id 0) and 'foo' (upstream subQueueId 1).
+    - 'reader' opens 'bar' first: downstream subId 1, upstream subQueueId 2.
+
+    The conversion to remote rebuilds the Apps from the handles, and the reopen
+    to the new primary has to advertise each appId under its upstream
+    subQueueId.  Both readers keep receiving across the move.
+    """
+    du = domain_urls
+    uri = du.uri_fanout
+    primary, partition_id = _place_queue(fsm_multi_cluster, uri)
+
+    writer = primary.create_client("writer")
+    writer.open(uri, flags=["write", "ack"], succeed=True)
+    writer.open(du.uri_fanout_foo, flags=["read"], succeed=True)
+
+    reader = primary.create_client("reader")
+    reader.open(du.uri_fanout_bar, flags=["read"], succeed=True)
+
+    writer.post(uri, payload=["before"], wait_ack=True, succeed=True)
+
+    readers = [(writer, du.uri_fanout_foo), (reader, du.uri_fanout_bar)]
+    for client, app_uri in readers:
+        assert wait_until(lambda: len(client.list(app_uri, block=True)) == 1, 5)
+
+    _move_primary(fsm_multi_cluster, uri, primary, partition_id)
+
+    writer.post(uri, payload=["after"], wait_ack=True, succeed=True)
+
+    for client, app_uri in readers:
+        assert wait_until(lambda: len(client.list(app_uri, block=True)) == 2, 10)
+        payloads = [msg.payload for msg in client.list(app_uri, block=True)]
+        assert payloads == ["before", "after"]
+
+
 def _num_parked_contexts(node, uri):
     """
     Return the 'nbContext' that 'QUEUEHELPER' on the specified `node` prints
