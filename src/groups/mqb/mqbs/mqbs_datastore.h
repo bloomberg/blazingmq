@@ -758,9 +758,8 @@ class StorageMonitor {
 // class RecordStore
 // =================
 
-/// Narrow interface used by 'FileBackedStorage' to write and read records
-/// for a single partition.  Both the legacy 'FileStore' (via 'DataStore')
-/// and 'PartitionRaft' implement this interface.
+/// The minimal interface used by 'FileBackedStorage' to write and read records
+/// for a single partition.
 class RecordStore {
   public:
     // TYPES
@@ -834,13 +833,12 @@ class RecordStore {
 
     virtual void unregisterStorage(const ReplicatedStorage* storage) = 0;
 
-    /// Create and load into the specified `storageSp` an instance of
-    /// ReplicatedStorage for the queue having the specified `queueUri`
-    /// and `queueKey` and belonging to the specified `domain`.
-    virtual void createStorage(bsl::shared_ptr<ReplicatedStorage>* storageSp,
-                               const bmqt::Uri&                    queueUri,
-                               const mqbu::StorageKey&             queueKey,
-                               mqbi::Domain*                       domain) = 0;
+    /// Return a new ReplicatedStorage for the queue having the specified
+    /// `queueUri` and `queueKey` and belonging to the specified `domain`.
+    virtual bsl::shared_ptr<ReplicatedStorage>
+    createStorage(mqbi::Domain*           domain,
+                  const bmqt::Uri&        queueUri,
+                  const mqbu::StorageKey& queueKey) = 0;
 
     virtual int writeQueuePurgeRecord(DataStoreRecordHandle*       handle,
                                       const mqbu::StorageKey&      queueKey,
@@ -858,15 +856,12 @@ class RecordStore {
     /// data store.
     virtual void removeRecordRaw(const DataStoreRecordHandle& handle) = 0;
 
-    /// Close this record store.  If the optional `flush` flag is true, flush
-    /// to the backup storage (e.g., disk) if applicable.  If the optional
-    /// `archive` flag is true, archive it.  Return zero on success, non-zero
-    /// value otherwise.  `PartitionRaft` first drops any outstanding pending
-    /// write (e.g. an uncommitted shutdown sync point) before delegating to
-    /// its `FileStore`, so no reference into the file set outlives this call
-    /// on account of Raft bookkeeping.  The behavior is undefined unless
-    /// called on this record store's dispatcher thread (see `execute`).
-    virtual int close(bool flush = false, bool archive = false) = 0;
+    /// Close this record store.  If the specified `flush` flag is true, flush
+    /// to the backup storage (e.g., disk) if applicable.  If the specified
+    /// `archive` flag is true, archive this record store.  Return zero on
+    /// success, non-zero value otherwise.  The behavior is undefined unless
+    /// called on this record store's dispatcher thread.
+    virtual int close(bool flush, bool archive) = 0;
 
     /// Roll over the partition's files: start a new file set carrying the
     /// outstanding records and archive the current one.  Return zero on
@@ -1047,15 +1042,14 @@ class DataStore : public RecordStore, public mqbi::DispatcherClient {
 
     // MANIPULATORS
 
-    /// Open this instance using the optionally specified `queueKeyInfoMap`,
-    /// which must be supplied only when self is the primary.  The specified
-    /// `primaryLeaseId` is the leaseId of the current primary; it is unused
-    /// when `queueKeyInfoMap` is null.  Return zero on success, non-zero value
-    /// otherwise.
+    /// Open this instance.  The specified `queueKeyInfoMap` and
+    /// `primaryLeaseId` are used only when self is the primary; otherwise
+    /// `queueKeyInfoMap` is null.  On the primary, `queueKeyInfoMap` holds
+    /// the queues from the cluster state, and each queue recovered from the
+    /// journal is marked as recorded in `queueKeyInfoMap`.  Return zero on
+    /// success, non-zero value otherwise.
     virtual int open(QueueKeyInfoMap* queueKeyInfoMap,
                      unsigned int     primaryLeaseId) = 0;
-
-    // 'close()' is inherited from 'RecordStore'.
 
     /// Queue List related
     /// -------------
@@ -1148,6 +1142,11 @@ class DataStore : public RecordStore, public mqbi::DispatcherClient {
     virtual void
     loadDeletionRecordRaw(DeletionRecord*              buffer,
                           const DataStoreRecordHandle& handle) const = 0;
+
+    /// Return a printable description of this data store.  Declared in both
+    /// `RecordStore` and `mqbi::DispatcherClient`; this override removes the
+    /// ambiguity.
+    bsl::string_view description() const BSLS_KEYWORD_OVERRIDE = 0;
 };
 
 // ============================================================================

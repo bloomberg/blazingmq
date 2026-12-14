@@ -538,10 +538,10 @@ class PartitionRaft : public mqbs::RecordStore,
     void unregisterStorage(const mqbs::ReplicatedStorage* storage)
         BSLS_KEYWORD_OVERRIDE;
 
-    void createStorage(bsl::shared_ptr<mqbs::ReplicatedStorage>* storageSp,
-                       const bmqt::Uri&                          queueUri,
-                       const mqbu::StorageKey&                   queueKey,
-                       mqbi::Domain* domain) BSLS_KEYWORD_OVERRIDE;
+    bsl::shared_ptr<mqbs::ReplicatedStorage>
+    createStorage(mqbi::Domain*           domain,
+                  const bmqt::Uri&        queueUri,
+                  const mqbu::StorageKey& queueKey) BSLS_KEYWORD_OVERRIDE;
 
     mqbs::StorageMonitor* storageMonitor() BSLS_KEYWORD_OVERRIDE;
 
@@ -574,15 +574,15 @@ class PartitionRaft : public mqbs::RecordStore,
     void removeRecordRaw(const mqbs::DataStoreRecordHandle& handle)
         BSLS_KEYWORD_OVERRIDE;
 
-    /// Close this record store.  If the optional `flush` flag is true, flush
-    /// to the backup storage (e.g., disk) if applicable.  If the optional
+    /// Close this record store.  If the specified `flush` flag is true, flush
+    /// to the backup storage (e.g., disk) if applicable.  If the specified
     /// `archive` flag is true, archive the files.  Return zero on success,
     /// non-zero value otherwise.  Before closing the `FileStore`, drop the
     /// proposals still in the log and clear the cached entry blobs (both
     /// alias the file set), and release `d_stopResponseWaits`.  The behavior
     /// is undefined unless called on this record store's dispatcher thread
     /// (see `execute`).
-    int close(bool flush = false, bool archive = false) BSLS_KEYWORD_OVERRIDE;
+    int close(bool flush, bool archive) BSLS_KEYWORD_OVERRIDE;
 
     /// Admin `rollover` command: if this node is the leader and no
     /// `e_ROLLOVER` is pending, call `proposeRollover`.  Return zero on
