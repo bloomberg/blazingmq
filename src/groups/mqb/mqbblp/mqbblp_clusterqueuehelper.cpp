@@ -193,6 +193,128 @@ struct ConditionalAdvance {
     void release() { d_doAdvance = false; }
 };
 
+/// Return true if the specified `clientContext` is a peer node in the
+/// cluster, and false if it is a client or a proxy broker.
+bool isClusterPeer(const mqbi::QueueHandleRequesterContext& clientContext)
+{
+    return clientContext.identity().clientType() ==
+               bmqp_ctrlmsg::ClientType::E_TCPBROKER &&
+           !clientContext.identity().clusterName().empty() &&
+           clientContext.identity().clusterNodeId() !=
+               mqbnet::Cluster::k_INVALID_NODE_ID;
+}
+
+/// Reads the response to an OpenQueue or ReopenQueue request.  `canRetryNow`
+/// implies `canRetry`, and `canRetry` implies not `isSuccess`.
+class OpenQueueResponseReader {
+  private:
+    // DATA
+    const bmqt::GenericResult::Enum d_result;
+
+    /// See `canRetryNow`.
+    bool d_canRetryNow;
+
+    /// See `canRetry`.
+    bool d_canRetry;
+
+    /// See `isNotPrimary`.
+    bool d_isNotPrimary;
+
+  public:
+    // CREATORS
+
+    /// Create a reader of the response of the specified `request`, sent by
+    /// a proxy if the specified `isRemote` is true, and by a cluster member
+    /// otherwise.
+    OpenQueueResponseReader(const bmqp::RequestManager::RequestSp& request,
+                            bool                                   isRemote)
+    : d_result(request->result())
+    , d_canRetryNow(false)
+    , d_canRetry(false)
+    , d_isNotPrimary(false)
+    {
+        const int statusCode = request->statusCode();
+
+        // A primary refuses a cluster member with 'e_NOT_PRIMARY' only after
+        // losing primaryship, so a new primary follows.  A proxy has no such
+        // guarantee for its active node.
+        d_isNotPrimary = !isRemote && isRefused() &&
+                         statusCode == mqbi::ClusterErrorCode::e_NOT_PRIMARY;
+
+        if (isCanceled()) {
+            // Canceled before the response: the active node is lost (proxy),
+            // the upstream node is down (cluster member), the upstream or
+            // self is stopping, or the primary changed
+            // ('cancelOpenRequests').
+            d_canRetryNow = statusCode ==
+                                mqbi::ClusterErrorCode::e_ACTIVE_LOST ||
+                            statusCode ==
+                                mqbi::ClusterErrorCode::e_NODE_DOWN ||
+                            statusCode == mqbi::ClusterErrorCode::e_STOPPING ||
+                            statusCode ==
+                                mqbi::ClusterErrorCode::e_NOT_PRIMARY;
+        }
+        else if (isRefused()) {
+            d_canRetryNow = statusCode == mqbi::ClusterErrorCode::e_STOPPING;
+
+            // The upstream refused the request because the upstream is (no
+            // longer) the primary for the queue's partition, or is not aware
+            // of the queue.  The queue may have been unassigned after the
+            // request was sent, but before the upstream processed the
+            // request.  The request can be sent again after a delay to the
+            // currently known primary, even if that primary is the
+            // responder: the responder may have been elected primary after
+            // sending the response.  The delay is to avoid hammering an
+            // upstream that keeps refusing (its view of the cluster state
+            // lags, or has diverged), whose dispatcher thread is the one that
+            // has to catch up.
+            d_canRetry = statusCode == mqbi::ClusterErrorCode::e_NOT_PRIMARY ||
+                         statusCode == mqbi::ClusterErrorCode::e_UNKNOWN_QUEUE;
+        }
+
+        d_canRetry = d_canRetry || d_canRetryNow;
+    }
+
+    // ACCESSORS
+
+    /// Return true if the request succeeded.
+    bool isSuccess() const
+    {
+        return d_result == bmqt::GenericResult::e_SUCCESS;
+    }
+
+    /// Return true if the request was canceled before the response, with
+    /// any code.
+    bool isCanceled() const
+    {
+        return d_result == bmqt::GenericResult::e_CANCELED;
+    }
+
+    /// Return true if the upstream refused the request, with any code.
+    bool isRefused() const
+    {
+        return d_result == bmqt::GenericResult::e_REFUSED;
+    }
+
+    /// Return true if the request failed because the upstream is lost or is
+    /// stopping.  Unless self is stopping, the request can be sent again
+    /// right away to the current upstream, and otherwise when 'restoreState'
+    /// runs for the new upstream.  The order of 'restoreState' and the
+    /// response is not fixed.  If the upstream refused the request because
+    /// the upstream is stopping, the current upstream must be different from
+    /// the responder.
+    bool canRetryNow() const { return d_canRetryNow; }
+
+    /// Return true if the request can be sent again, right away
+    /// (`canRetryNow`) or after a delay.
+    bool canRetry() const { return d_canRetry; }
+
+    /// Return true if self is a cluster member and the upstream refused the
+    /// request because the upstream is no longer the primary.  Self receives
+    /// a new primary, and 'restoreState' runs for the new primary.
+    bool isNotPrimary() const { return d_isNotPrimary; }
+};
+
 }  // close unnamed namespace
 
 // -------------------------------------------
@@ -1669,6 +1791,27 @@ void ClusterQueueHelper::processOpenQueueRequest(
         }
         else {
             // We are a replica for the queue.
+            if (d_cluster_p->isRaftEnabled() &&
+                isClusterPeer(*context->d_clientContext)) {
+                // The peer sent the request while self was the primary.
+                // Refuse the request so that the peer sends the request to
+                // the current primary.  This is to avoid a peer -> self ->
+                // primary path
+                // (the peer sends 'configureStream' and 'closeQueue' to the
+                // primary for a queue id the primary does not know).
+                bmqp_ctrlmsg::Status failure(d_allocator_p);
+                failure.category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;
+                failure.code()     = mqbi::ClusterErrorCode::e_NOT_PRIMARY;
+                failure.message()  = "Not the primary";
+
+                finishOpening(context,
+                              failure,
+                              0,
+                              bmqp_ctrlmsg::OpenQueueResponse(),
+                              mqbi::OpenQueueConfirmationCookieSp());
+                return;  // RETURN
+            }
+
             // Make sure it has a unique upstream id associated, if we
             // haven't already done so, assign one now.
             if (context->queueContext()->d_liveQInfo.d_id ==
@@ -1787,6 +1930,12 @@ void ClusterQueueHelper::sendOpenQueueRequest(
         }
         else {
             targetNode = d_clusterState_p->partition(pid).primaryNode();
+
+            if (d_cluster_p->isRaftEnabled()) {
+                // For 'cancelOpenRequests'.
+                request->setComponentId(
+                    bmqp::RequestManagerComponentId::partitionRaft(pid));
+            }
         }
         BSLS_ASSERT_SAFE(targetNode);
 
@@ -2002,65 +2151,25 @@ void ClusterQueueHelper::onOpenQueueResponse(const RequestSp& requestContext,
         return;  // RETURN
     }
 
-    bool                 retry     = false;  // retry immediately
-    bool                 delay     = false;  // retry after a delay
-    mqbnet::ClusterNode* otherThan = 0;      // retry if the upstream is new
-    const int            subCode   = requestContext->statusCode();
+    const OpenQueueResponseReader reader(requestContext,
+                                         d_cluster_p->isRemote());
 
-    if (mainCode == bmqt::GenericResult::e_CANCELED) {
-        if (subCode == mqbi::ClusterErrorCode::e_ACTIVE_LOST ||
-            subCode == mqbi::ClusterErrorCode::e_NODE_DOWN ||
-            subCode == mqbi::ClusterErrorCode::e_STOPPING) {
-            // Request was canceled due to lost of the active (in proxy), or
-            // node down (in cluster member) before receiving a response.
-            // Open-queue request should be retried (in 'restoreState').
-            // This code cannot rely on the order of 'restoreState' and
-            // 'onOpenQueueResponse'.
-            retry = true;
-        }
-    }
-    else if (mainCode == bmqt::GenericResult::e_REFUSED) {
-        if (subCode == mqbi::ClusterErrorCode::e_STOPPING) {
-            // Retry immediately if current upstream is different from
-            // 'responder'.  Otherwise, add to the pending collection.
-            otherThan = responder;
-            retry     = true;
-        }
-        else if (subCode == mqbi::ClusterErrorCode::e_NOT_PRIMARY ||
-                 subCode == mqbi::ClusterErrorCode::e_UNKNOWN_QUEUE) {
-            // The peer rejected the request because it is (no longer) the
-            // primary for the queue's associated partition; or it is not aware
-            // of the queue; or it is stopping.  The later condition could
-            // happen if the queue got unassigned after the open queue request
-            // was sent, but before the remote peer processed it.  Open-queue
-            // request should be retried, unless self is stopping.  Note that
-            // we do not check if the request would be sent again to the same
-            // 'responder' node because maybe that same node got elected
-            // primary after sending us the response, so we just send it again
-            // to the currently known primary, who may reject it, but
-            // eventually this should stabilize.  Retry after a delay: an
-            // upstream that keeps refusing (its view of the cluster state
-            // lags, or has diverged) would otherwise be hammered, and it is
-            // the same dispatcher thread there that has to catch up.
-            retry = true;
-            delay = true;
-        }
-    }
-    else {
-        // For any other case of failure, no need to retry.  Callback will be
-        // invoked later with error status.
-        BSLS_ASSERT_SAFE(requestContext->response().choice().isStatusValue());
-    }
+    BSLS_ASSERT_SAFE(reader.isCanceled() || reader.isRefused() ||
+                     requestContext->response().choice().isStatusValue());
+
+    mqbnet::ClusterNode* otherThan = reader.canRetryNow() && reader.isRefused()
+                                         ? responder
+                                         : 0;
 
     // Rollback _upstream_ view on that particular subQueueId here due to
-    // open queue failure response from upstream.  This is done even if
-    // 'retry=true', because if so, 'sendOpenQueueRequest' is invoked
+    // open queue failure response from upstream.  This is done even if the
+    // request is retried, because if so, 'sendOpenQueueRequest' is invoked
     // again, which will update the view again after sending the request.
 
     bmqp::QueueUtil::subtractHandleParameters(&subQueueContext.d_parameters,
                                               context->d_handleParameters);
 
-    if (!retry || d_cluster_p->isStopping()) {
+    if (!reader.canRetry() || d_cluster_p->isStopping()) {
         finishOpening(context,
                       requestContext->response().choice().status(),
                       0,
@@ -2087,11 +2196,11 @@ void ClusterQueueHelper::onOpenQueueResponse(const RequestSp& requestContext,
     // below.
 
     if (retryNow) {
-        if (delay) {
-            scheduleOpenQueueRetry(qcontext, context);
+        if (reader.canRetryNow()) {
+            processOpenQueueRequest(context);
         }
         else {
-            processOpenQueueRequest(context);
+            scheduleOpenQueueRetry(qcontext, context);
         }
     }
     else {
@@ -2195,13 +2304,19 @@ void ClusterQueueHelper::onReopenQueueResponse(
     // Same upstream node, which means num pending request counter must be
     // non-zero.
 
-    if (bmqt::GenericResult::e_SUCCESS != requestContext->result()) {
+    const OpenQueueResponseReader reader(requestContext,
+                                         d_cluster_p->isRemote());
+
+    if (!reader.isSuccess()) {
         // Can now process Close requests instead of caching them
         setStreamState(&subQueueContext, SubQueueContext::k_CLOSED);
 
-        if (bmqt::GenericResult::e_CANCELED == requestContext->result()) {
-            // Connection to upstream has been lost.  Simply decrement the
-            // counter and return.
+        if (reader.isCanceled() || reader.isNotPrimary()) {
+            // Connection to upstream has been lost, or the upstream is no
+            // longer the primary.  'restoreState' sends a new Reopen request
+            // to the new upstream.  Simply decrement the counter and return.
+            // This is to avoid 'k_FAILED' (NACK of pending PUTs and refusal of
+            // Open requests).
 
             cycle->setAsFailed();
 
@@ -5366,6 +5481,26 @@ void ClusterQueueHelper::dropPeerHandles(int partitionId)
     }
 }
 
+void ClusterQueueHelper::cancelOpenRequests(int partitionId)
+{
+    // executed by the cluster *DISPATCHER* thread
+
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
+    BSLS_ASSERT_SAFE(d_cluster_p->isRaftEnabled());
+
+    // 'onOpenQueueResponse' retries 'e_CANCELED' / 'e_NOT_PRIMARY'.
+    bmqp_ctrlmsg::ControlMessage response;
+    bmqp_ctrlmsg::Status&        failure = response.choice().makeStatus();
+    failure.category() = bmqp_ctrlmsg::StatusCategory::E_CANCELED;
+    failure.code()     = mqbi::ClusterErrorCode::e_NOT_PRIMARY;
+    failure.message()  = "Primary changed";
+
+    d_cluster_p->requestManager().cancelComponentRequests(
+        response,
+        bmqp::RequestManagerComponentId::partitionRaft(partitionId));
+}
+
 void ClusterQueueHelper::setStreamState(SubQueueContext*      subQueueContext,
                                         SubQueueContext::Enum state)
 {
@@ -5510,11 +5645,7 @@ void ClusterQueueHelper::openQueue(
     //       however, here we only want to use it to determine whether the
     //       request comes from a peer node in the cluster (and not a client or
     //       a proxy broker), and so this is still fine.
-    if (clientContext->identity().clientType() ==
-            bmqp_ctrlmsg::ClientType::E_TCPBROKER &&
-        !clientContext->identity().clusterName().empty() &&
-        clientContext->identity().clusterNodeId() !=
-            mqbnet::Cluster::k_INVALID_NODE_ID) {
+    if (isClusterPeer(*clientContext)) {
         // The request came from a peer in the cluster, make sure we are the
         // primary for the partition.  Since we received the openQueue request
         // from a in-cluster peer node, we should have already received a queue

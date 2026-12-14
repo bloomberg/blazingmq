@@ -329,3 +329,190 @@ def test_transfer_preserves_subscriptions(
         "yes-before",
         "yes-after",
     ]
+
+
+def _num_parked_contexts(node, uri):
+    """
+    Return the 'nbContext' that 'QUEUEHELPER' on the specified `node` prints
+    for the queue `uri` (its 'QueueLiveState::d_pending'), or 0 if the queue
+    is not listed.
+    """
+    admin = node.open_admin_client()
+    res = admin.send_admin(f"CLUSTERS CLUSTER {node.cluster_name} QUEUEHELPER")
+    assert isinstance(res, str)
+    m = re.search(
+        rf"^\s*{re.escape(uri)}\s*$.*?nbContext\.*:\s*(\d+)",
+        res,
+        re.MULTILINE | re.DOTALL,
+    )
+    return int(m.group(1)) if m else 0
+
+
+def test_parked_peer_open_relayed_after_demotion(
+    fsm_multi_cluster: Cluster, domain_urls: tc.DomainUrls
+):
+    """
+    An open from a replica that the primary parks, then primaryship moves.
+
+    The primary P1 parks the open because its own domain config has an App
+    the CSL lacks ('createQueue' waits for the CSL leader to reconcile, and
+    only the CSL leader reconciles).  After P1 hands primaryship to P2, the
+    replica R cancels its open to P1 and sends it to P2 after the reopen, and
+    P1 does not forward the parked open to P2.  The path proxy -> R -> P1 ->
+    P2 must never form.
+    """
+    cluster = fsm_multi_cluster
+    du = domain_urls
+    uri = du.uri_fanout
+    uri_foo = du.uri_fanout_foo
+
+    p1, partition_id = _place_queue(cluster, uri)
+
+    # A CSL leader reconciles the App mismatch below, so P1 must not be it.
+    leader = cluster.last_known_leader
+    if p1 == leader:
+        target = next(node for node in cluster.nodes() if node != leader)
+        p1 = _move_primary(cluster, uri, p1, partition_id, target)
+
+    # R is the proxy's upstream; a proxy in the other data center has a
+    # replica as its upstream.  The proxy connects to the cluster, and logs
+    # its active node, only once a queue is opened through it.
+    proxy = cluster.proxies(near=p1, invert=True)[0]
+    probe = proxy.create_client("probe")
+    probe.open(uri, flags=["write,ack"], succeed=True)
+    r = cluster.process(proxy.get_active_node())
+    assert r != p1
+
+    # Closed before the open below: with a handle left on R, R's
+    # 'restoreState' would reopen the queue while that open is in flight.
+    probe.stop_session(block=True)
+
+    p2 = next(node for node in cluster.nodes() if node not in (p1, r))
+
+    # Give P1 alone an extra App.  The files change on every node, but only
+    # P1 reloads them.
+    fanout = cluster.config.domains[du.domain_fanout].definition.parameters.mode
+    app_ids = list(fanout.fanout.app_ids)  # type: ignore
+    fanout.fanout.app_ids = app_ids + ["quux"]  # type: ignore
+    try:
+        cluster.reconfigure_domain(du.domain_fanout, write_only=True)
+        # P1 loads the config, then the command waits for the App set to
+        # reach storage and fails: only the CSL leader proposes it.
+        assert p1.reconfigure_domain(du.domain_fanout, succeed=False) != 0
+    finally:
+        fanout.fanout.app_ids = app_ids  # type: ignore
+        cluster.reconfigure_domain(du.domain_fanout, write_only=True)
+
+    consumer = proxy.create_client("consumer")
+    consumer.open(uri_foo, flags=["read"], block=False)
+
+    # P1 holds R's open in 'd_pending'.
+    assert wait_until(lambda: _num_parked_contexts(p1, uri) >= 1, 20)
+
+    p1.transfer_leadership(p2, partition_id=partition_id)
+    assert wait_until(lambda: leader.wait_queue_primary(uri) == p2, 20)
+
+    # R takes the answer from P2.  Matched on the App URI: the probe open
+    # above was for the queue URI.
+    assert r.outputs_regex(
+        rf"on OpenQueueResponse from \[{p2.name},.*{re.escape(uri_foo)}", 20
+    )
+
+    assert consumer.outputs_regex(
+        rf"<--.*openQueue.*uri = {re.escape(uri_foo)}.*\(0\)", 20
+    )
+
+    # P1 refuses the parked open; P1 does not forward it to P2.
+    assert wait_until(lambda: _num_parked_contexts(p1, uri) == 0, 20)
+    assert not p1.outputs_regex(
+        rf"on OpenQueueResponse from \[{p2.name},.*{re.escape(uri_foo)}", 5
+    )
+
+
+def test_parked_peer_reopen_refused_after_demotion(
+    fsm_multi_cluster: Cluster, domain_urls: tc.DomainUrls
+):
+    """
+    A reopen from a replica that the primary parks, then primaryship moves.
+
+    The replica R has a consumer attached through a proxy.  Primaryship moves
+    from P2 to P1, and R reopens the queue on P1.  P1 parks the reopen
+    because its own domain config has an App the CSL lacks (as in
+    'test_parked_peer_open_relayed_after_demotion').  Primaryship then moves
+    back to P2.  P1 refuses the parked reopen with 'e_NOT_PRIMARY' and does
+    not forward it to P2.  R does not mark the subStream 'k_FAILED' (no
+    QUEUE_REOPEN_FAILURE alarm); R reopens the queue on P2, and the consumer
+    keeps receiving.
+    """
+    cluster = fsm_multi_cluster
+    du = domain_urls
+    uri = du.uri_fanout
+    uri_foo = du.uri_fanout_foo
+
+    p2, partition_id = _place_queue(cluster, uri)
+    leader = cluster.last_known_leader
+
+    # R is the proxy's upstream; a proxy in the other data center has a
+    # replica as its upstream.  The consumer stays attached: its handle is
+    # what R reopens.
+    proxy = cluster.proxies(near=p2, invert=True)[0]
+    consumer = proxy.create_client("consumer")
+    consumer.open(uri_foo, flags=["read"], succeed=True)
+    r = cluster.process(proxy.get_active_node())
+    assert r != p2
+
+    # A CSL leader reconciles the App mismatch below, so P1 must not be it.
+    candidates = [n for n in cluster.nodes() if n not in (r, leader, p2)]
+    assert candidates
+    p1 = candidates[0]
+
+    # Give P1 alone an extra App.  The files change on every node, but only
+    # P1 reloads them.
+    fanout = cluster.config.domains[du.domain_fanout].definition.parameters.mode
+    app_ids = list(fanout.fanout.app_ids)  # type: ignore
+    fanout.fanout.app_ids = app_ids + ["quux"]  # type: ignore
+    try:
+        cluster.reconfigure_domain(du.domain_fanout, write_only=True)
+        # P1 has no queue of this domain loaded, so the command does not wait
+        # for the App set to reach storage, and succeeds once P1 has loaded
+        # the config.
+        assert p1.reconfigure_domain(du.domain_fanout, succeed=True) == 0
+    finally:
+        fanout.fanout.app_ids = app_ids  # type: ignore
+        cluster.reconfigure_domain(du.domain_fanout, write_only=True)
+
+    # R reopens the queue on P1, and P1 holds the reopen in 'd_pending'.
+    p2.transfer_leadership(p1, partition_id=partition_id)
+    assert wait_until(lambda: leader.wait_queue_primary(uri) == p1, 20)
+    assert wait_until(lambda: _num_parked_contexts(p1, uri) >= 1, 20)
+
+    # Only what P1 and P2 log from here on counts below.
+    p1.drain()
+    p2.drain()
+
+    p1.transfer_leadership(p2, partition_id=partition_id)
+    assert wait_until(lambda: leader.wait_queue_primary(uri) == p2, 20)
+
+    # R reopens the queue on P2 itself.
+    assert p2.outputs_regex(
+        rf"Received openQueueRequest from '{r.name}'.*{re.escape(uri)}"
+        r".*appId = \"foo\"",
+        20,
+    )
+
+    # P1 refuses the parked reopen; P1 does not forward it to P2.
+    assert wait_until(lambda: _num_parked_contexts(p1, uri) == 0, 20)
+    assert not p1.outputs_regex(
+        rf"on OpenQueueResponse from \[{p2.name},.*{re.escape(uri)}", 5
+    )
+
+    # The refusal does not fail R's subStream.
+    assert not r.outputs_substr("QUEUE_REOPEN_FAILURE", 5)
+
+    # The consumer keeps receiving through R.
+    producer = p2.create_client("producer")
+    producer.open(uri, flags=["write", "ack"], succeed=True)
+    producer.post(uri, payload=["after"], wait_ack=True, succeed=True)
+
+    assert consumer.wait_push_event()
+    assert wait_until(lambda: len(consumer.list(uri_foo, block=True)) == 1, 10)

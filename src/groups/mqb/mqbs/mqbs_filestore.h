@@ -271,7 +271,7 @@ class FileStore BSLS_KEYWORD_FINAL : public DataStore {
                                  // enough space -- the partition is full
     };
 
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
     /// Pool of shared pointers to AtomicStates
     typedef bdlcc::SharedObjectPool<
