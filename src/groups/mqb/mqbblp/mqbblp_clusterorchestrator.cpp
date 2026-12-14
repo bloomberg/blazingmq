@@ -2356,6 +2356,17 @@ void ClusterOrchestrator::onPartitionRaftLeadershipDispatched(
 
     const unsigned int leaseId = static_cast<unsigned int>(term);
 
+    if (haveCommit) {
+        // Not a leadership change: this node has applied the first sync point
+        // under this leaseId.  The partition thread can queue this event
+        // before the leadership event of the same leaseId, so return ahead of
+        // the conversion and 'setPartitionPrimary' below.  This is to avoid
+        // 'activatePartition' marking E_ACTIVE a primary whose leaseId
+        // 'ClusterAvailability' does not have (and converting queues twice).
+        availability().onSyncPointApplied(partitionId, leaseId);
+        return;  // RETURN
+    }
+
     // Self was this partition's primary and lost leadership, either to no
     // leader or to a new leader.
     mqbnet::ClusterNode* const selfNode =
@@ -2424,6 +2435,10 @@ void ClusterOrchestrator::onPartitionRaftLeadershipDispatched(
             d_clusterState_p->setPartitionPrimary(partitionId,
                                                   lastLeaseId,
                                                   0);  // no primary
+
+            // With no primary, each canceled open request waits in
+            // 'QueueLiveState::d_pending' for the next primary.
+            d_queueHelper.cancelOpenRequests(partitionId);
         }
         availability().onPartitionNoPrimary(partitionId);
         return;  // RETURN
@@ -2446,20 +2461,25 @@ void ClusterOrchestrator::onPartitionRaftLeadershipDispatched(
         d_clusterData_p->membership().getClusterNodeSession(leaderNode);
     BSLS_ASSERT_SAFE(ns);
 
+    const bool isLeaseIdChanged =
+        d_clusterState_p->partition(partitionId).primaryLeaseId() != leaseId;
+
     // The primary stays E_PASSIVE until 'ClusterState::availability'
     // activates the partition ('mqbc::ClusterAvailability::evaluate').
     d_clusterState_p->setPartitionPrimary(partitionId, leaseId, ns);
 
-    if (haveCommit) {
-        // Not a leadership change: this node has applied the first sync point
-        // under this leaseId.
-        availability().onSyncPointApplied(partitionId, leaseId);
-        return;  // RETURN
-    }
-
     d_clusterState_p->setPartitionPrimaryStatus(
         partitionId,
         bmqp_ctrlmsg::PrimaryStatus::E_PASSIVE);
+
+    if (isLeaseIdChanged) {
+        // The primary is E_PASSIVE, so each canceled open request waits in
+        // 'QueueLiveState::d_pending' until 'restoreState' sends the request
+        // to the new primary.  Cancel before 'onPartitionPrimary' can
+        // activate the partition.  This is to avoid 'restoreState' running
+        // with open requests in flight to the old primary.
+        d_queueHelper.cancelOpenRequests(partitionId);
+    }
 
     availability().onPartitionPrimary(partitionId,
                                       leaseId,

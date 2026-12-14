@@ -1879,6 +1879,71 @@ static void test25_compactedPrevLogIndex()
     BMQTST_ASSERT_EQ(cluster.log(1)->snapshotIndex(), 12ULL);
 }
 
+static void test26_compactedEntriesFromIndexZero()
+// COMPACTED ENTRIES FROM INDEX ZERO
+//
+// A follower that receives an AppendEntries with 'prevLogIndex' 0, carrying
+// entries it has compacted, accepts those entries without comparing terms and
+// keeps its log.
+{
+    bmqtst::TestHelper::printTestName("COMPACTED ENTRIES FROM INDEX ZERO");
+
+    bslma::TestAllocator alloc("test", false);
+    TestCluster          cluster(3, false, &alloc);
+
+    // Follower 1 holds entries 1..4, all at term 1.
+    for (int i = 0; i < 4; ++i) {
+        cluster.log(1)->append(1, cluster.makeBlob("e"));
+    }
+
+    // A heartbeat commits the follower through 3.
+    RaftMessage hb(&alloc);
+    hb.d_type              = RaftMessageType::e_APPEND_ENTRIES;
+    hb.d_term              = 1;
+    hb.d_sourceNodeId      = cluster.node(0)->selfId();
+    hb.d_destinationNodeId = cluster.node(1)->selfId();
+    hb.d_prevLogIndex      = 4;
+    hb.d_prevLogTerm       = 1;
+    hb.d_leaderCommit      = 3;
+    {
+        RaftNodeOutput hbOut(&alloc);
+        cluster.node(1)->step(hb);
+        collect(&hbOut, cluster.node(1));
+    }
+    BMQTST_ASSERT_EQ(cluster.node(1)->commitIndex(), 3ULL);
+
+    // The follower compacts through 2, below its commit index.
+    cluster.log(1)->setSnapshot(2, 1);
+
+    // A copy of the first message: 'prevLogIndex' 0, entries 1..4.
+    RaftMessage ae(&alloc);
+    ae.d_type              = RaftMessageType::e_APPEND_ENTRIES;
+    ae.d_term              = 1;
+    ae.d_sourceNodeId      = cluster.node(0)->selfId();
+    ae.d_destinationNodeId = cluster.node(1)->selfId();
+    ae.d_prevLogIndex      = 0;
+    ae.d_prevLogTerm       = 0;
+    ae.d_leaderCommit      = 3;
+    for (bsls::Types::Uint64 index = 1; index <= 4; ++index) {
+        ae.d_entries.push_back(LogEntry(1, index, cluster.makeBlob("e")));
+    }
+
+    RaftNodeOutput out(&alloc);
+    cluster.node(1)->step(ae);
+    collect(&out, cluster.node(1));
+
+    BMQTST_ASSERT_EQ(out.d_messages.size(), 1u);
+    const RaftMessage& resp = out.d_messages[0];
+    BMQTST_ASSERT_EQ(resp.d_type, RaftMessageType::e_APPEND_ENTRIES_RESP);
+    BMQTST_ASSERT(resp.d_success);
+    BMQTST_ASSERT_EQ(resp.d_matchIndex, 4ULL);
+
+    // The log is untouched.
+    BMQTST_ASSERT_EQ(cluster.log(1)->lastIndex(), 4ULL);
+    BMQTST_ASSERT_EQ(cluster.log(1)->snapshotIndex(), 2ULL);
+    BMQTST_ASSERT_EQ(cluster.node(1)->commitIndex(), 3ULL);
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ============================================================================
@@ -1889,6 +1954,7 @@ int main(int argc, char* argv[])
 
     switch (_testCase) {
     case 0:
+    case 26: test26_compactedEntriesFromIndexZero(); break;
     case 25: test25_compactedPrevLogIndex(); break;
     case 24: test24_lateInstallSnapshotResponse(); break;
     case 23: test23_forceSnapshot(); break;

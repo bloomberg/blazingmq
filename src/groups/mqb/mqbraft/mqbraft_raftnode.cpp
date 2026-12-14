@@ -704,6 +704,14 @@ void RaftNode::handleAppendEntries(RaftNodeOutput*    output,
          ++i) {
         bsls::Types::Uint64 entryIndex = msg.d_prevLogIndex + 1 + i;
 
+        if (entryIndex <= d_log_p->snapshotIndex()) {
+            // Compacted, so committed: every leader's log holds the same
+            // entry at this index.  This is to avoid reading term 0 for the
+            // entry ('term') and truncating a committed entry.
+            matchIndex = entryIndex;
+            continue;  // CONTINUE
+        }
+
         if (entryIndex <= lastIndex) {
             bsls::Types::Uint64 existingTerm = d_log_p->term(entryIndex);
             if (existingTerm == msg.d_entries[i].d_term) {

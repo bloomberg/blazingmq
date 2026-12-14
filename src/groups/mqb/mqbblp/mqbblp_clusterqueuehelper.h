@@ -1160,6 +1160,12 @@ class ClusterQueueHelper BSLS_KEYWORD_FINAL
     /// not acked for is theirs to re-send.
     void dropPeerHandles(int partitionId);
 
+    /// Cancel every open queue request self sent to the primary of the
+    /// specified `partitionId`, the primary having changed.  Each canceled
+    /// request is retried against the new primary.  This is to avoid taking
+    /// a response from the old primary.  Raft only.
+    void cancelOpenRequests(int partitionId);
+
     void onQueueHandleCreated(mqbi::Queue*     queue,
                               const bmqt::Uri& uri,
                               bool             handleCreated);

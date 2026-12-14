@@ -42,7 +42,7 @@
 // BDE
 #include <ball_log.h>
 #include <bdlbb_blob.h>
-#include <bmqp_blobpoolutil.h>
+#include <bmqp_blobpool.h>
 #include <bsl_memory.h>
 #include <bsl_vector.h>
 #include <bslma_allocator.h>
@@ -60,7 +60,7 @@ namespace mqbraft {
 class CslRaftLog : public RaftLog {
   public:
     // TYPES
-    typedef bmqp::BlobPoolUtil::BlobSpPool BlobSpPool;
+    typedef bmqp::BlobPool::PoolType BlobSpPool;
 
   private:
     // CLASS-SCOPE CATEGORY
