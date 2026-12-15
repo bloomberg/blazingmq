@@ -406,7 +406,9 @@ class UriBuilder {
 
 inline Uri& Uri::operator=(const Uri& rhs)
 {
-    copyImpl(rhs);
+    if (this != &rhs) {
+        copyImpl(rhs);
+    }
 
     return *this;
 }
