@@ -352,6 +352,34 @@ static void test5_channelWatermarkTest()
             obj.setChannelHighWatermark(lowWatermark + 1024 * 1024));
     }
 }
+
+static void test6_eventQueueWatermarkTest()
+{
+    bmqtst::TestHelper::printTestName("EVENT QUEUE WATERMARK");
+
+    PVV("Checking configureEventQueue preconditions and getters");
+    {
+        bmqt::SessionOptions obj(bmqtst::TestHelperUtil::allocator());
+
+        // 'lowWatermark' must be >= 0
+        BMQTST_ASSERT_OPT_FAIL(obj.configureEventQueue(-1, 2000));
+
+        // 'lowWatermark' must be < 'highWatermark'
+        BMQTST_ASSERT_OPT_FAIL(obj.configureEventQueue(10, 10));
+        BMQTST_ASSERT_OPT_FAIL(obj.configureEventQueue(11, 10));
+
+        // The smallest valid combination passes and round-trips.
+        BMQTST_ASSERT_OPT_PASS(obj.configureEventQueue(0, 1));
+        BMQTST_ASSERT_EQ(obj.eventQueueLowWatermark(), 0);
+        BMQTST_ASSERT_EQ(obj.eventQueueHighWatermark(), 1);
+
+        // A typical combination passes and round-trips.
+        BMQTST_ASSERT_OPT_PASS(obj.configureEventQueue(50, 2000));
+        BMQTST_ASSERT_EQ(obj.eventQueueLowWatermark(), 50);
+        BMQTST_ASSERT_EQ(obj.eventQueueHighWatermark(), 2000);
+    }
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -362,6 +390,7 @@ int main(int argc, char* argv[])
 
     switch (guard.testCase()) {
     case 0:
+    case 6: test6_eventQueueWatermarkTest(); break;
     case 5: test5_channelWatermarkTest(); break;
     case 4: test4_copyAssignmentTest(); break;
     case 3: test3_setterGetterAndCopyTest(); break;
