@@ -331,7 +331,8 @@ class SessionOptions {
     /// Set the number of processing threads to the specified `value`.
     SessionOptions& setNumProcessingThreads(int value);
 
-    /// Set the specified `value` for the size of blobs buffers.
+    /// Set the specified `value` for the size of blobs buffers.  The
+    /// behavior is undefined unless `0 < value`.
     SessionOptions& setBlobBufferSize(int value);
 
     /// Set the specified `value` (in bytes) for the channel high
@@ -542,6 +543,9 @@ inline SessionOptions& SessionOptions::setNumProcessingThreads(int value)
 
 inline SessionOptions& SessionOptions::setBlobBufferSize(int value)
 {
+    // PRECONDITIONS
+    BSLS_ASSERT_OPT(0 < value);
+
     d_blobBufferSize = value;
     return *this;
 }

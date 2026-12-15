@@ -352,6 +352,27 @@ static void test5_channelWatermarkTest()
             obj.setChannelHighWatermark(lowWatermark + 1024 * 1024));
     }
 }
+
+static void test6_blobBufferSizeTest()
+{
+    bmqtst::TestHelper::printTestName("BLOB BUFFER SIZE");
+
+    PVV("Checking setBlobBufferSize preconditions and getter");
+    {
+        bmqt::SessionOptions obj(bmqtst::TestHelperUtil::allocator());
+
+        // 'value' must be > 0
+        BMQTST_ASSERT_OPT_FAIL(obj.setBlobBufferSize(0));
+        BMQTST_ASSERT_OPT_FAIL(obj.setBlobBufferSize(-1));
+
+        // A positive value passes and round-trips through the getter.
+        BMQTST_ASSERT_OPT_PASS(obj.setBlobBufferSize(1));
+        BMQTST_ASSERT_EQ(obj.blobBufferSize(), 1);
+        BMQTST_ASSERT_OPT_PASS(obj.setBlobBufferSize(8 * 1024));
+        BMQTST_ASSERT_EQ(obj.blobBufferSize(), 8 * 1024);
+    }
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -362,6 +383,7 @@ int main(int argc, char* argv[])
 
     switch (guard.testCase()) {
     case 0:
+    case 6: test6_blobBufferSizeTest(); break;
     case 5: test5_channelWatermarkTest(); break;
     case 4: test4_copyAssignmentTest(); break;
     case 3: test3_setterGetterAndCopyTest(); break;
