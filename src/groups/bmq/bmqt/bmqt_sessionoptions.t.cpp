@@ -352,6 +352,25 @@ static void test5_channelWatermarkTest()
             obj.setChannelHighWatermark(lowWatermark + 1024 * 1024));
     }
 }
+
+static void test6_numProcessingThreadsTest()
+{
+    bmqtst::TestHelper::printTestName("NUM PROCESSING THREADS");
+
+    PVV("Checking setNumProcessingThreads preconditions and getter");
+    {
+        bmqt::SessionOptions obj(bmqtst::TestHelperUtil::allocator());
+
+        // 'value' must be > 0
+        BMQTST_ASSERT_OPT_FAIL(obj.setNumProcessingThreads(0));
+        BMQTST_ASSERT_OPT_FAIL(obj.setNumProcessingThreads(-1));
+
+        // A positive value passes and round-trips through the getter.
+        BMQTST_ASSERT_OPT_PASS(obj.setNumProcessingThreads(3));
+        BMQTST_ASSERT_EQ(obj.numProcessingThreads(), 3);
+    }
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -362,6 +381,7 @@ int main(int argc, char* argv[])
 
     switch (guard.testCase()) {
     case 0:
+    case 6: test6_numProcessingThreadsTest(); break;
     case 5: test5_channelWatermarkTest(); break;
     case 4: test4_copyAssignmentTest(); break;
     case 3: test3_setterGetterAndCopyTest(); break;
