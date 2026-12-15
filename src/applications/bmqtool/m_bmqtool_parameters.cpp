@@ -475,6 +475,9 @@ bool Parameters::validate(bsl::string* error)
         ss << "NoSessionEventHandler is only to use in interactive or storage "
            << "mode\n";
     }
+    if (d_numProcessingThreads < 1) {
+        ss << "Threads must be at least 1\n";
+    }
 
     error->assign(ss.str().data(), ss.str().length());
     return error->empty();
