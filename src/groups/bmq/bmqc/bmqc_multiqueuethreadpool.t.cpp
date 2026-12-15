@@ -34,6 +34,7 @@
 #include <bsla_annotations.h>
 #include <bslma_allocator.h>
 #include <bslma_managedptr.h>
+#include <bslmt_latch.h>
 #include <bslmt_threadattributes.h>
 #include <bslmt_threadutil.h>
 #include <bsls_assert.h>
@@ -42,11 +43,6 @@
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
-
-// BENCHMARKING LIBRARY
-#ifdef BMQTST_BENCHMARK_ENABLED
-#include <benchmark/benchmark.h>
-#endif
 
 // CONVENIENCE
 using namespace BloombergLP;
@@ -138,6 +134,58 @@ static MQTP::EventFn performanceTestEventCbCreator(
                                  &performanceTestEventCb,
                                  bdlf::PlaceHolders::_1);
 }
+
+/// @brief Thread function that keeps enqueuing into queue `0` until the
+///        MQTP refuses the event.
+class EnqueueUntilRefusedFn {
+  private:
+    // DATA
+    MQTP*             d_mqtp_p;
+    bslmt::Latch*     d_firstEnqueued_p;
+    bslma::Allocator* d_allocator_p;
+
+  public:
+    // CREATORS
+
+    /// @brief Create a thread function enqueuing into the specified `mqtp`.
+    ///
+    /// @param mqtp          The MQTP to enqueue into.
+    /// @param firstEnqueued Latch to arrive at after the first successful
+    ///                      enqueue.
+    /// @param allocator     Allocator for the events.
+    EnqueueUntilRefusedFn(MQTP*             mqtp,
+                          bslmt::Latch*     firstEnqueued,
+                          bslma::Allocator* allocator)
+    : d_mqtp_p(mqtp)
+    , d_firstEnqueued_p(firstEnqueued)
+    , d_allocator_p(allocator)
+    {
+        BSLS_ASSERT_OPT(d_mqtp_p);
+        BSLS_ASSERT_OPT(d_firstEnqueued_p);
+        BSLS_ASSERT_OPT(d_allocator_p);
+    }
+
+    // ACCESSORS
+
+    /// @brief Enqueue events until the MQTP refuses one.
+    void operator()() const
+    {
+        bool arrived = false;
+        while (true) {
+            MQTP::EventSp event;
+            event.createInplace(d_allocator_p);
+            if (0 != d_mqtp_p->enqueueEvent(bslmf::MovableRefUtil::move(event),
+                                            0)) {
+                break;  // BREAK
+            }
+
+            if (!arrived) {
+                d_firstEnqueued_p->arrive();
+                arrived = true;
+            }
+        }
+    }
+};
 
 struct PerformanceTestObject {
     int d_value;
@@ -281,7 +329,81 @@ static void test1_breathingTest()
     threadPool.stop();
 }
 
-BSLA_MAYBE_UNUSED
+static void test2_enqueueDuringStop()
+// ------------------------------------------------------------------------
+// ENQUEUE DURING STOP
+//
+// Concerns:
+//   Another thread may enqueue while `stop()` runs.  `stop()` returns,
+//   and once it has started, the event is dropped and a non-zero value is
+//   returned.
+//
+// Testing:
+//   stop()
+//   enqueueEvent()
+//   enqueueEventOnAllQueues()
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelperUtil::ignoreCheckDefAlloc() = true;
+
+    bmqtst::TestHelper::printTestName("ENQUEUE DURING STOP");
+
+    bslma::Allocator* allocator = bmqtst::TestHelperUtil::allocator();
+
+    const int k_NUM_QUEUES       = 2;
+    const int k_FIXED_QUEUE_SIZE = 10;
+
+    bdlmt::ThreadPool threadPool(
+        bslmt::ThreadAttributes(),        // default
+        k_NUM_QUEUES,                     // minThreads
+        k_NUM_QUEUES,                     // maxThreads
+        bsl::numeric_limits<int>::max(),  // maxIdleTime
+        allocator);
+    BSLS_ASSERT_OPT(threadPool.start() == 0);
+
+    MQTP::Config config(
+        k_NUM_QUEUES,
+        &threadPool,
+        bdlf::BindUtil::bindS(allocator,
+                              &performanceTestEventCbCreator,
+                              bdlf::PlaceHolders::_1,  // queueId
+                              bdlf::PlaceHolders::_2,  // lastProcessingTime
+                              allocator),
+        bdlf::BindUtil::bindS(allocator,
+                              &performanceTestQueueCreator,
+                              bdlf::PlaceHolders::_1,  // queueId
+                              bdlf::PlaceHolders::_2,  // allocator
+                              k_FIXED_QUEUE_SIZE),
+        allocator);
+
+    MQTP mqtp(config, allocator);
+    BMQTST_ASSERT_EQ(mqtp.start(), 0);
+
+    bslmt::Latch                firstEnqueued(1);
+    bslmt::ThreadUtil::Handle   producer;
+    BSLA_MAYBE_UNUSED const int rc = bslmt::ThreadUtil::createWithAllocator(
+        &producer,
+        EnqueueUntilRefusedFn(&mqtp, &firstEnqueued, allocator),
+        allocator);
+    BSLS_ASSERT_OPT(rc == 0);
+
+    firstEnqueued.wait();
+    mqtp.stop();
+    bslmt::ThreadUtil::join(producer);
+
+    MQTP::EventSp event;
+    event.createInplace(allocator);
+    BMQTST_ASSERT_NE(mqtp.enqueueEvent(bslmf::MovableRefUtil::move(event), 0),
+                     0);
+
+    event.createInplace(allocator);
+    BMQTST_ASSERT_NE(
+        mqtp.enqueueEventOnAllQueues(bslmf::MovableRefUtil::move(event)),
+        0);
+
+    threadPool.stop();
+}
+
 static void testN1_performance()
 // ------------------------------------------------------------------------
 // PERFORMANCE TEST
@@ -434,145 +556,6 @@ static void testN1_performance()
     printProcessedItems(k_NUM_ITERATIONS, endTime - startTime);
 }
 
-#ifdef BMQTST_BENCHMARK_ENABLED
-static void testN1_performance_GoogleBenchmark(benchmark::State& state)
-// ------------------------------------------------------------------------
-// PERFORMANCE TEST
-//
-// Concerns:
-//  a) Check the overhead of the MQTP
-//
-// Plan:
-//  1) Create a MQTP with a single queue and enqueue events as quickly as
-//     possible on it.  See how many we can process in a few seconds.
-//
-// Testing:
-//  Performance
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelperUtil::ignoreCheckDefAlloc() = true;
-
-    bmqtst::TestHelper::printTestName("PERFORMANCE TEST");
-
-    // CONSTANTS
-    const int k_NUM_QUEUES       = 1;
-    const int k_NUM_ITERATIONS   = 10 * 1000 * 1000;  // 10 M
-    const int k_FIXED_QUEUE_SIZE = 250 * 1000;        // 250K
-
-    bdlmt::ThreadPool threadPool(
-        bslmt::ThreadAttributes(),        // default
-        3,                                // minThreads
-        3,                                // maxThreads
-        bsl::numeric_limits<int>::max(),  // maxIdleTime
-        bmqtst::TestHelperUtil::allocator());
-    BSLS_ASSERT_OPT(threadPool.start() == 0);
-
-    // Test with MQTP
-    PRINT("====");
-    PRINT("MQTP");
-    PRINT("====");
-
-    MQTP::Config config(
-        k_NUM_QUEUES,
-        &threadPool,
-        bdlf::BindUtil::bindS(
-            bmqtst::TestHelperUtil::allocator(),
-            &performanceTestEventCbCreator,
-            bdlf::PlaceHolders::_1,  // queueId
-            bdlf::PlaceHolders::_2,  // lastProcessingStartTime
-            bmqtst::TestHelperUtil::allocator()),
-        bdlf::BindUtil::bindS(bmqtst::TestHelperUtil::allocator(),
-                              &performanceTestQueueCreator,
-                              bdlf::PlaceHolders::_1,  // queueId
-                              bdlf::PlaceHolders::_2,  // allocator
-                              k_FIXED_QUEUE_SIZE),
-        bmqtst::TestHelperUtil::allocator());
-
-    MQTP mfqtp(config, bmqtst::TestHelperUtil::allocator());
-    BSLS_ASSERT_OPT(mfqtp.start() == 0);
-
-    // 1.
-
-    PRINT("Enqueuing " << k_NUM_ITERATIONS << " items.");
-    for (auto _ : state) {
-        for (int i = 0; i < k_NUM_ITERATIONS; ++i) {
-            MQTP::EventSp event;
-            event.createInplace(bmqtst::TestHelperUtil::allocator());
-            event->value() = 0;
-            mfqtp.enqueueEvent(bslmf::MovableRefUtil::move(event), 0);
-        }
-        PRINT("Enqueued " << k_NUM_ITERATIONS << " items.");
-
-        mfqtp.waitUntilEmpty();
-        mfqtp.stop();
-    }
-}
-
-static void testN1_fixedPerformance_GoogleBenchmark(benchmark::State& state)
-// ------------------------------------------------------------------------
-// PERFORMANCE TEST
-//
-// Concerns:
-//  a) Check the overhead of a bdlcc::FixedQueue
-//
-// Plan:
-//  1) Create a bdlcc::FixedQueue with a single queue and enqueue events as
-//  quickly as
-//     possible on it.  See how many we can process in a few seconds.
-//
-// Testing:
-//  Performance
-// ------------------------------------------------------------------------
-{
-    bmqtst::TestHelperUtil::ignoreCheckDefAlloc() = true;
-
-    bmqtst::TestHelper::printTestName("FIXED PERFORMANCE TEST");
-
-    // CONSTANTS
-    const int k_NUM_ITERATIONS   = 10 * 1000 * 1000;  // 10 M
-    const int k_FIXED_QUEUE_SIZE = 250 * 1000;        // 250K
-
-    bdlmt::ThreadPool threadPool(
-        bslmt::ThreadAttributes(),        // default
-        3,                                // minThreads
-        3,                                // maxThreads
-        bsl::numeric_limits<int>::max(),  // maxIdleTime
-        bmqtst::TestHelperUtil::allocator());
-    BSLS_ASSERT_OPT(threadPool.start() == 0);
-    // Now test with fixedQueue
-    PRINT("=================");
-    PRINT("bdlcc::FixedQueue");
-    PRINT("=================");
-
-    PerformanceTestObjectPool                 objectPool(-1,
-                                         bmqtst::TestHelperUtil::allocator());
-    bdlcc::FixedQueue<PerformanceTestObject*> fixedQueue(
-        k_FIXED_QUEUE_SIZE,
-        bmqtst::TestHelperUtil::allocator());
-
-    // #1
-    threadPool.enqueueJob(
-        bdlf::BindUtil::bindS(bmqtst::TestHelperUtil::allocator(),
-                              &performanceTestFixedQueuePopper,
-                              &fixedQueue,
-                              &objectPool));
-
-    PRINT("Enqueuing " << k_NUM_ITERATIONS << " items ...");
-    for (auto _ : state) {
-        for (int i = 0; i < k_NUM_ITERATIONS; ++i) {
-            PerformanceTestObject* obj = objectPool.getObject();
-            obj->d_value               = 0;
-            fixedQueue.pushBack(obj);
-        }
-        fixedQueue.pushBack(0);
-
-        while (!fixedQueue.isEmpty()) {
-            bslmt::ThreadUtil::yield();
-        }
-    }
-}
-#endif  // BMQTST_BENCHMARK_ENABLED
-
 //=============================================================================
 //                                MAIN PROGRAM
 //-----------------------------------------------------------------------------
@@ -583,19 +566,9 @@ int main(int argc, char* argv[])
 
     switch (guard.testCase()) {
     case 0:
+    case 2: test2_enqueueDuringStop(); break;
     case 1: test1_breathingTest(); break;
-    case -1:
-#ifdef BMQTST_BENCHMARK_ENABLED
-        BENCHMARK(testN1_fixedPerformance_GoogleBenchmark)
-            ->Unit(benchmark::kMillisecond);
-        BENCHMARK(testN1_performance_GoogleBenchmark)
-            ->Unit(benchmark::kMillisecond);
-        benchmark::Initialize(&argc, argv);
-        benchmark::RunSpecifiedBenchmarks();
-#else
-        testN1_performance();
-#endif
-        break;
+    case -1: testN1_performance(); break;
     default: guard.caseNotFound(); break;
     }
 
