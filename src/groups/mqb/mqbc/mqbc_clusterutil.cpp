@@ -978,7 +978,7 @@ void ClusterUtil::populateQueueUnAssignmentAdvisory(
                   << ": Populated QueueUnAssignmentAdvisory: " << *advisory;
 }
 
-bool ClusterUtil::startQueueAssignment(
+void ClusterUtil::startQueueAssignment(
     bmqp_ctrlmsg::QueueAssignmentAdvisory* queueAdvisory,
     ClusterState*                          clusterState,
     ClusterData*                           clusterData,
@@ -1017,8 +1017,7 @@ bool ClusterUtil::startQueueAssignment(
         status->code()     = mqbi::ClusterErrorCode::e_STOPPING;
         status->message()  = k_SELF_NODE_IS_STOPPING;
 
-        // Transient failure, can continue
-        return true;  // RETURN
+        return;  // RETURN
     }
 
     ClusterState::DomainStates& domainStates = clusterState->domainStates();
@@ -1055,8 +1054,7 @@ bool ClusterUtil::startQueueAssignment(
             status->code()     = mqbi::ClusterErrorCode::e_UNKNOWN;
             status->message()  = k_DOMAIN_CREATION_FAILURE;
 
-            // Permanent failure, cannot continue
-            return false;  // RETURN
+            return;  // RETURN
         }
     }
 
@@ -1072,7 +1070,7 @@ bool ClusterUtil::startQueueAssignment(
                 BALL_LOG_INFO << cluster->description()
                               << "queueAssignment of '" << uri
                               << "' is already done.";
-                return true;  // RETURN
+                return;  // RETURN
             }
             if (queueIt->second->isAssigning(electorTerm)) {
                 // A reassignment (ordered after the in-flight unassignment) is
@@ -1081,7 +1079,7 @@ bool ClusterUtil::startQueueAssignment(
                 BALL_LOG_INFO << cluster->description()
                               << "queueAssignment of '" << uri
                               << "' is already pending.";
-                return true;  // RETURN
+                return;  // RETURN
             }
             // An unassignment is in flight this term; publish an assignment
             // the leader orders after it, so the queue comes back.
@@ -1089,7 +1087,7 @@ bool ClusterUtil::startQueueAssignment(
         else if (queueIt->second->isAssigning(electorTerm)) {
             BALL_LOG_INFO << cluster->description() << "queueAssignment of '"
                           << uri << "' is already pending.";
-            return true;  // RETURN
+            return;  // RETURN
         }
         // Otherwise only a marker from an earlier term remains (its advisory
         // did not commit); assign the queue afresh.
@@ -1148,8 +1146,7 @@ bool ClusterUtil::startQueueAssignment(
                 status->code()     = mqbi::ClusterErrorCode::e_LIMIT;
                 status->message()  = k_MAXIMUM_NUMBER_OF_QUEUES_REACHED;
 
-                // Permanent failure, cannot continue
-                return false;  // RETURN
+                return;  // RETURN
             }
         }
 
@@ -1177,11 +1174,9 @@ bool ClusterUtil::startQueueAssignment(
     // callback) will insert the key to 'ClusterState::queueKeys'.
 
     clusterState->queueKeys().erase(key);
-
-    return true;
 }
 
-bool ClusterUtil::assignQueue(ClusterState*         clusterState,
+void ClusterUtil::assignQueue(ClusterState*         clusterState,
                               ClusterData*          clusterData,
                               ClusterStateLedger*   ledger,
                               const mqbi::Cluster*  cluster,
@@ -1210,13 +1205,13 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
             .choice()
             .makeQueueAssignmentAdvisory();
 
-    bool result = startQueueAssignment(&queueAdvisory,
-                                       clusterState,
-                                       clusterData,
-                                       cluster,
-                                       uri,
-                                       status,
-                                       allocator);
+    startQueueAssignment(&queueAdvisory,
+                         clusterState,
+                         clusterData,
+                         cluster,
+                         uri,
+                         status,
+                         allocator);
 
     // Only apply to the CSL if 'startQueueAssignment' actually produced an
     // advisory.  When the queue is already ASSIGNING or ASSIGNED (e.g. a
@@ -1229,8 +1224,6 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
     // is correct.
     if (status->category() == bmqp_ctrlmsg::StatusCategory::E_SUCCESS &&
         !queueAdvisory.queues().empty()) {
-        BSLS_ASSERT_SAFE(result);
-
         // Apply 'queueAssignmentAdvisory' to CSL
         BALL_LOG_INFO << clusterData->identity().description()
                       << ": 'QueueAssignmentAdvisory' will be applied to "
@@ -1246,9 +1239,6 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
             status->category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;
             status->code()     = mqbi::ClusterErrorCode::e_CSL_FAILURE;
             status->message()  = k_CSL_FAILURE;
-
-            // Permanent failure, cannot continue
-            result = false;
         }
         else {
             setPendingAssignment(clusterState,
@@ -1257,8 +1247,6 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
                                  allocator);
         }
     }
-
-    return result;
 }
 
 void ClusterUtil::registerQueueInfo(ClusterState*        clusterState,

@@ -364,7 +364,7 @@ class ClusterStateRaft : public mqbi::ClusterStateUpdater,
 
     // ClusterStateUpdater interface
 
-    bool assignQueue(const bmqt::Uri&      uri,
+    void assignQueue(const bmqt::Uri&      uri,
                      bmqp_ctrlmsg::Status* status) BSLS_KEYWORD_OVERRIDE;
 
     int unassignQueue(const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory)

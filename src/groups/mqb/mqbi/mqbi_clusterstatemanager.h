@@ -90,9 +90,9 @@ class ClusterStateUpdater {
     // MANIPULATORS
 
     /// Assign a queue key, partition, and appIds to the queue with the
-    /// specified `uri`, applying the corresponding advisory.  Return false
-    /// on permanent failure, true on success or retriable failure.
-    virtual bool assignQueue(const bmqt::Uri&      uri,
+    /// specified `uri`, applying the corresponding advisory.  Load the
+    /// result into the specified `status`.
+    virtual void assignQueue(const bmqt::Uri&      uri,
                              bmqp_ctrlmsg::Status* status) = 0;
 
     /// Unassign the queue in the specified `advisory`.  Return 0 if the

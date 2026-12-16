@@ -1793,19 +1793,18 @@ void ClusterStateRaft::sendInstallSnapshotResponse(
     sendControlMessage(resp);
 }
 
-bool ClusterStateRaft::assignQueue(const bmqt::Uri&      uri,
+void ClusterStateRaft::assignQueue(const bmqt::Uri&      uri,
                                    bmqp_ctrlmsg::Status* status)
 {
     bmqp_ctrlmsg::QueueAssignmentAdvisory queueAdvisory(d_allocator_p);
 
-    bool result = mqbc::ClusterUtil::startQueueAssignment(
-        &queueAdvisory,
-        d_clusterState_p,
-        d_clusterData_p,
-        &d_clusterData_p->cluster(),
-        uri,
-        status,
-        d_allocator_p);
+    mqbc::ClusterUtil::startQueueAssignment(&queueAdvisory,
+                                            d_clusterState_p,
+                                            d_clusterData_p,
+                                            &d_clusterData_p->cluster(),
+                                            uri,
+                                            status,
+                                            d_allocator_p);
 
     // Propose only if 'startQueueAssignment' actually produced an advisory.
     // When the queue is already ASSIGNING or ASSIGNED (e.g. a concurrent
@@ -1816,17 +1815,14 @@ bool ClusterStateRaft::assignQueue(const bmqt::Uri&      uri,
     // contexts for the queue, so replying success here is correct.
     if (status->category() == bmqp_ctrlmsg::StatusCategory::E_SUCCESS &&
         !queueAdvisory.queues().empty()) {
-        BSLS_ASSERT_SAFE(result);
-
         bmqp_ctrlmsg::ClusterMessage clusterMessage(d_allocator_p);
         clusterMessage.choice().makeQueueAssignmentAdvisory() = queueAdvisory;
 
         int rc = propose(clusterMessage);
         if (rc != 0) {
             status->category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;
-            status->code()     = -1;
+            status->code()     = mqbi::ClusterErrorCode::e_CSL_FAILURE;
             status->message()  = "Raft propose failed";
-            result             = false;
         }
         else {
             mqbc::ClusterUtil::setPendingAssignment(d_clusterState_p,
@@ -1835,8 +1831,6 @@ bool ClusterStateRaft::assignQueue(const bmqt::Uri&      uri,
                                                     d_allocator_p);
         }
     }
-
-    return result;
 }
 
 void ClusterStateRaft::processQueueAssignmentRequest(

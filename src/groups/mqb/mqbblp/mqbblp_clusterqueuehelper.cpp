@@ -204,6 +204,16 @@ bool isClusterPeer(const mqbi::QueueHandleRequesterContext& clientContext)
                mqbnet::Cluster::k_INVALID_NODE_ID;
 }
 
+/// Return true if the specified queue assignment `status` rejects the
+/// assignment, and false if the assignment succeeded or can be retried.
+bool isAssignmentRejected(const bmqp_ctrlmsg::Status& status)
+{
+    return status.category() == bmqp_ctrlmsg::StatusCategory::E_REFUSED &&
+           (status.code() == mqbi::ClusterErrorCode::e_LIMIT ||
+            status.code() == mqbi::ClusterErrorCode::e_CSL_FAILURE ||
+            status.code() == mqbi::ClusterErrorCode::e_UNKNOWN);
+}
+
 /// Reads the response to an OpenQueue or ReopenQueue request.  `canRetryNow`
 /// implies `canRetry`, and `canRetry` implies not `isSuccess`.
 class OpenQueueResponseReader {
@@ -661,11 +671,11 @@ bool ClusterQueueHelper::assignQueue(const QueueContextSp& queueContext)
                 // Dedup (already pending/assigned) is decided in
                 // 'startQueueAssignment', which both this self path and a
                 // peer's queueAssignmentRequest reach.
-                result = d_clusterStateManager_p->assignQueue(
-                    queueContext->uri(),
-                    &status);
+                d_clusterStateManager_p->assignQueue(queueContext->uri(),
+                                                     &status);
 
-                if (result == false) {
+                if (isAssignmentRejected(status)) {
+                    result = false;
                     finishAllOpening(queueContext, status);
                 }
             }
@@ -1144,9 +1154,7 @@ void ClusterQueueHelper::onQueueAssignmentResponse(
                 // is re-emit an assignmentRequest for any unassigned queue,
                 // this current one being part of them.
             }
-            else if (status.code() == mqbi::ClusterErrorCode::e_LIMIT ||
-                     status.code() == mqbi::ClusterErrorCode::e_CSL_FAILURE ||
-                     status.code() == mqbi::ClusterErrorCode::e_UNKNOWN) {
+            else if (isAssignmentRejected(status)) {
                 // Second openQueue for unassigned queue can result in second
                 // QueueAssignmentRequest, so this can be the second response
                 // after queue is already erased (upon the first response).
