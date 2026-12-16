@@ -187,7 +187,7 @@ bsls::Types::Uint64 FileStoreProtocolUtil::lastJournalSyncPoint(
 
     // Scan backwards for first valid journal sync point.
 
-    for (unsigned int i = 1; i <= numRecords; ++i) {
+    for (bsls::Types::Uint64 i = 1; i <= numRecords; ++i) {
         bsls::Types::Uint64 recordPos = recordStartOffset +
                                         ((numRecords - i) * recordSize);
 
