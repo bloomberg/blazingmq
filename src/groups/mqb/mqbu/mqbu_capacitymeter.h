@@ -331,6 +331,17 @@ class CapacityMeter {
     CommitResult commitUnreserved(bsls::Types::Int64 messages,
                                   bsls::Types::Int64 bytes);
 
+    /// Reserve the specified `messages` and `bytes` resources on this object
+    /// if it has enough capacity for it, or be a no-op otherwise.  Return
+    /// whether the resources were reserved, or which limit was hit.  Applies
+    /// the same rule as `commitUnreserved` -- the requested amounts are not
+    /// themselves counted in the capacity check, so the capacity may be
+    /// exceeded exactly once -- but stops at the reservation, leaving the
+    /// caller to `commit` or `release` it.  Used where the resource is
+    /// claimed before it is known whether it will be kept.
+    CommitResult tryReserve(bsls::Types::Int64 messages,
+                            bsls::Types::Int64 bytes);
+
     /// Force commit usage of the specified `messages` and `bytes` which
     /// must *NOT* have been previously reserved; and do not perform any
     /// capacity checking.  This is mostly used for recovery startup where
@@ -362,6 +373,10 @@ class CapacityMeter {
     /// Note that for efficiency, this result should be cached in a local
     /// variable by the caller when possible.
     bsls::Types::Int64 messages() const;
+
+    /// Return the number of messages currently reserved on this meter and
+    /// not yet commited or released.
+    bsls::Types::Int64 messagesReserved() const;
 
     /// Return the number of bytes currently commited to this meter.  Note
     /// that for efficiency, this result should be cached in a local
@@ -436,6 +451,16 @@ inline bsls::Types::Int64 CapacityMeter::messages() const
 
     bsls::SpinLockGuard guard(&d_lock);  // d_lock LOCK
     return d_monitor.messages();
+}
+
+inline bsls::Types::Int64 CapacityMeter::messagesReserved() const
+{
+    if (d_isDisabled) {
+        return 0;  // RETURN
+    }
+
+    bsls::SpinLockGuard guard(&d_lock);  // d_lock LOCK
+    return d_nbMessagesReserved;
 }
 
 inline bsls::Types::Int64 CapacityMeter::bytes() const

@@ -1028,6 +1028,7 @@ struct TestHelper {
             d_cluster_mp->isFSMWorkflow(),
             d_cluster_mp->doesFSMwriteQLIST(),
             1,  // replicationFactor
+            0,  // storageMonitor
             bmqtst::TestHelperUtil::allocator());
 
         dynamic_cast<mqbnet::MockCluster&>(d_cluster_mp->netCluster())
@@ -1049,7 +1050,7 @@ struct TestHelper {
             writeMessageRecord(&fs, queueKey, i);
         }
 
-        fs.close();
+        fs.close(false, false);
         dynamic_cast<mqbnet::MockCluster&>(d_cluster_mp->netCluster())
             ._setDisableBroadcast(false);
 

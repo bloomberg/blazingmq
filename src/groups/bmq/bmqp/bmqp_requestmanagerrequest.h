@@ -108,7 +108,14 @@ struct RequestManagerComponentId {
         /// `k_PARTITION_FSM_PREFIX + partitionId`.  Use the
         /// `partitionFSM()` class method to obtain the componentId for a
         /// given partition.
-        k_PARTITION_FSM_PREFIX = 900
+        k_PARTITION_FSM_PREFIX = 900,
+
+        /// Base value for Partition Raft component ids.  Each partition
+        /// gets a unique componentId computed as
+        /// `k_PARTITION_RAFT_PREFIX + partitionId`.  Use the
+        /// `partitionRaft()` class method to obtain the componentId for a
+        /// given partition.
+        k_PARTITION_RAFT_PREFIX = 1000
     };
 
     // CLASS METHODS
@@ -121,6 +128,15 @@ struct RequestManagerComponentId {
     ///
     /// @return The componentId associated with `partitionId`.
     static int partitionFSM(int partitionId);
+
+    /// @brief Return the Partition Raft componentId for the partition with
+    /// the specified `partitionId`.  The behavior is undefined unless
+    /// `0 <= partitionId < 100`.
+    ///
+    /// @param partitionId The partition whose componentId to compute.
+    ///
+    /// @return The componentId associated with `partitionId`.
+    static int partitionRaft(int partitionId);
 
     /// @brief Return true if the specified `componentId` is valid, including
     /// `k_NO_COMPONENT_ID`.
@@ -376,11 +392,22 @@ inline int RequestManagerComponentId::partitionFSM(int partitionId)
     return k_PARTITION_FSM_PREFIX + partitionId;
 }
 
+inline int RequestManagerComponentId::partitionRaft(int partitionId)
+{
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(partitionId >= 0);
+    BSLS_ASSERT_SAFE(partitionId < 100);
+
+    return k_PARTITION_RAFT_PREFIX + partitionId;
+}
+
 inline bool RequestManagerComponentId::isValid(int componentId)
 {
     return componentId == k_NO_COMPONENT_ID || componentId == k_CLUSTER_FSM ||
            (componentId >= k_PARTITION_FSM_PREFIX &&
-            componentId < k_PARTITION_FSM_PREFIX + 100);
+            componentId < k_PARTITION_FSM_PREFIX + 100) ||
+           (componentId >= k_PARTITION_RAFT_PREFIX &&
+            componentId < k_PARTITION_RAFT_PREFIX + 100);
 }
 
 // ---------------------------
