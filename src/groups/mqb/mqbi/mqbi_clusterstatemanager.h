@@ -90,12 +90,12 @@ class ClusterStateUpdater {
     // MANIPULATORS
 
     /// Assign a queue key, partition, and appIds to the queue with the
-    /// specified `uri`, applying the corresponding advisory.  Return false
-    /// on permanent failure, true on success or retriable failure.
+    /// specified `uri`, applying the corresponding advisory.  Load the
+    /// result into the specified `status`.
     ///
     /// THREAD: This method is invoked in the associated cluster's
-    ///
-    virtual bool assignQueue(const bmqt::Uri&      uri,
+    ///         dispatcher thread.
+    virtual void assignQueue(const bmqt::Uri&      uri,
                              bmqp_ctrlmsg::Status* status) = 0;
 
     /// Unassign the queue in the specified `advisory`.  Return 0 if the
@@ -108,7 +108,8 @@ class ClusterStateUpdater {
     unassignQueue(const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory) = 0;
 
     /// Register/unregister the specified `added`/`removed` appIds for
-    /// the specified `domainName` and `uri`.  Return 0 on success.
+    /// the specified `domainName` and `uri`.  Return 0 on success, or a
+    /// non-zero error code on failure.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
