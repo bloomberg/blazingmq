@@ -233,14 +233,13 @@ struct ClusterUtil {
     /// Perform the actual assignment of the queue represented by the
     /// specified `uri` for a cluster member queue, that is assign it a
     /// queue key, a partition id, and some appIds; and applying the
-    /// corresponding queue assignment advisory to CSL.  Return `false` in the
-    /// case of permanent failure when need to reject the assignment.  Return
-    /// `true` if the assignment is successful or can be retried.
-    /// This method is called only on the leader node.
+    /// corresponding queue assignment advisory to CSL.  Load the result into
+    /// the specified `status`.  This method is called only on the leader
+    /// node.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
-    static bool assignQueue(ClusterState*         clusterState,
+    static void assignQueue(ClusterState*         clusterState,
                             ClusterData*          clusterData,
                             ClusterStateLedger*   ledger,
                             const mqbi::Cluster*  cluster,
@@ -252,7 +251,7 @@ struct ClusterUtil {
     /// `clusterMessage` instead of applying to a ledger.  The caller is
     /// responsible for publishing it, and for calling `setPendingAssignment`
     /// once that succeeds.
-    static bool
+    static void
     startQueueAssignment(bmqp_ctrlmsg::QueueAssignmentAdvisory* queueAdvisory,
                          ClusterState*                          clusterState,
                          ClusterData*                           clusterData,
