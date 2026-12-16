@@ -1653,48 +1653,46 @@ void ClusterQueueHelper::assignUpstreamSubqueueId(
 {
     BSLS_ASSERT_SAFE(context);
 
-    QueueLiveState&   info  = context->queueContext()->d_liveQInfo;
-    const bsl::string appId = bmqp::QueueUtil::extractAppId(
-        context->d_handleParameters);
+    QueueLiveState&   info = context->queueContext()->d_liveQInfo;
+    const bsl::string appId(
+        bmqp::QueueUtil::extractAppId(context->d_handleParameters),
+        d_allocator_p);
     StreamsMap::const_iterator it = info.d_subQueueIds.findByAppIdSafe(appId);
 
-    // If needed, generate upstream subQueueId
-    if (context->d_upstreamSubQueueId ==
-        bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID) {
-        unsigned int upstreamSubId;
-
-        if (it == info.d_subQueueIds.end()) {
-            bdlb::NullableValue<bmqp_ctrlmsg::SubQueueIdInfo> subQueueIdInfo =
-                context->d_handleParameters.subIdInfo();
-
-            if (appId == bmqp::ProtocolUtil::k_DEFAULT_APP_ID) {
-                upstreamSubId = bmqp::QueueId::k_DEFAULT_SUBQUEUE_ID;
-            }
-            else {
-                upstreamSubId                  = getNextSubQueueId(context);
-                subQueueIdInfo.value().subId() = upstreamSubId;
-            }
-            info.d_subQueueIds.insert(
-                appId,
-                upstreamSubId,
-                SubQueueContext(context->queueContext()->uri(),
-                                subQueueIdInfo,
-                                d_allocator_p));
-        }
-        else {
-            upstreamSubId = it->subId();
-        }
-
-        context->d_upstreamSubQueueId = upstreamSubId;
+    if (it != info.d_subQueueIds.end()) {
+        context->d_upstreamSubQueueId = it->subId();
+        return;  // RETURN
     }
-    else if (it == info.d_subQueueIds.end()) {
-        info.d_subQueueIds.insert(
-            appId,
-            context->d_upstreamSubQueueId,
-            SubQueueContext(context->queueContext()->uri(),
-                            context->d_handleParameters.subIdInfo(),
-                            d_allocator_p));
+
+    bdlb::NullableValue<bmqp_ctrlmsg::SubQueueIdInfo> subQueueIdInfo =
+        context->d_handleParameters.subIdInfo();
+
+    if (appId == bmqp::ProtocolUtil::k_DEFAULT_APP_ID) {
+
+        context->d_upstreamSubQueueId = bmqp::QueueId::k_DEFAULT_SUBQUEUE_ID;
     }
+    else {
+        BSLS_ASSERT_SAFE(!subQueueIdInfo.isNull());
+
+        // Keep an id assigned before the stream was erased.
+        if (context->d_upstreamSubQueueId ==
+            bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID) {
+            context->d_upstreamSubQueueId = getNextSubQueueId(context);
+        }
+        BSLS_ASSERT_SAFE(context->d_upstreamSubQueueId !=
+                         bmqp::QueueId::k_DEFAULT_SUBQUEUE_ID);
+
+        // Store the upstream subQueueId in place of the downstream subId of
+        // the request.  This is to avoid the Reopen request
+        // ('sendReopenQueueRequest') advertising the downstream subId.
+        subQueueIdInfo.value().subId() = context->d_upstreamSubQueueId;
+    }
+
+    info.d_subQueueIds.insert(appId,
+                              context->d_upstreamSubQueueId,
+                              SubQueueContext(context->queueContext()->uri(),
+                                              subQueueIdInfo,
+                                              d_allocator_p));
 }
 
 void ClusterQueueHelper::processOpenQueueRequest(
