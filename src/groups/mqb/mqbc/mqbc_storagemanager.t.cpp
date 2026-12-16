@@ -1049,7 +1049,7 @@ struct TestHelper {
             writeMessageRecord(&fs, queueKey, i);
         }
 
-        fs.close();
+        fs.close(false, false);
         dynamic_cast<mqbnet::MockCluster&>(d_cluster_mp->netCluster())
             ._setDisableBroadcast(false);
 
