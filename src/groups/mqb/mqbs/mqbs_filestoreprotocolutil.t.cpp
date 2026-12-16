@@ -31,6 +31,7 @@
 #include <bslma_default.h>
 #include <bslmt_barrier.h>
 #include <bslmt_threadgroup.h>
+#include <bsls_platform.h>
 #include <bsls_timeutil.h>
 
 // TEST DRIVER
@@ -41,6 +42,9 @@
 #include <bsl_cstddef.h>
 #include <bsl_cstring.h>
 #include <bsl_limits.h>
+
+// SYSTEM
+#include <sys/mman.h>
 
 // CONVENIENCE
 using namespace BloombergLP;
@@ -1367,6 +1371,86 @@ static void test8_calculateMd5Digest()
     }
 }
 
+static void testN1_lastJournalSyncPointManyRecords()
+// ------------------------------------------------------------------------
+// LAST JOURNAL SYNC POINT WITH 2^32 RECORDS OR MORE
+//
+// Concerns:
+//   'lastJournalSyncPoint' scans all the records of a journal holding 2^32
+//   records or more, instead of looping forever over the last 2^32 records
+//   because its record counter wraps around.
+//
+// Plan:
+//   On 64-bit platforms, map 16 GiB of anonymous memory, left untouched
+//   (so no memory is committed), as a journal of one-word records, i.e.,
+//   2^32 + 2 records, with a valid sync point in its first record only.
+//   Verify that 'lastJournalSyncPoint' returns the offset of that record.
+//   Note that this test scans more than 2^32 records, which takes minutes
+//   in a debug build, so it is not run by default.
+//
+// Testing:
+//   lastJournalSyncPoint()
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName(
+        "LAST JOURNAL SYNC POINT WITH 2^32 RECORDS OR MORE");
+
+#if defined(BSLS_PLATFORM_CPU_64_BIT) && defined(MAP_NORESERVE)
+    using namespace mqbs;
+
+    FileHeader        fileHeader;
+    JournalFileHeader journalHeader;
+    journalHeader.setRecordWords(1);
+
+    const bsls::Types::Uint64 recordStartOffset =
+        (fileHeader.headerWords() + journalHeader.headerWords()) *
+        bmqp::Protocol::k_WORD_SIZE;
+    const bsls::Types::Uint64 numRecords = (1ULL << 32) + 2;
+    const bsls::Types::Uint64 fileSize   = recordStartOffset +
+                                         numRecords *
+                                             bmqp::Protocol::k_WORD_SIZE;
+
+    // Leave room after the last record, which is read as a whole record.
+    const bsls::Types::Uint64 mappingSize = fileSize + 4096;
+
+    void* mapping = ::mmap(0,
+                           mappingSize,
+                           PROT_READ | PROT_WRITE,
+                           MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE,
+                           -1,
+                           0);
+    if (MAP_FAILED == mapping) {
+        // Not enough address space on this host: nothing to test.
+        return;  // RETURN
+    }
+
+    MemoryBlock          block(static_cast<char*>(mapping), mappingSize);
+    MappedFileDescriptor mfd;
+    mfd.setBlock(block);
+    mfd.setFileSize(fileSize);
+
+    // The only valid sync point is the first record.
+    OffsetPtr<JournalOpRecord> rec(block, recordStartOffset);
+    new (rec.get()) JournalOpRecord(JournalOpType::e_SYNCPOINT,
+                                    SyncPointType::e_REGULAR,
+                                    10000,  // seqNum
+                                    10,     // primaryNodeId
+                                    2,      // primaryLeaseId
+                                    80,     // dataFilePos
+                                    10,     // qlistFilePos
+                                    RecordHeader::k_MAGIC);
+    rec->header().setPrimaryLeaseId(1).setSequenceNumber(10);
+
+    BMQTST_ASSERT_EQ(
+        recordStartOffset,
+        FileStoreProtocolUtil::lastJournalSyncPoint(mfd,
+                                                    fileHeader,
+                                                    journalHeader));
+
+    ::munmap(mapping, mappingSize);
+#endif
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -1388,6 +1472,7 @@ int main(int argc, char* argv[])
     case 3: test3_lastJournalSyncPoint(); break;
     case 2: test2_lastJournalRecord(); break;
     case 1: test1_hasBmqHeader(); break;
+    case -1: testN1_lastJournalSyncPointManyRecords(); break;
     default: {
         cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
         bmqtst::TestHelperUtil::testStatus() = -1;
