@@ -341,14 +341,13 @@ class ClusterStateManager BSLS_KEYWORD_FINAL
     /// Perform the actual assignment of the queue represented by the
     /// specified `uri` for a cluster member queue, that is assign it a
     /// queue key, a partition id, and some appIds; and applying the
-    /// corresponding queue assignment advisory to CSL.  Return `false` in the
-    /// case of permanent failure when need to reject the assignment.  Return
-    /// `true` if the assignment is successful or can be retried.
-    /// This method is called only on the leader node.
+    /// corresponding queue assignment advisory to CSL.  Load the result into
+    /// the specified `status`.  This method is called only on the leader
+    /// node.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
-    bool assignQueue(const bmqt::Uri&      uri,
+    void assignQueue(const bmqt::Uri&      uri,
                      bmqp_ctrlmsg::Status* status) BSLS_KEYWORD_OVERRIDE;
 
     /// Register a queue info for the queue with the specified `advisory`.
@@ -365,7 +364,7 @@ class ClusterStateManager BSLS_KEYWORD_FINAL
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
-    void unassignQueue(const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory)
+    int unassignQueue(const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory)
         BSLS_KEYWORD_OVERRIDE;
 
     /// Send the current cluster state to follower nodes.  If the specified
