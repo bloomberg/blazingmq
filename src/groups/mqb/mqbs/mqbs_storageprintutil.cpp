@@ -127,7 +127,11 @@ int StoragePrintUtil::listMessages(mqbcmd::QueueContents* queueContents,
 
     bsls::Types::Int64 listed = 0;
 
-    queueContents->messages().reserve(count);
+    // 'count' is negative when 'offset' is past the end of the queue, and may
+    // exceed the number of remaining messages: reserve only what can be
+    // listed.
+    queueContents->messages().reserve(static_cast<size_t>(
+        bsl::max(0LL, bsl::min(count, numMessages - offset))));
     for (; listed < count && !it->atEnd(); ++i, ++listed, it->advance()) {
         queueContents->messages().resize(queueContents->messages().size() + 1);
         mqbcmd::Message&            message = queueContents->messages().back();
