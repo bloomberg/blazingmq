@@ -1543,9 +1543,20 @@ int RecoveryManager::sendFile(RequestContext*                   context,
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(context);
     BSLS_ASSERT_SAFE(beginOffset <= endOffset);
-    BSLS_ASSERT_SAFE(0 < chunkSize);
 
-    enum { rc_SUCCESS = 0, rc_BUILDER_FAILURE = -1, rc_WRITE_FAILURE = -2 };
+    enum {
+        rc_SUCCESS            = 0,
+        rc_BUILDER_FAILURE    = -1,
+        rc_WRITE_FAILURE      = -2,
+        rc_INVALID_CHUNK_SIZE = -3
+    };
+
+    if (0 == chunkSize) {
+        // A zero chunk size would never advance through the file.
+        BALL_LOG_ERROR << "Invalid file chunk size: 0, Partition ["
+                       << context->partitionId() << "]";
+        return rc_INVALID_CHUNK_SIZE;  // RETURN
+    }
 
     mqbs::MappedFileDescriptor* mfd = 0;
     FileTransferInfo&           fti = context->fileTransferInfo();
