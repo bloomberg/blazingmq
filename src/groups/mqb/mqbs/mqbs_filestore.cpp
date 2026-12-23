@@ -5796,16 +5796,17 @@ int FileStore::close(bool flush, bool archive)
     return rc_SUCCESS;
 }
 
-void FileStore::createStorage(bsl::shared_ptr<ReplicatedStorage>* storageSp,
-                              const bmqt::Uri&                    queueUri,
-                              const mqbu::StorageKey&             queueKey,
-                              mqbi::Domain*                       domain)
+bsl::shared_ptr<ReplicatedStorage>
+FileStore::createStorage(mqbi::Domain*           domain,
+                         const bmqt::Uri&        queueUri,
+                         const mqbu::StorageKey& queueKey)
 {
     // executed by the *ANY* thread
 
     // PRECONDITIONS
-    BSLS_ASSERT_SAFE(storageSp);
     BSLS_ASSERT_SAFE(domain);
+
+    bsl::shared_ptr<ReplicatedStorage> storageSp;
 
     bsl::shared_ptr<const mqbconfm::Domain> domainCfg  = domain->config();
     const mqbconfm::StorageDefinition&      storageDef = domainCfg->storage();
@@ -5815,32 +5816,34 @@ void FileStore::createStorage(bsl::shared_ptr<ReplicatedStorage>* storageSp,
 
     bslma::Allocator* storageAlloc = d_storageAllocatorStore.baseAllocator();
     if (storageCfg.isInMemoryValue()) {
-        storageSp->reset(new (*storageAlloc)
-                             InMemoryStorage(this,
-                                             queueUri,
-                                             queueKey,
-                                             domain,
-                                             config().partitionId(),
-                                             *domainCfg,
-                                             domain->capacityMeter(),
-                                             storageAlloc,
-                                             &d_storageAllocatorStore),
-                         storageAlloc);
+        storageSp.reset(new (*storageAlloc)
+                            InMemoryStorage(this,
+                                            queueUri,
+                                            queueKey,
+                                            domain,
+                                            config().partitionId(),
+                                            *domainCfg,
+                                            domain->capacityMeter(),
+                                            storageAlloc,
+                                            &d_storageAllocatorStore),
+                        storageAlloc);
     }
     else if (storageCfg.isFileBackedValue()) {
-        storageSp->reset(new (*storageAlloc)
-                             FileBackedStorage(this,
-                                               queueUri,
-                                               queueKey,
-                                               domain,
-                                               *domainCfg,
-                                               storageAlloc,
-                                               &d_storageAllocatorStore),
-                         storageAlloc);
+        storageSp.reset(new (*storageAlloc)
+                            FileBackedStorage(this,
+                                              queueUri,
+                                              queueKey,
+                                              domain,
+                                              *domainCfg,
+                                              storageAlloc,
+                                              &d_storageAllocatorStore),
+                        storageAlloc);
     }
     else {
         BSLS_ASSERT_OPT(false && "Unknown storage type");
     }
+
+    return storageSp;
 }
 
 int FileStore::writeMessageRecord(
