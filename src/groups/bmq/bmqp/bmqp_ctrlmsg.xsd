@@ -184,10 +184,13 @@
         and the upstream node should create a queue handle for the requester.
 
         handleParameters.: Parameters for the queue handle to be created
+        primaryLeaseId...: lease id of the primary receiving the request.  0 if
+                           the sender does not set the field.
       </documentation>
     </annotation>
     <sequence>
       <element name='handleParameters' type='tns:QueueHandleParameters'/>
+      <element name='primaryLeaseId'   type='unsignedLong' default='0'/>
     </sequence>
   </complexType>
 

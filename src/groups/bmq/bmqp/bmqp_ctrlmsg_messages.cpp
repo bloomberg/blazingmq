@@ -9473,19 +9473,26 @@ bsl::ostream& LeaderAdvisory::print(bsl::ostream& stream,
 
 const char OpenQueue::CLASS_NAME[] = "OpenQueue";
 
+const bsls::Types::Uint64 OpenQueue::DEFAULT_INITIALIZER_PRIMARY_LEASE_ID = 0;
+
 const bdlat_AttributeInfo OpenQueue::ATTRIBUTE_INFO_ARRAY[] = {
     {ATTRIBUTE_ID_HANDLE_PARAMETERS,
      "handleParameters",
      sizeof("handleParameters") - 1,
      "",
-     bdlat_FormattingMode::e_DEFAULT}};
+     bdlat_FormattingMode::e_DEFAULT},
+    {ATTRIBUTE_ID_PRIMARY_LEASE_ID,
+     "primaryLeaseId",
+     sizeof("primaryLeaseId") - 1,
+     "",
+     bdlat_FormattingMode::e_DEC}};
 
 // CLASS METHODS
 
 const bdlat_AttributeInfo* OpenQueue::lookupAttributeInfo(const char* name,
                                                           int nameLength)
 {
-    for (int i = 0; i < 1; ++i) {
+    for (int i = 0; i < 2; ++i) {
         const bdlat_AttributeInfo& attributeInfo =
             OpenQueue::ATTRIBUTE_INFO_ARRAY[i];
 
@@ -9503,6 +9510,8 @@ const bdlat_AttributeInfo* OpenQueue::lookupAttributeInfo(int id)
     switch (id) {
     case ATTRIBUTE_ID_HANDLE_PARAMETERS:
         return &ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_HANDLE_PARAMETERS];
+    case ATTRIBUTE_ID_PRIMARY_LEASE_ID:
+        return &ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_PRIMARY_LEASE_ID];
     default: return 0;
     }
 }
@@ -9510,25 +9519,29 @@ const bdlat_AttributeInfo* OpenQueue::lookupAttributeInfo(int id)
 // CREATORS
 
 OpenQueue::OpenQueue(bslma::Allocator* basicAllocator)
-: d_handleParameters(basicAllocator)
+: d_primaryLeaseId(DEFAULT_INITIALIZER_PRIMARY_LEASE_ID)
+, d_handleParameters(basicAllocator)
 {
 }
 
 OpenQueue::OpenQueue(const OpenQueue&  original,
                      bslma::Allocator* basicAllocator)
-: d_handleParameters(original.d_handleParameters, basicAllocator)
+: d_primaryLeaseId(original.d_primaryLeaseId)
+, d_handleParameters(original.d_handleParameters, basicAllocator)
 {
 }
 
 #if defined(BSLS_COMPILERFEATURES_SUPPORT_RVALUE_REFERENCES) &&               \
     defined(BSLS_COMPILERFEATURES_SUPPORT_NOEXCEPT)
 OpenQueue::OpenQueue(OpenQueue&& original) noexcept
-: d_handleParameters(bsl::move(original.d_handleParameters))
+: d_primaryLeaseId(bsl::move(original.d_primaryLeaseId)),
+  d_handleParameters(bsl::move(original.d_handleParameters))
 {
 }
 
 OpenQueue::OpenQueue(OpenQueue&& original, bslma::Allocator* basicAllocator)
-: d_handleParameters(bsl::move(original.d_handleParameters), basicAllocator)
+: d_primaryLeaseId(bsl::move(original.d_primaryLeaseId))
+, d_handleParameters(bsl::move(original.d_handleParameters), basicAllocator)
 {
 }
 #endif
@@ -9543,6 +9556,7 @@ OpenQueue& OpenQueue::operator=(const OpenQueue& rhs)
 {
     if (this != &rhs) {
         d_handleParameters = rhs.d_handleParameters;
+        d_primaryLeaseId   = rhs.d_primaryLeaseId;
     }
 
     return *this;
@@ -9554,6 +9568,7 @@ OpenQueue& OpenQueue::operator=(OpenQueue&& rhs)
 {
     if (this != &rhs) {
         d_handleParameters = bsl::move(rhs.d_handleParameters);
+        d_primaryLeaseId   = bsl::move(rhs.d_primaryLeaseId);
     }
 
     return *this;
@@ -9563,6 +9578,7 @@ OpenQueue& OpenQueue::operator=(OpenQueue&& rhs)
 void OpenQueue::reset()
 {
     bdlat_ValueTypeFunctions::reset(&d_handleParameters);
+    d_primaryLeaseId = DEFAULT_INITIALIZER_PRIMARY_LEASE_ID;
 }
 
 // ACCESSORS
@@ -9573,6 +9589,7 @@ OpenQueue::print(bsl::ostream& stream, int level, int spacesPerLevel) const
     bslim::Printer printer(&stream, level, spacesPerLevel);
     printer.start();
     printer.printAttribute("handleParameters", this->handleParameters());
+    printer.printAttribute("primaryLeaseId", this->primaryLeaseId());
     printer.end();
     return stream;
 }

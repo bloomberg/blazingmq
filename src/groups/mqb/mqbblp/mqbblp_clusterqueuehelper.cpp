@@ -246,8 +246,9 @@ class OpenQueueResponseReader {
         const int statusCode = request->statusCode();
 
         // A primary refuses a cluster member with 'e_NOT_PRIMARY' only after
-        // losing primaryship, so a new primary follows.  A proxy has no such
-        // guarantee for its active node.
+        // losing primaryship, or for a request carrying an older leaseId, so
+        // a new primary or leaseId follows.  A proxy has no such guarantee
+        // for its active node.
         d_isNotPrimary = !isRemote && isRefused() &&
                          statusCode == mqbi::ClusterErrorCode::e_NOT_PRIMARY;
 
@@ -1794,27 +1795,6 @@ void ClusterQueueHelper::processOpenQueueRequest(
         }
         else {
             // We are a replica for the queue.
-            if (d_cluster_p->isRaftEnabled() &&
-                isClusterPeer(*context->d_clientContext)) {
-                // The peer sent the request while self was the primary.
-                // Refuse the request so that the peer sends the request to
-                // the current primary.  This is to avoid a peer -> self ->
-                // primary path
-                // (the peer sends 'configureStream' and 'closeQueue' to the
-                // primary for a queue id the primary does not know).
-                bmqp_ctrlmsg::Status failure(d_allocator_p);
-                failure.category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;
-                failure.code()     = mqbi::ClusterErrorCode::e_NOT_PRIMARY;
-                failure.message()  = "Not the primary";
-
-                finishOpening(context,
-                              failure,
-                              0,
-                              bmqp_ctrlmsg::OpenQueueResponse(),
-                              mqbi::OpenQueueConfirmationCookieSp());
-                return;  // RETURN
-            }
-
             // Make sure it has a unique upstream id associated, if we
             // haven't already done so, assign one now.
             if (context->queueContext()->d_liveQInfo.d_id ==
@@ -1938,6 +1918,9 @@ void ClusterQueueHelper::sendOpenQueueRequest(
                 // For 'cancelOpenRequests'.
                 request->setComponentId(
                     bmqp::RequestManagerComponentId::partitionRaft(pid));
+
+                // For the check in 'onGetQueueHandleDispatched'.
+                openQueue.primaryLeaseId() = currentGenCount(pid);
             }
         }
         BSLS_ASSERT_SAFE(targetNode);
@@ -2006,6 +1989,17 @@ bmqt::GenericResult::Enum ClusterQueueHelper::sendReopenQueueRequest(
     // upstream queueId.
     openQueue.handleParameters()       = subQueueContext->d_parameters;
     openQueue.handleParameters().qId() = queueContext->d_liveQInfo.d_id;
+
+    if (d_cluster_p->isRaftEnabled() && !d_cluster_p->isRemote()) {
+        // For 'cancelOpenRequests'.  This is to avoid taking a success
+        // response after the stream became 'k_CLOSED' on no primary (the
+        // leaseId, and so the generation count, stays the same).
+        request->setComponentId(bmqp::RequestManagerComponentId::partitionRaft(
+            queueContext->partitionId()));
+
+        // For the check in 'onGetQueueHandleDispatched'.
+        openQueue.primaryLeaseId() = cycle->generationCount();
+    }
 
     bmqt::GenericResult::Enum rc = bmqt::GenericResult::e_SUCCESS;
 
@@ -3448,6 +3442,48 @@ void ClusterQueueHelper::onGetQueueHandleDispatched(
     BSLS_ASSERT_SAFE(confirmationCookie);  // in case of success, the cookie
                                            // must be a valid shared_ptr
     BSLS_ASSERT_SAFE(confirmationCookie->d_handle);
+
+    if (d_cluster_p->isRaftEnabled()) {
+        const int                 pid = queueHandle->queue()->partitionId();
+        const bsls::Types::Uint64 leaseId =
+            request.choice().openQueue().primaryLeaseId();
+
+        if (!d_clusterState_p->isSelfPrimary(pid) ||
+            (leaseId != 0 &&
+             leaseId != d_clusterState_p->partition(pid).primaryLeaseId())) {
+            // Self is not the primary under the leaseId in the request.  Roll
+            // back by not resetting the 'confirmationCookie', and refuse.
+            // This is to avoid keeping the requester's handle on a node other
+            // than the current primary, which receives the requester's
+            // 'configureStream' and 'closeQueue' requests (and counting the
+            // request twice when the requester sends the request again to the
+            // current primary).
+            BMQ_LOGTHROTTLE_WARN
+                << d_cluster_p->description()
+                << ": Rolling back open-queue result for request: "
+                << request.choice().openQueue() << ", from peer: "
+                << requester->clusterNode()->nodeDescription()
+                << ", because self is not the primary under leaseId "
+                << leaseId << " [partitionId: " << pid << ", primary: "
+                << d_clusterState_p->partition(pid).primaryNodeId()
+                << ", primaryLeaseId: "
+                << d_clusterState_p->partition(pid).primaryLeaseId() << "].";
+
+            bmqp_ctrlmsg::ControlMessage response(&localAllocator);
+            response.rId() = request.rId();
+
+            bmqp_ctrlmsg::Status& failure = response.choice().makeStatus();
+            failure.category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;
+            failure.code()     = mqbi::ClusterErrorCode::e_NOT_PRIMARY;
+            failure.message()  = "Not the primary";
+
+            d_clusterData_p->messageTransmitter().sendMessage(
+                response,
+                requester->clusterNode());
+
+            return;  // RETURN
+        }
+    }
 
     // Update the cookie to point to a null queue handle, which indicates that
     // 'requester' has successfully received and processed the open-queue

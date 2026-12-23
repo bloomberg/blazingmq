@@ -16564,20 +16564,31 @@ class OpenQueue {
     // This request is an indication that the client wants to open a queue, and
     // the upstream node should create a queue handle for the requester.
     // handleParameters.: Parameters for the queue handle to be created
+    // primaryLeaseId...: lease id of the primary receiving the request.  0 if
+    // the sender does not set the field.
 
     // INSTANCE DATA
+    bsls::Types::Uint64   d_primaryLeaseId;
     QueueHandleParameters d_handleParameters;
 
   public:
     // TYPES
-    enum { ATTRIBUTE_ID_HANDLE_PARAMETERS = 0 };
+    enum {
+        ATTRIBUTE_ID_HANDLE_PARAMETERS = 0,
+        ATTRIBUTE_ID_PRIMARY_LEASE_ID  = 1
+    };
 
-    enum { NUM_ATTRIBUTES = 1 };
+    enum { NUM_ATTRIBUTES = 2 };
 
-    enum { ATTRIBUTE_INDEX_HANDLE_PARAMETERS = 0 };
+    enum {
+        ATTRIBUTE_INDEX_HANDLE_PARAMETERS = 0,
+        ATTRIBUTE_INDEX_PRIMARY_LEASE_ID  = 1
+    };
 
     // CONSTANTS
     static const char CLASS_NAME[];
+
+    static const bsls::Types::Uint64 DEFAULT_INITIALIZER_PRIMARY_LEASE_ID;
 
     static const bdlat_AttributeInfo ATTRIBUTE_INFO_ARRAY[];
 
@@ -16674,6 +16685,10 @@ class OpenQueue {
     // Return a reference to the modifiable "HandleParameters" attribute of
     // this object.
 
+    bsls::Types::Uint64& primaryLeaseId();
+    // Return a reference to the modifiable "PrimaryLeaseId" attribute of
+    // this object.
+
     // ACCESSORS
     bsl::ostream&
     print(bsl::ostream& stream, int level = 0, int spacesPerLevel = 4) const;
@@ -16721,13 +16736,17 @@ class OpenQueue {
     // Return a reference offering non-modifiable access to the
     // "HandleParameters" attribute of this object.
 
+    bsls::Types::Uint64 primaryLeaseId() const;
+    // Return the value of the "PrimaryLeaseId" attribute of this object.
+
     // HIDDEN FRIENDS
     friend bool operator==(const OpenQueue& lhs, const OpenQueue& rhs)
     // Return 'true' if the specified 'lhs' and 'rhs' attribute objects
     // have the same value, and 'false' otherwise.  Two attribute objects
     // have the same value if each respective attribute has the same value.
     {
-        return lhs.handleParameters() == rhs.handleParameters();
+        return lhs.handleParameters() == rhs.handleParameters() &&
+               lhs.primaryLeaseId() == rhs.primaryLeaseId();
     }
 
     friend bool operator!=(const OpenQueue& lhs, const OpenQueue& rhs)
@@ -16751,6 +16770,7 @@ class OpenQueue {
     {
         using bslh::hashAppend;
         hashAppend(hashAlg, object.handleParameters());
+        hashAppend(hashAlg, object.primaryLeaseId());
     }
 };
 
@@ -36247,6 +36267,12 @@ int OpenQueue::manipulateAttributes(t_MANIPULATOR& manipulator)
         return ret;
     }
 
+    ret = manipulator(&d_primaryLeaseId,
+                      ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_PRIMARY_LEASE_ID]);
+    if (ret) {
+        return ret;
+    }
+
     return 0;
 }
 
@@ -36260,6 +36286,11 @@ int OpenQueue::manipulateAttribute(t_MANIPULATOR& manipulator, int id)
         return manipulator(
             &d_handleParameters,
             ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_HANDLE_PARAMETERS]);
+    }
+    case ATTRIBUTE_ID_PRIMARY_LEASE_ID: {
+        return manipulator(
+            &d_primaryLeaseId,
+            ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_PRIMARY_LEASE_ID]);
     }
     default: return NOT_FOUND;
     }
@@ -36286,6 +36317,11 @@ inline QueueHandleParameters& OpenQueue::handleParameters()
     return d_handleParameters;
 }
 
+inline bsls::Types::Uint64& OpenQueue::primaryLeaseId()
+{
+    return d_primaryLeaseId;
+}
+
 // ACCESSORS
 template <typename t_ACCESSOR>
 int OpenQueue::accessAttributes(t_ACCESSOR& accessor) const
@@ -36294,6 +36330,12 @@ int OpenQueue::accessAttributes(t_ACCESSOR& accessor) const
 
     ret = accessor(d_handleParameters,
                    ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_HANDLE_PARAMETERS]);
+    if (ret) {
+        return ret;
+    }
+
+    ret = accessor(d_primaryLeaseId,
+                   ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_PRIMARY_LEASE_ID]);
     if (ret) {
         return ret;
     }
@@ -36311,6 +36353,11 @@ int OpenQueue::accessAttribute(t_ACCESSOR& accessor, int id) const
         return accessor(
             d_handleParameters,
             ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_HANDLE_PARAMETERS]);
+    }
+    case ATTRIBUTE_ID_PRIMARY_LEASE_ID: {
+        return accessor(
+            d_primaryLeaseId,
+            ATTRIBUTE_INFO_ARRAY[ATTRIBUTE_INDEX_PRIMARY_LEASE_ID]);
     }
     default: return NOT_FOUND;
     }
@@ -36335,6 +36382,11 @@ int OpenQueue::accessAttribute(t_ACCESSOR& accessor,
 inline const QueueHandleParameters& OpenQueue::handleParameters() const
 {
     return d_handleParameters;
+}
+
+inline bsls::Types::Uint64 OpenQueue::primaryLeaseId() const
+{
+    return d_primaryLeaseId;
 }
 
 // ----------------------------

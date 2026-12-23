@@ -188,7 +188,7 @@ def test_close_while_retrying_reopen(multi_node: Cluster, domain_urls: tc.Domain
 
     # next reopen should not have readCount
     assert proxy1.capture(
-        r"Sending request to .* \[request: \[ rId = \d+ choice = \[ openQueue = \[ handleParameters = \[ .* flags = 4 readCount = 0 writeCount = 1 adminCount = 0 \] \] \] \]",
+        r"Sending request to .* \[request: \[ rId = \d+ choice = \[ openQueue = \[ handleParameters = \[ .* flags = 4 readCount = 0 writeCount = 1 adminCount = 0 \] primaryLeaseId = \d+ \] \] \]",
         timeout=10,
     )
 

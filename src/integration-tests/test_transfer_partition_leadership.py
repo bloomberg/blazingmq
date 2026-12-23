@@ -400,9 +400,9 @@ def test_parked_peer_open_relayed_after_demotion(
     The primary P1 parks the open because its own domain config has an App
     the CSL lacks ('createQueue' waits for the CSL leader to reconcile, and
     only the CSL leader reconciles).  After P1 hands primaryship to P2, the
-    replica R cancels its open to P1 and sends it to P2 after the reopen, and
-    P1 does not forward the parked open to P2.  The path proxy -> R -> P1 ->
-    P2 must never form.
+    replica R cancels its open to P1 and sends it to P2 after the reopen.  P1
+    forwards the parked open to P2, then rolls back R's handle and refuses R
+    in 'onGetQueueHandleDispatched' (self is not the primary).
     """
     cluster = fsm_multi_cluster
     du = domain_urls
@@ -465,10 +465,15 @@ def test_parked_peer_open_relayed_after_demotion(
         rf"<--.*openQueue.*uri = {re.escape(uri_foo)}.*\(0\)", 20
     )
 
-    # P1 refuses the parked open; P1 does not forward it to P2.
+    # P1 forwards the parked open to P2, then rolls back R's handle.
     assert wait_until(lambda: _num_parked_contexts(p1, uri) == 0, 20)
-    assert not p1.outputs_regex(
-        rf"on OpenQueueResponse from \[{p2.name},.*{re.escape(uri_foo)}", 5
+    assert p1.outputs_regex(
+        rf"on OpenQueueResponse from \[{p2.name},.*{re.escape(uri_foo)}", 20
+    )
+    assert p1.outputs_regex(
+        r"Rolling back open-queue result for request:.*"
+        r"because self is not the primary",
+        20,
     )
 
 
@@ -482,10 +487,10 @@ def test_parked_peer_reopen_refused_after_demotion(
     from P2 to P1, and R reopens the queue on P1.  P1 parks the reopen
     because its own domain config has an App the CSL lacks (as in
     'test_parked_peer_open_relayed_after_demotion').  Primaryship then moves
-    back to P2.  P1 refuses the parked reopen with 'e_NOT_PRIMARY' and does
-    not forward it to P2.  R does not mark the subStream 'k_FAILED' (no
-    QUEUE_REOPEN_FAILURE alarm); R reopens the queue on P2, and the consumer
-    keeps receiving.
+    back to P2.  P1 forwards the parked reopen to P2, then rolls back R's
+    handle and refuses R with 'e_NOT_PRIMARY'.  R does not mark the subStream
+    'k_FAILED' (no QUEUE_REOPEN_FAILURE alarm); R reopens the queue on P2,
+    and the consumer keeps receiving.
     """
     cluster = fsm_multi_cluster
     du = domain_urls
@@ -543,10 +548,15 @@ def test_parked_peer_reopen_refused_after_demotion(
         20,
     )
 
-    # P1 refuses the parked reopen; P1 does not forward it to P2.
+    # P1 forwards the parked reopen to P2, then rolls back R's handle.
     assert wait_until(lambda: _num_parked_contexts(p1, uri) == 0, 20)
-    assert not p1.outputs_regex(
-        rf"on OpenQueueResponse from \[{p2.name},.*{re.escape(uri)}", 5
+    assert p1.outputs_regex(
+        rf"on OpenQueueResponse from \[{p2.name},.*{re.escape(uri)}", 20
+    )
+    assert p1.outputs_regex(
+        r"Rolling back open-queue result for request:.*"
+        r"because self is not the primary",
+        20,
     )
 
     # The refusal does not fail R's subStream.
