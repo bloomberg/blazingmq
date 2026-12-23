@@ -74,7 +74,7 @@ void appendFormattedDatetime(bsl::string* result, const bdlt::Datetime& value)
 
     char           buffer[e_BUFFER_SIZE];
     struct bsl::tm timeStruct = bdlt::DatetimeUtil::convertToTm(value);
-    bsl::strftime(buffer, e_BUFFER_SIZE, "%G%m%d_%H%M%S", &timeStruct);
+    bsl::strftime(buffer, e_BUFFER_SIZE, "%Y%m%d_%H%M%S", &timeStruct);
     result->append(buffer);
 }
 

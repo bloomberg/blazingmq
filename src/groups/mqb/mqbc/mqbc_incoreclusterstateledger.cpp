@@ -90,7 +90,7 @@ void appendFormattedDatetime(bsl::string* result)
     bdlt::Datetime now = bdlt::CurrentTime::utc();
     char           buffer[e_BUFFER_SIZE];
     struct bsl::tm timeStruct = bdlt::DatetimeUtil::convertToTm(now);
-    bsl::strftime(buffer, e_BUFFER_SIZE, "%G%m%d_%H%M%S", &timeStruct);
+    bsl::strftime(buffer, e_BUFFER_SIZE, "%Y%m%d_%H%M%S", &timeStruct);
     result->append(buffer);
 }
 
