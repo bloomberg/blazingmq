@@ -498,9 +498,11 @@ class ClusterStateManager BSLS_KEYWORD_FINAL
             bsl::vector<bmqp_ctrlmsg::PartitionPrimaryInfo>())
         BSLS_KEYWORD_OVERRIDE;
 
-    /// Unregister the specified 'removed' and register the specified `added`
-    /// for the specified  `domainName` and optionally specified `uri`.
-    /// Return `0` on success.
+    /// Unregister the specified `removed` and register the specified `added`
+    /// appIds for the queue with the specified `uri` in the specified
+    /// `domainName`.  If `uri` is empty, update all queues in `domainName`.
+    /// If `domainName` has no queues, update `domainName` alone.  Return
+    /// `e_OK` on success, and a non-zero code otherwise.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.

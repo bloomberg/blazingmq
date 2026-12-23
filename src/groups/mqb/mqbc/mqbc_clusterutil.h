@@ -248,9 +248,11 @@ struct ClusterUtil {
     populateAppInfos(bsl::vector<bmqp_ctrlmsg::AppIdInfo>* appIdInfos,
                      const mqbconfm::QueueMode&            domainConfig);
 
-    /// Unregister the specified 'removed' and register the specified `added`
-    /// for the specified  `domainName` and the specified `uri`.  if the `uri`
-    /// is empty, update all queues in the domain.
+    /// Unregister the specified `removed` and register the specified `added`
+    /// appIds for the queue with the specified `uri` in the specified
+    /// `domainName`.  If `uri` is empty, update all queues in `domainName`.
+    /// If `domainName` has no queues, update `domainName` alone.  Return
+    /// `e_OK` on success, and a non-zero code otherwise.
     static mqbi::ClusterErrorCode::Enum
     updateAppIds(ClusterData*                    clusterData,
                  ClusterStateLedger*             ledger,

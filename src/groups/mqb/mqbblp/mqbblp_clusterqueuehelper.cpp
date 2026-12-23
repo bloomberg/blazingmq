@@ -189,14 +189,21 @@ struct ConditionalAdvance {
     void release() { d_doAdvance = false; }
 };
 
+/// Return true if a refused queue assignment with the specified `status` can
+/// be retried.  A new leader follows, and `onClusterLeader` requests the
+/// assignment again.
+bool isAssignmentRetryable(const bmqp_ctrlmsg::Status& status)
+{
+    return status.code() == mqbi::ClusterErrorCode::e_NOT_LEADER ||
+           status.code() == mqbi::ClusterErrorCode::e_STOPPING;
+}
+
 /// Return true if the specified queue assignment `status` rejects the
 /// assignment, and false if the assignment succeeded or can be retried.
 bool isAssignmentRejected(const bmqp_ctrlmsg::Status& status)
 {
     return status.category() == bmqp_ctrlmsg::StatusCategory::E_REFUSED &&
-           (status.code() == mqbi::ClusterErrorCode::e_LIMIT ||
-            status.code() == mqbi::ClusterErrorCode::e_CSL_FAILURE ||
-            status.code() == mqbi::ClusterErrorCode::e_UNKNOWN);
+           !isAssignmentRetryable(status);
 }
 
 }  // close unnamed namespace
