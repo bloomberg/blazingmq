@@ -31,6 +31,7 @@
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
+#include <bdlt_datetime.h>
 #include <bsl_cstring.h>
 #include <bsl_string.h>
 #include <bsl_vector.h>
@@ -521,6 +522,38 @@ static void test2_writeQueueCreationRecordImplMalformed()
     }
 }
 
+static void test3_createFileNameCalendarYear()
+// ------------------------------------------------------------------------
+// CREATE FILE NAME CALENDAR YEAR
+//
+// Concerns:
+//   The date in a file name uses the calendar year, not the ISO 8601
+//   week-based year, which differs from it around January 1st.
+//
+// Testing:
+//   createDataFileName()
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("CREATE FILE NAME CALENDAR YEAR");
+
+    bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+    bsl::string       filename(alloc);
+
+    // Friday, in the last ISO week of 2026.
+    mqbs::FileStoreUtil::createDataFileName(&filename,
+                                            "/tmp",
+                                            0,
+                                            bdlt::Datetime(2027, 1, 1, 12));
+    BMQTST_ASSERT_EQ(filename, "/tmp/bmq_0.20270101_120000.bmq_data");
+
+    // Monday, in the first ISO week of 2026.
+    mqbs::FileStoreUtil::createDataFileName(&filename,
+                                            "/tmp",
+                                            0,
+                                            bdlt::Datetime(2025, 12, 29, 12));
+    BMQTST_ASSERT_EQ(filename, "/tmp/bmq_0.20251229_120000.bmq_data");
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -531,6 +564,7 @@ int main(int argc, char* argv[])
 
     switch (_testCase) {
     case 0:
+    case 3: test3_createFileNameCalendarYear(); break;
     case 2: test2_writeQueueCreationRecordImplMalformed(); break;
     case 1: test1_writeQueueCreationRecordImpl(); break;
     default: {
