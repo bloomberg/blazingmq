@@ -209,6 +209,12 @@ class MockDataStore : public mqbs::DataStore {
     bool d_writeMessageRecordFail;
     // If true, writeMessageRecord will fail (return -1).
 
+    bool d_isPendingReceipt;
+    // Result of redirectPendingReceipt.
+
+    mqbi::QueueHandle* d_receiptHandle_p;
+    // Last queue handle passed to redirectPendingReceipt.
+
   public:
     explicit MockDataStore(int partitionId, bslma::Allocator* allocator)
     : d_allocator_p(bslma::Default::allocator(allocator))
@@ -225,6 +231,8 @@ class MockDataStore : public mqbs::DataStore {
     , d_removeRecordRawCounter(0)
     , d_writeConfirmRecordFailAt(0)
     , d_writeMessageRecordFail(false)
+    , d_isPendingReceipt(false)
+    , d_receiptHandle_p(0)
     {
         d_config.setPartitionId(partitionId);
     }
@@ -252,6 +260,10 @@ class MockDataStore : public mqbs::DataStore {
     {
         d_writeMessageRecordFail = value;
     }
+
+    void setPendingReceipt(bool value) { d_isPendingReceipt = value; }
+
+    mqbi::QueueHandle* receiptHandle() const { return d_receiptHandle_p; }
 
     int writeMessageRecord(mqbi::StorageMessageAttributes* attributes,
                            mqbs::DataStoreRecordHandle*    handle,
@@ -476,6 +488,14 @@ class MockDataStore : public mqbs::DataStore {
                              bsls::Types::Uint64,
                              mqbnet::ClusterNode*) BSLS_KEYWORD_OVERRIDE
     {
+    }
+
+    bool redirectPendingReceipt(const mqbs::DataStoreRecordHandle&,
+                                mqbi::QueueHandle* queueHandle)
+        BSLS_KEYWORD_OVERRIDE
+    {
+        d_receiptHandle_p = queueHandle;
+        return d_isPendingReceipt;
     }
 
     void setActivePrimary(mqbnet::ClusterNode*,
@@ -945,6 +965,57 @@ BMQTST_TEST_F(Test, put_noVirtualStorage)
 
     BMQTST_ASSERT_EQ(storage.numBytes(mqbu::StorageKey::k_NULL_KEY), 0);
     BMQTST_ASSERT_EQ(storage.numMessages(mqbu::StorageKey::k_NULL_KEY), 0);
+}
+
+BMQTST_TEST_F(Test, put_duplicate)
+// ------------------------------------------------------------------------
+// PUT - DUPLICATE
+//
+// Concerns:
+//   - A duplicate of a message pending Receipt is reported as not having the
+//     Receipt, and its queue handle replaces the original one.
+//   - A duplicate of a message with the Receipt is reported as having it.
+//
+// Testing:
+//   put(...)
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("Put - Duplicate");
+
+    mqbs::ReplicatedStorage& storage = d_tester.storage();
+
+    bsl::vector<bmqt::MessageGUID> guids(bmqtst::TestHelperUtil::allocator());
+    BMQTST_ASSERT_EQ(d_tester.addMessages(&guids, 1),
+                     mqbi::StorageResult::e_SUCCESS);
+
+    const bsl::shared_ptr<bdlbb::Blob> appData = d_tester.allocateBlob("abcd",
+                                                                       4);
+
+    // The address is only compared, never dereferenced
+    int                dummy  = 0;
+    mqbi::QueueHandle* handle = reinterpret_cast<mqbi::QueueHandle*>(&dummy);
+
+    const bool k_PENDING[] = {true, false};
+    for (size_t i = 0; i < sizeof(k_PENDING) / sizeof(*k_PENDING); ++i) {
+        const bool isPending = k_PENDING[i];
+        d_tester.dataStore().setPendingReceipt(isPending);
+
+        // Start with the opposite value to check that 'put' sets it
+        mqbi::StorageMessageAttributes attributes(
+            1,  // arrivalTimestamp
+            1,  // refCount
+            static_cast<unsigned int>(appData->length()),
+            bmqp::MessagePropertiesInfo::makeNoSchema(),
+            bmqt::CompressionAlgorithmType::e_NONE,
+            isPending,  // hasReceipt
+            handle);
+
+        BMQTST_ASSERT_EQ(storage.put(&attributes, guids[0], appData, appData),
+                         mqbi::StorageResult::e_DUPLICATE);
+        BMQTST_ASSERT_EQ(attributes.hasReceipt(), !isPending);
+        BMQTST_ASSERT(d_tester.dataStore().receiptHandle() == handle);
+        BMQTST_ASSERT_EQ(storage.numMessages(k_NULL_KEY), 1);
+    }
 }
 
 BMQTST_TEST_F(Test, getMessageSize)

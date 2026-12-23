@@ -727,6 +727,21 @@ class DataStore : public mqbi::DispatcherClient {
                                      bsls::Types::Uint64  sequenceNum,
                                      mqbnet::ClusterNode* source) = 0;
 
+    /// @brief Make a message pending Receipt notify another queue handle.
+    ///
+    /// If the message is still waiting for quorum Receipts, the ACK (or NACK)
+    /// for it goes to the specified `queueHandle` instead of the handle which
+    /// posted the message originally.
+    ///
+    /// @param handle The handle of the message record.
+    /// @param queueHandle The queue handle to notify, or 0 to keep the
+    ///                    current one.
+    ///
+    /// @return `true` if the message is pending Receipt, or `false` if it has
+    ///         the Receipt already.
+    virtual bool redirectPendingReceipt(const DataStoreRecordHandle& handle,
+                                        mqbi::QueueHandle* queueHandle) = 0;
+
     /// Replication related
     /// -------------------
 

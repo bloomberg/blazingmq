@@ -297,7 +297,17 @@ FileBackedStorage::put(mqbi::StorageMessageAttributes*           attributes,
     // virtual storages.
 
     if (d_handles.isInHistory(msgGUID)) {
-        return mqbi::StorageResult::e_DUPLICATE;
+        // If the original message is still pending Receipt, the ACK for it
+        // must go to the most recent handle, once there is the Receipt.
+        // If the message is gone, there is nothing to wait for.
+        RecordHandleMapIter it        = d_handles.find(msgGUID);
+        const bool          isPending = it != d_handles.end() &&
+                                        d_store_p->redirectPendingReceipt(
+                                            it->second->d_array[0],
+                                            attributes->queueHandle());
+        attributes->setReceipt(!isPending);
+
+        return mqbi::StorageResult::e_DUPLICATE;  // RETURN
     }
 
     // Verify if we have enough capacity.
