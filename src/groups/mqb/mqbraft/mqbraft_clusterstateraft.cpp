@@ -1937,7 +1937,7 @@ ClusterStateRaft::updateAppIds(const bsl::vector<bsl::string>& added,
 
     int proposeRc = propose(clusterMessage);
     if (proposeRc != 0) {
-        return mqbi::ClusterErrorCode::e_UNKNOWN;
+        return mqbi::ClusterErrorCode::e_CSL_FAILURE;
     }
 
     return mqbi::ClusterErrorCode::e_OK;
