@@ -292,3 +292,93 @@ class TestStrongConsistency:
 
             # Verify that message is now delivered.
             assert self.consumer.wait_push_event()
+
+    def _post_and_retransmit(self, cluster: Cluster, uri: str, stack, breaker):
+        """
+        Open the specified `uri` through a TCP relay to the primary, break all
+        replicas with the specified `breaker`, post one message and make the
+        producer retransmit it by dropping its connection.  Return the
+        producer.
+        """
+        leader = cluster.last_known_leader
+        assert leader
+
+        # The primary must stay the leader while all replicas are down.
+        leader.set_quorum(1, succeed=True)
+
+        relay_port, relay = cluster.start_tcp_relay(leader.config)
+        producer = leader.create_client("relayed_producer", port=relay_port)
+        producer.open(uri, flags=["write,ack"], succeed=True)
+
+        for node in cluster.nodes(exclude=leader):
+            stack.enter_context(breaker(node))
+
+        producer.post(uri, payload=["msg"], succeed=True)
+        assert not producer.outputs_regex(r"MESSAGE.*ACK", 2)
+
+        relay.kill()
+        assert producer.wait_connection_lost()
+        cluster.start_tcp_relay(leader.config, port=relay_port)
+        assert producer.wait_state_restored()
+
+        # The same GUID is sent again, on a new queue handle.
+        assert leader.outputs_substr("Duplicate PUT message queue", 10)
+
+        return producer
+
+    def test_retransmit_unreceipted(
+        self,
+        multi_node: Cluster,
+        sc_domain_urls: tc.DomainUrls,
+    ):
+        """
+        A retransmitted PUT must not be ACKed until the original message is
+        replicated, and must be ACKed after that.
+        """
+        uri = sc_domain_urls.uri_priority
+
+        with contextlib.ExitStack() as stack:
+            producer = self._post_and_retransmit(multi_node, uri, stack, Suspender)
+
+            # No replica has the message
+            assert not producer.outputs_regex(r"MESSAGE.*ACK", 3)
+
+        # The receipts must reach the new queue handle
+        assert producer.capture(r"ACK #0: \[ type = ACK status = SUCCESS", 25)
+
+        self.consumer.open(uri, flags=["read"], succeed=True)
+        assert wait_until(lambda: len(self.consumer.list(uri, block=True)) == 1, 10)
+
+    def test_retransmit_unreceipted_failover(
+        self,
+        multi_node: Cluster,
+        sc_domain_urls: tc.DomainUrls,
+    ):
+        """
+        A message retransmitted before it was replicated must not be lost if
+        the primary then crashes: either the cluster has it, or the producer
+        was not ACKed and sends it again.
+        """
+        uri = sc_domain_urls.uri_priority
+        old_leader = multi_node.last_known_leader
+        assert old_leader
+
+        # Unlike suspended replicas, killed ones cannot find the message in
+        # their socket buffers later.
+        with contextlib.ExitStack() as stack:
+            self._post_and_retransmit(multi_node, uri, stack, Killer)
+
+            old_leader.check_exit_code = False
+            old_leader.kill()
+            old_leader.wait()
+
+        # The replicas are back, without the message
+        multi_node.wait_leader()
+        assert multi_node.last_known_leader != old_leader
+
+        old_leader.start()
+        old_leader.wait_until_started()
+        old_leader.check_exit_code = True
+
+        self.consumer.open(uri, flags=["read"], succeed=True)
+        assert wait_until(lambda: len(self.consumer.list(uri, block=True)) == 1, 60)
