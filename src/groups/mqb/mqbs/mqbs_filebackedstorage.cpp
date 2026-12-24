@@ -302,9 +302,9 @@ FileBackedStorage::put(mqbi::StorageMessageAttributes*           attributes,
         // If the message is gone, there is nothing to wait for.
         RecordHandleMapIter it        = d_handles.find(msgGUID);
         const bool          isPending = it != d_handles.end() &&
-                                        d_store_p->redirectPendingReceipt(
-                                            it->second->d_array[0],
-                                            attributes->queueHandle());
+                               d_store_p->redirectPendingReceipt(
+                                   it->second->d_array[0],
+                                   attributes->queueHandle());
         attributes->setReceipt(!isPending);
 
         return mqbi::StorageResult::e_DUPLICATE;  // RETURN
