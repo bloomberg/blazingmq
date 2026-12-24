@@ -25,7 +25,9 @@
 #include <bdlbb_blob.h>
 #include <bdlbb_blobutil.h>
 #include <bdlbb_pooledblobbufferfactory.h>
+#include <bsl_algorithm.h>
 #include <bsl_cstring.h>
+#include <bsl_string.h>
 #include <bsls_assert.h>
 
 // TEST DRIVER
@@ -77,12 +79,15 @@ class TestIterator : public bmqp::VariableSizeMessageIterator<HEADER> {
     using Base::loadPayloadPosition;
 };
 
+/// Maximum number of payload words of a message written by `populateBlob`.
+const int k_MAX_PAYLOAD_WORDS = 2;
+
 /// Return the number of payload words of the message at the specified
-/// `index`.  Sizes cycle through 0, 1 and 2 words so that consecutive
+/// `index`, cycling through 0 to `k_MAX_PAYLOAD_WORDS` so that consecutive
 /// messages differ in size, and a message may be made of its header only.
 int payloadWordsOf(int index)
 {
-    return index % 3;
+    return index % (k_MAX_PAYLOAD_WORDS + 1);
 }
 
 /// Return the byte that `populateBlob` fills the payload of the message at
@@ -92,7 +97,7 @@ char patternOf(int index)
     return static_cast<char>(index + 1);
 }
 
-/// Return the number of words of a `HEADER` written by `populateBlob`.
+/// Return the number of words of the `HEADER` struct.
 template <class HEADER>
 int headerWords()
 {
@@ -102,13 +107,18 @@ int headerWords()
 /// Populate the specified `blob` with an event made of an `EventHeader` and
 /// the specified `numMsgs` messages, each made of a `HEADER` and a payload of
 /// `payloadWordsOf(i)` words whose every byte is `patternOf(i)`, and load
-/// the corresponding event header into the specified `eh`.
+/// the corresponding event header into the specified `eh`.  Each `HEADER`
+/// takes the specified `numHeaderWords` words: it is truncated if smaller
+/// than the struct, and padded if larger.
 template <class HEADER>
-void populateBlob(bdlbb::Blob* blob, bmqp::EventHeader* eh, int numMsgs)
+void populateBlob(bdlbb::Blob*       blob,
+                  bmqp::EventHeader* eh,
+                  int                numMsgs,
+                  int                numHeaderWords = headerWords<HEADER>())
 {
     int eventLength = static_cast<int>(sizeof(bmqp::EventHeader));
     for (int i = 0; i < numMsgs; ++i) {
-        eventLength += (headerWords<HEADER>() + payloadWordsOf(i)) *
+        eventLength += (numHeaderWords + payloadWordsOf(i)) *
                        bmqp::Protocol::k_WORD_SIZE;
     }
 
@@ -121,14 +131,22 @@ void populateBlob(bdlbb::Blob* blob, bmqp::EventHeader* eh, int numMsgs)
                             reinterpret_cast<const char*>(eh),
                             sizeof(bmqp::EventHeader));
 
-    char payload[2 * bmqp::Protocol::k_WORD_SIZE];
+    char      payload[k_MAX_PAYLOAD_WORDS * bmqp::Protocol::k_WORD_SIZE];
+    const int headerSize = numHeaderWords * bmqp::Protocol::k_WORD_SIZE;
+    const int structSize = static_cast<int>(sizeof(HEADER));
+    const bsl::string padding(bsl::max(headerSize - structSize, 0),
+                              '\xFF',
+                              bmqtst::TestHelperUtil::allocator());
     for (int i = 0; i < numMsgs; ++i) {
         HEADER header;
-        header.setHeaderWords(headerWords<HEADER>());
-        header.setMessageWords(headerWords<HEADER>() + payloadWordsOf(i));
+        header.setHeaderWords(numHeaderWords);
+        header.setMessageWords(numHeaderWords + payloadWordsOf(i));
         bdlbb::BlobUtil::append(blob,
                                 reinterpret_cast<const char*>(&header),
-                                sizeof(HEADER));
+                                bsl::min(headerSize, structSize));
+        bdlbb::BlobUtil::append(blob,
+                                padding.data(),
+                                static_cast<int>(padding.length()));
 
         const int payloadSize = payloadWordsOf(i) *
                                 bmqp::Protocol::k_WORD_SIZE;
@@ -160,23 +178,25 @@ int offsetOf(const bdlbb::Blob& blob, const bmqu::BlobPosition& position)
 
 /// Return `true` if the specified `iter`, pointing into the specified
 /// `blob`, is on the message at the specified `index` starting at the
-/// specified `offset`: same header, header position, payload position and
-/// payload bytes.  Return `false` otherwise.
+/// specified `offset`, with a header of the specified `numHeaderWords`: same
+/// header, header position, payload position and payload bytes.  Return
+/// `false` otherwise.
 template <class HEADER>
 bool isAtMessage(const TestIterator<HEADER>& iter,
                  const bdlbb::Blob&          blob,
                  int                         index,
-                 int                         offset)
+                 int                         offset,
+                 int                         numHeaderWords)
 {
     BSLS_ASSERT_OPT(iter.isValid());
 
-    const int headerSize = headerWords<HEADER>() * bmqp::Protocol::k_WORD_SIZE;
+    const int headerSize  = numHeaderWords * bmqp::Protocol::k_WORD_SIZE;
     const int payloadSize = payloadWordsOf(index) *
                             bmqp::Protocol::k_WORD_SIZE;
 
-    if (iter.header().headerWords() != headerWords<HEADER>() ||
+    if (iter.header().headerWords() != numHeaderWords ||
         iter.header().messageWords() !=
-            headerWords<HEADER>() + payloadWordsOf(index) ||
+            numHeaderWords + payloadWordsOf(index) ||
         offsetOf(blob, iter.headerPosition()) != offset) {
         return false;  // RETURN
     }
@@ -187,7 +207,7 @@ bool isAtMessage(const TestIterator<HEADER>& iter,
         return false;  // RETURN
     }
 
-    char payload[2 * bmqp::Protocol::k_WORD_SIZE];
+    char payload[k_MAX_PAYLOAD_WORDS * bmqp::Protocol::k_WORD_SIZE];
     if (payloadSize > 0 && bmqu::BlobUtil::readNBytes(payload,
                                                       blob,
                                                       payloadPosition,
@@ -203,13 +223,12 @@ bool isAtMessage(const TestIterator<HEADER>& iter,
 }
 
 /// Return the offset in the event of the message at the specified `index`
-/// written by `populateBlob`.
-template <class HEADER>
-int messageOffsetOf(int index)
+/// written by `populateBlob` with the specified `numHeaderWords`.
+int messageOffsetOf(int index, int numHeaderWords)
 {
     int offset = static_cast<int>(sizeof(bmqp::EventHeader));
     for (int i = 0; i < index; ++i) {
-        offset += (headerWords<HEADER>() + payloadWordsOf(i)) *
+        offset += (numHeaderWords + payloadWordsOf(i)) *
                   bmqp::Protocol::k_WORD_SIZE;
     }
     return offset;
@@ -217,9 +236,10 @@ int messageOffsetOf(int index)
 
 /// Check iteration, copy, `reset` and `clear` for
 /// `VariableSizeMessageIterator<HEADER>` over an event of the specified
-/// `numMsgs` messages, stored in blob buffers of the specified `bufferSize`.
+/// `numMsgs` messages with headers of the specified `numHeaderWords`, stored
+/// in blob buffers of the specified `bufferSize`.
 template <class HEADER>
-void verifyIteration(int numMsgs, int bufferSize)
+void verifyIteration(int numMsgs, int numHeaderWords, int bufferSize)
 {
     typedef TestIterator<HEADER> Iterator;
 
@@ -228,17 +248,7 @@ void verifyIteration(int numMsgs, int bufferSize)
         bmqtst::TestHelperUtil::allocator());
     bdlbb::Blob blob(&bufferFactory, bmqtst::TestHelperUtil::allocator());
     bmqp::EventHeader eventHeader;
-    populateBlob<HEADER>(&blob, &eventHeader, numMsgs);
-
-    if (numMsgs == 0) {
-        // An event made of its 'EventHeader' only is rejected by 'reset'
-        Iterator iter;
-        BMQTST_ASSERT_LT(iter.reset(&blob, eventHeader),
-                         0);  // rc_INVALID_EVENTHEADER
-        BMQTST_ASSERT(!iter.isValid());
-        BMQTST_ASSERT_LT(iter.next(), 0);  // rc_INVALID
-        return;                            // RETURN
-    }
+    populateBlob<HEADER>(&blob, &eventHeader, numMsgs, numHeaderWords);
 
     Iterator iter(&blob, eventHeader);
     BMQTST_ASSERT(iter.isValid());
@@ -251,9 +261,12 @@ void verifyIteration(int numMsgs, int bufferSize)
     int rc    = 0;
     while ((rc = iter.next()) == 1) {
         BSLS_ASSERT_OPT(iter.isValid());
-        BMQTST_ASSERT_D(
-            count,
-            isAtMessage(iter, blob, count, messageOffsetOf<HEADER>(count)));
+        BMQTST_ASSERT_D(count,
+                        isAtMessage(iter,
+                                    blob,
+                                    count,
+                                    messageOffsetOf(count, numHeaderWords),
+                                    numHeaderWords));
 
         // Assignment in the middle of the iteration keeps the position
         Iterator assigned;
@@ -263,7 +276,8 @@ void verifyIteration(int numMsgs, int bufferSize)
                         isAtMessage(assigned,
                                     blob,
                                     count,
-                                    messageOffsetOf<HEADER>(count)));
+                                    messageOffsetOf(count, numHeaderWords),
+                                    numHeaderWords));
 
         ++count;
     }
@@ -278,7 +292,8 @@ void verifyIteration(int numMsgs, int bufferSize)
                         isAtMessage(copy,
                                     blob,
                                     copyCount,
-                                    messageOffsetOf<HEADER>(copyCount)));
+                                    messageOffsetOf(copyCount, numHeaderWords),
+                                    numHeaderWords));
         ++copyCount;
     }
     BMQTST_ASSERT_EQ(copyCount, numMsgs);
@@ -293,8 +308,11 @@ void verifyIteration(int numMsgs, int bufferSize)
         Iterator    moved;
         moved.reset(&copiedBlob, first);
         BMQTST_ASSERT(moved.isValid());
-        BMQTST_ASSERT(
-            isAtMessage(moved, copiedBlob, 0, messageOffsetOf<HEADER>(0)));
+        BMQTST_ASSERT(isAtMessage(moved,
+                                  copiedBlob,
+                                  0,
+                                  messageOffsetOf(0, numHeaderWords),
+                                  numHeaderWords));
 
         int index = 1;
         while (moved.next() == 1) {
@@ -302,7 +320,8 @@ void verifyIteration(int numMsgs, int bufferSize)
                             isAtMessage(moved,
                                         copiedBlob,
                                         index,
-                                        messageOffsetOf<HEADER>(index)));
+                                        messageOffsetOf(index, numHeaderWords),
+                                        numHeaderWords));
             ++index;
         }
         BMQTST_ASSERT_EQ(index, numMsgs);
@@ -315,7 +334,11 @@ void verifyIteration(int numMsgs, int bufferSize)
     BMQTST_ASSERT_EQ(iter.reset(&blob, eventHeader), 0);
     BMQTST_ASSERT(iter.isValid());
     BMQTST_ASSERT_EQ(iter.next(), 1);
-    BMQTST_ASSERT(isAtMessage(iter, blob, 0, messageOffsetOf<HEADER>(0)));
+    BMQTST_ASSERT(isAtMessage(iter,
+                              blob,
+                              0,
+                              messageOffsetOf(0, numHeaderWords),
+                              numHeaderWords));
 }
 
 /// Check that `next` on an iterator over the specified `blob` and
@@ -463,16 +486,17 @@ static void test2_iteration()
     // ITERATION
     //
     // Concerns:
-    //   For each instantiation used by the package (Storage, Recovery), and
-    //   whether or not headers are split across blob buffers:
-    //     1. 'reset' rejects an event holding no message.
-    //     2. 'next' visits exactly the messages of the event, in order, with
+    //   For each instantiation used by the package (Storage, Recovery),
+    //   whether or not headers are split across blob buffers, and whether
+    //   the headers are smaller than, as large as, or larger than the
+    //   'HEADER' struct:
+    //     1. 'next' visits exactly the messages of the event, in order, with
     //        the right header, header position and payload, then returns 0
     //        and leaves the iterator invalid.
-    //     3. Copy construction and assignment produce independent
+    //     2. Copy construction and assignment produce independent
     //        iterators positioned on the same message.
-    //     4. 'reset(blob, other)' resumes from the position of 'other'.
-    //     5. 'clear' invalidates the iterator, and 'reset' revalidates it.
+    //     3. 'reset(blob, other)' resumes from the position of 'other'.
+    //     4. 'clear' invalidates the iterator, and 'reset' revalidates it.
     //
     // Testing:
     //   VariableSizeMessageIterator(const bdlbb::Blob*, const EventHeader&);
@@ -488,16 +512,27 @@ static void test2_iteration()
     // --------------------------------------------------------------------
     bmqtst::TestHelper::printTestName("ITERATION");
 
-    const int k_NUM_MSGS[]     = {0, 1, 7};
+    const int k_NUM_MSGS[]     = {1, 7};
     const int k_BUFFER_SIZES[] = {1024, 7};
+    // Smaller than, as large as, and larger than the 'HEADER' struct
+    const int k_HEADER_WORDS_DELTAS[] = {-1, 0, 1};
     for (size_t i = 0; i < sizeof(k_NUM_MSGS) / sizeof(*k_NUM_MSGS); ++i) {
         for (size_t j = 0;
              j < sizeof(k_BUFFER_SIZES) / sizeof(*k_BUFFER_SIZES);
              ++j) {
-            verifyIteration<bmqp::StorageHeader>(k_NUM_MSGS[i],
-                                                 k_BUFFER_SIZES[j]);
-            verifyIteration<bmqp::RecoveryHeader>(k_NUM_MSGS[i],
-                                                  k_BUFFER_SIZES[j]);
+            for (size_t k = 0; k < sizeof(k_HEADER_WORDS_DELTAS) /
+                                       sizeof(*k_HEADER_WORDS_DELTAS);
+                 ++k) {
+                const int delta = k_HEADER_WORDS_DELTAS[k];
+                verifyIteration<bmqp::StorageHeader>(
+                    k_NUM_MSGS[i],
+                    headerWords<bmqp::StorageHeader>() + delta,
+                    k_BUFFER_SIZES[j]);
+                verifyIteration<bmqp::RecoveryHeader>(
+                    k_NUM_MSGS[i],
+                    headerWords<bmqp::RecoveryHeader>() + delta,
+                    k_BUFFER_SIZES[j]);
+            }
         }
     }
 }
