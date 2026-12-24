@@ -263,8 +263,8 @@ VariableSizeMessageIterator<HEADER>::operator=(
 template <class HEADER>
 inline int VariableSizeMessageIterator<HEADER>::next()
 {
+    /// Value for the various RC error categories
     enum RcEnum {
-        // Value for the various RC error categories
         /// There is another message after this one
         rc_HAS_NEXT = 1,
         /// This is the last message
@@ -291,16 +291,13 @@ inline int VariableSizeMessageIterator<HEADER>::next()
         return rc_AT_END;  // RETURN
     }
 
-    // Read HEADER, supporting protocol evolution by reading as many bytes as
-    // the header declares (and not as many as the size of the struct)
+    // Read HEADER
     d_header.reset(d_blobIter.blob(),
                    d_blobIter.position(),
                    -HEADER::k_MIN_HEADER_SIZE);
 
     if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(!d_header.isSet())) {
         BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
-        // We couldn't read a HEADER.. set the state of this iterator to
-        // invalid
         d_advanceLength = -1;
         return rc_NO_HEADER;  // RETURN
     }
@@ -320,8 +317,6 @@ inline int VariableSizeMessageIterator<HEADER>::next()
         return rc_NO_HEADER;  // RETURN
     }
 
-    // A message at least as large as its header, itself at least
-    // 'k_MIN_HEADER_SIZE', guarantees that the next call makes progress
     const int messageSize = d_header->messageWords() * Protocol::k_WORD_SIZE;
     if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(messageSize < headerSize)) {
         BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
@@ -329,11 +324,9 @@ inline int VariableSizeMessageIterator<HEADER>::next()
         return rc_INVALID_MESSAGE_SIZE;  // RETURN
     }
 
-    // Validation: make sure blob has enough data as indicated by HEADER
     if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(d_blobIter.remaining() <
                                               messageSize)) {
         BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
-        // Set the state of this iterator to invalid
         d_advanceLength = -1;
         return rc_NOT_ENOUGH_BYTES;  // RETURN
     }
@@ -352,8 +345,8 @@ VariableSizeMessageIterator<HEADER>::reset(const bdlbb::Blob* blob,
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(blob);
 
+    /// Value for the various RC error categories
     enum RcEnum {
-        // Value for the various RC error categories
         /// Success
         rc_SUCCESS = 0,
         /// The blob contains only an event header (maybe not event complete);
@@ -367,7 +360,6 @@ VariableSizeMessageIterator<HEADER>::reset(const bdlbb::Blob* blob,
                                        Protocol::k_WORD_SIZE);
     if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(!rc)) {
         BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
-        // Set the state of this iterator to invalid
         d_advanceLength = -1;
         return rc_INVALID_EVENTHEADER;  // RETURN
     }
