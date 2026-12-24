@@ -1748,20 +1748,20 @@ void ClusterStateManager::assignPartitions(
                                   *d_clusterData_p);
 }
 
-bool ClusterStateManager::assignQueue(const bmqt::Uri&      uri,
+void ClusterStateManager::assignQueue(const bmqt::Uri&      uri,
                                       bmqp_ctrlmsg::Status* status)
 {
     // executed by the cluster *DISPATCHER* thread
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_cluster_p->inDispatcherThread());
 
-    return mqbc::ClusterUtil::assignQueue(d_state_p,
-                                          d_clusterData_p,
-                                          d_clusterStateLedger_mp.get(),
-                                          d_cluster_p,
-                                          uri,
-                                          d_allocator_p,
-                                          status);
+    mqbc::ClusterUtil::assignQueue(d_state_p,
+                                   d_clusterData_p,
+                                   d_clusterStateLedger_mp.get(),
+                                   d_cluster_p,
+                                   uri,
+                                   d_allocator_p,
+                                   status);
 }
 
 void ClusterStateManager::registerQueueInfo(
@@ -1779,7 +1779,7 @@ void ClusterStateManager::registerQueueInfo(
                                          forceUpdate);
 }
 
-void ClusterStateManager::unassignQueue(
+int ClusterStateManager::unassignQueue(
     const bmqp_ctrlmsg::QueueUnAssignmentAdvisory& advisory)
 {
     // executed by the *DISPATCHER* thread
@@ -1799,6 +1799,8 @@ void ClusterStateManager::unassignQueue(
                        << ": Failed to apply queue unassignment advisory: "
                        << advisory << ", rc: " << rc;
     }
+
+    return rc;
 }
 
 void ClusterStateManager::sendClusterState(

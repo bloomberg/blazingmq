@@ -189,6 +189,23 @@ struct ConditionalAdvance {
     void release() { d_doAdvance = false; }
 };
 
+/// Return true if a refused queue assignment with the specified `status` can
+/// be retried.  A new leader follows, and `onClusterLeader` requests the
+/// assignment again.
+bool isAssignmentRetryable(const bmqp_ctrlmsg::Status& status)
+{
+    return status.code() == mqbi::ClusterErrorCode::e_NOT_LEADER ||
+           status.code() == mqbi::ClusterErrorCode::e_STOPPING;
+}
+
+/// Return true if the specified queue assignment `status` rejects the
+/// assignment, and false if the assignment succeeded or can be retried.
+bool isAssignmentRejected(const bmqp_ctrlmsg::Status& status)
+{
+    return status.category() == bmqp_ctrlmsg::StatusCategory::E_REFUSED &&
+           !isAssignmentRetryable(status);
+}
+
 }  // close unnamed namespace
 
 // -------------------------------------------
@@ -513,10 +530,10 @@ bool ClusterQueueHelper::assignQueue(const QueueContextSp& queueContext)
         if (d_clusterData_p->electorInfo().isSelfLeader()) {
             bmqp_ctrlmsg::Status status(d_allocator_p);
 
-            result = d_clusterStateManager_p->assignQueue(queueContext->uri(),
-                                                          &status);
+            d_clusterStateManager_p->assignQueue(queueContext->uri(), &status);
 
-            if (result == false) {
+            if (isAssignmentRejected(status)) {
+                result = false;
                 finishAllOpening(queueContext, status);
             }
         }
@@ -702,9 +719,7 @@ void ClusterQueueHelper::onQueueAssignmentResponse(
                 // is re-emit an assignmentRequest for any unassigned queue,
                 // this current one being part of them.
             }
-            else if (status.code() == mqbi::ClusterErrorCode::e_LIMIT ||
-                     status.code() == mqbi::ClusterErrorCode::e_CSL_FAILURE ||
-                     status.code() == mqbi::ClusterErrorCode::e_UNKNOWN) {
+            else if (isAssignmentRejected(status)) {
                 // Second openQueue for unassigned queue can result in second
                 // QueueAssignmentRequest, so this can be the second response
                 // after queue is already erased (upon the first response).
