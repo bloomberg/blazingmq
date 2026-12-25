@@ -328,7 +328,8 @@ class SessionOptions {
     /// Set an override of the proces name to the specified `value`.
     SessionOptions& setProcessNameOverride(const bslstl::StringRef& value);
 
-    /// Set the number of processing threads to the specified `value`.
+    /// Set the number of processing threads to the specified `value`.  The
+    /// behavior is undefined unless `0 < value`.
     SessionOptions& setNumProcessingThreads(int value);
 
     /// Set the specified `value` for the size of blobs buffers.
@@ -536,6 +537,9 @@ SessionOptions::setProcessNameOverride(const bslstl::StringRef& value)
 
 inline SessionOptions& SessionOptions::setNumProcessingThreads(int value)
 {
+    // PRECONDITIONS
+    BSLS_ASSERT_OPT(0 < value);
+
     d_numProcessingThreads = value;
     return *this;
 }
