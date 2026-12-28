@@ -135,7 +135,6 @@ static void test1_breathingTest()
                 bmqp::MessagePropertiesInfo(),
                 data_sp,
                 subQueueInfos,
-                state_sp,
                 alloc));
 
         BMQTST_ASSERT_EQ(item->type(),
@@ -166,7 +165,6 @@ static void test1_breathingTest()
                 bmqt::CompressionAlgorithmType::e_NONE,
                 bmqp::MessagePropertiesInfo(),
                 subQueueInfos,
-                state_sp,
                 alloc));
 
         BMQTST_ASSERT_EQ(item->type(),
@@ -189,8 +187,7 @@ static void test1_breathingTest()
                 1,
                 2,
                 guid,
-                k_QUEUE_ID,
-                state_sp));
+                k_QUEUE_ID));
 
         BMQTST_ASSERT_EQ(item->type(), mqbnet::ChannelItemType::e_ACK);
         BMQTST_ASSERT_EQ(item->eventType(), bmqp::EventType::e_ACK);
@@ -211,8 +208,7 @@ static void test1_breathingTest()
                 alloc,
                 k_QUEUE_ID,
                 k_SUBQUEUE_ID,
-                guid,
-                state_sp));
+                guid));
 
         BMQTST_ASSERT_EQ(item->type(), mqbnet::ChannelItemType::e_CONFIRM);
         BMQTST_ASSERT_EQ(item->eventType(), bmqp::EventType::e_CONFIRM);
@@ -232,8 +228,7 @@ static void test1_breathingTest()
                 alloc,
                 k_QUEUE_ID,
                 k_SUBQUEUE_ID,
-                guid,
-                state_sp));
+                guid));
 
         BMQTST_ASSERT_EQ(item->type(), mqbnet::ChannelItemType::e_REJECT);
         BMQTST_ASSERT_EQ(item->eventType(), bmqp::EventType::e_REJECT);
@@ -289,15 +284,16 @@ static void test2_state()
 
     bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
 
+    bdlbb::PooledBlobBufferFactory bufferFactory(k_BUFFER_SIZE, alloc);
+
     bsl::shared_ptr<bmqu::AtomicState> state_sp;
     state_sp.createInplace(alloc);
 
     bslma::ManagedPtr<mqbnet::ChannelItem> item(
-        bslma::ManagedPtrUtil::allocateManaged<mqbnet::ChannelConfirmItem>(
+        bslma::ManagedPtrUtil::allocateManaged<mqbnet::ChannelPutItem>(
             alloc,
-            k_QUEUE_ID,
-            k_SUBQUEUE_ID,
-            bmqp::MessageGUIDGenerator::testGUID(),
+            bmqp::PutHeader(),
+            makeBlob(&bufferFactory, k_BUFFER_SIZE, alloc),
             state_sp));
 
     BMQTST_ASSERT_EQ(item->state(), state_sp);

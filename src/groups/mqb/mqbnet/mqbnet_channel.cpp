@@ -166,8 +166,7 @@ Channel::writePush(const bsl::shared_ptr<const bdlbb::Blob>& payload,
                    int                                       flags,
                    bmqt::CompressionAlgorithmType::Enum      compressionType,
                    const bmqp::MessagePropertiesInfo&        logic,
-                   const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
-                   const bsl::shared_ptr<bmqu::AtomicState>& state)
+                   const bmqp::Protocol::SubQueueInfosArray& subQueueInfos)
 {
     bslma::ManagedPtr<ChannelItem> item(
         new (d_explicitPayloadPushItemPool)
@@ -178,7 +177,6 @@ Channel::writePush(const bsl::shared_ptr<const bdlbb::Blob>& payload,
                                            logic,
                                            payload,
                                            subQueueInfos,
-                                           state,
                                            d_allocator_p),
         &d_explicitPayloadPushItemPool);
     return enqueue(item);
@@ -190,8 +188,7 @@ Channel::writePush(int                                       queueId,
                    int                                       flags,
                    bmqt::CompressionAlgorithmType::Enum      compressionType,
                    const bmqp::MessagePropertiesInfo&        logic,
-                   const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
-                   const bsl::shared_ptr<bmqu::AtomicState>& state)
+                   const bmqp::Protocol::SubQueueInfosArray& subQueueInfos)
 {
     bslma::ManagedPtr<ChannelItem> item(
         new (d_implicitPayloadPushItemPool)
@@ -201,48 +198,39 @@ Channel::writePush(int                                       queueId,
                                            compressionType,
                                            logic,
                                            subQueueInfos,
-                                           state,
                                            d_allocator_p),
         &d_implicitPayloadPushItemPool);
     return enqueue(item);
 }
 
-bmqt::GenericResult::Enum
-Channel::writeAck(int                                       status,
-                  int                                       correlationId,
-                  const bmqt::MessageGUID&                  guid,
-                  int                                       queueId,
-                  const bsl::shared_ptr<bmqu::AtomicState>& state)
+bmqt::GenericResult::Enum Channel::writeAck(int status,
+                                            int correlationId,
+                                            const bmqt::MessageGUID& guid,
+                                            int                      queueId)
 {
     bslma::ManagedPtr<ChannelItem> item(
         new (d_ackItemPool)
-            ChannelAckItem(status, correlationId, guid, queueId, state),
+            ChannelAckItem(status, correlationId, guid, queueId),
         &d_ackItemPool);
     return enqueue(item);
 }
 
-bmqt::GenericResult::Enum
-Channel::writeConfirm(int                                       queueId,
-                      int                                       subQueueId,
-                      const bmqt::MessageGUID&                  guid,
-                      const bsl::shared_ptr<bmqu::AtomicState>& state)
+bmqt::GenericResult::Enum Channel::writeConfirm(int queueId,
+                                                int subQueueId,
+                                                const bmqt::MessageGUID& guid)
 {
     bslma::ManagedPtr<ChannelItem> item(
-        new (d_confirmItemPool)
-            ChannelConfirmItem(queueId, subQueueId, guid, state),
+        new (d_confirmItemPool) ChannelConfirmItem(queueId, subQueueId, guid),
         &d_confirmItemPool);
     return enqueue(item);
 }
 
-bmqt::GenericResult::Enum
-Channel::writeReject(int                                       queueId,
-                     int                                       subQueueId,
-                     const bmqt::MessageGUID&                  guid,
-                     const bsl::shared_ptr<bmqu::AtomicState>& state)
+bmqt::GenericResult::Enum Channel::writeReject(int queueId,
+                                               int subQueueId,
+                                               const bmqt::MessageGUID& guid)
 {
     bslma::ManagedPtr<ChannelItem> item(
-        new (d_rejectItemPool)
-            ChannelRejectItem(queueId, subQueueId, guid, state),
+        new (d_rejectItemPool) ChannelRejectItem(queueId, subQueueId, guid),
         &d_rejectItemPool);
     return enqueue(item);
 }
