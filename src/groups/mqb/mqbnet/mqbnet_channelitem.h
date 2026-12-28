@@ -256,8 +256,6 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @param messagePropertiesInfo    Message properties of the message.
     /// @param payload                  Payload, must not be empty.
     /// @param subQueueInfos            Subscriptions to send the message for.
-    /// @param state                    State used to cancel this item, may be
-    ///                                 empty.
     /// @param allocator                Allocator to supply memory.
     explicit ChannelExplicitPayloadPushItem(
         int                                       queueId,
@@ -267,7 +265,6 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
         const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
         const bsl::shared_ptr<const bdlbb::Blob>& payload,
         const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
-        const bsl::shared_ptr<bmqu::AtomicState>& state,
         bslma::Allocator*                         allocator);
 
     /// @brief Destructor.
@@ -357,8 +354,6 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @param compressionAlgorithmType Compression of the payload.
     /// @param messagePropertiesInfo    Message properties of the message.
     /// @param subQueueInfos            Subscriptions to send the message for.
-    /// @param state                    State used to cancel this item, may be
-    ///                                 empty.
     /// @param allocator                Allocator to supply memory.
     explicit ChannelImplicitPayloadPushItem(
         int                                       queueId,
@@ -367,7 +362,6 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
         bmqt::CompressionAlgorithmType::Enum      compressionAlgorithmType,
         const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
         const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
-        const bsl::shared_ptr<bmqu::AtomicState>& state,
         bslma::Allocator*                         allocator);
 
     /// @brief Destructor.
@@ -440,12 +434,10 @@ class ChannelAckItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @param correlationId Correlation id of the acknowledgment.
     /// @param guid          Id of the message being acknowledged.
     /// @param queueId       Id of the queue the message belongs to.
-    /// @param state         State used to cancel this item, may be empty.
     explicit ChannelAckItem(int                      status,
                             int                      correlationId,
                             const bmqt::MessageGUID& guid,
-                            int                      queueId,
-                            const bsl::shared_ptr<bmqu::AtomicState>& state);
+                            int                      queueId);
 
     /// @brief Destructor.
     ~ChannelAckItem() BSLS_KEYWORD_OVERRIDE;
@@ -506,12 +498,9 @@ class ChannelConfirmItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @param queueId    Id of the queue the message belongs to.
     /// @param subQueueId Id of the subscription the message was sent for.
     /// @param guid       Id of the message being confirmed.
-    /// @param state      State used to cancel this item, may be empty.
-    explicit ChannelConfirmItem(
-        int                                       queueId,
-        int                                       subQueueId,
-        const bmqt::MessageGUID&                  guid,
-        const bsl::shared_ptr<bmqu::AtomicState>& state);
+    explicit ChannelConfirmItem(int                      queueId,
+                                int                      subQueueId,
+                                const bmqt::MessageGUID& guid);
 
     /// @brief Destructor.
     ~ChannelConfirmItem() BSLS_KEYWORD_OVERRIDE;
@@ -569,12 +558,9 @@ class ChannelRejectItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @param queueId    Id of the queue the message belongs to.
     /// @param subQueueId Id of the subscription the message was sent for.
     /// @param guid       Id of the message being rejected.
-    /// @param state      State used to cancel this item, may be empty.
-    explicit ChannelRejectItem(
-        int                                       queueId,
-        int                                       subQueueId,
-        const bmqt::MessageGUID&                  guid,
-        const bsl::shared_ptr<bmqu::AtomicState>& state);
+    explicit ChannelRejectItem(int                      queueId,
+                               int                      subQueueId,
+                               const bmqt::MessageGUID& guid);
 
     /// @brief Destructor.
     ~ChannelRejectItem() BSLS_KEYWORD_OVERRIDE;
@@ -768,9 +754,8 @@ inline ChannelExplicitPayloadPushItem::ChannelExplicitPayloadPushItem(
     const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
     const bsl::shared_ptr<const bdlbb::Blob>& payload,
     const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
-    const bsl::shared_ptr<bmqu::AtomicState>& state,
     bslma::Allocator*                         allocator)
-: ChannelItem(state)
+: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
 , d_data_sp(payload)
 , d_queueId(queueId)
 , d_msgId(msgId)
@@ -848,9 +833,8 @@ inline ChannelImplicitPayloadPushItem::ChannelImplicitPayloadPushItem(
     bmqt::CompressionAlgorithmType::Enum      compressionAlgorithmType,
     const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
     const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
-    const bsl::shared_ptr<bmqu::AtomicState>& state,
     bslma::Allocator*                         allocator)
-: ChannelItem(state)
+: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
 , d_queueId(queueId)
 , d_msgId(msgId)
 , d_flags(flags)
@@ -913,13 +897,11 @@ ChannelImplicitPayloadPushItem::subQueueInfos() const
 // class ChannelAckItem
 // --------------------
 
-inline ChannelAckItem::ChannelAckItem(
-    int                                       status,
-    int                                       correlationId,
-    const bmqt::MessageGUID&                  guid,
-    int                                       queueId,
-    const bsl::shared_ptr<bmqu::AtomicState>& state)
-: ChannelItem(state)
+inline ChannelAckItem::ChannelAckItem(int                      status,
+                                      int                      correlationId,
+                                      const bmqt::MessageGUID& guid,
+                                      int                      queueId)
+: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
 , d_guid(guid)
 , d_status(status)
 , d_correlationId(correlationId)
@@ -967,12 +949,10 @@ inline int ChannelAckItem::queueId() const
 // class ChannelConfirmItem
 // ------------------------
 
-inline ChannelConfirmItem::ChannelConfirmItem(
-    int                                       queueId,
-    int                                       subQueueId,
-    const bmqt::MessageGUID&                  guid,
-    const bsl::shared_ptr<bmqu::AtomicState>& state)
-: ChannelItem(state)
+inline ChannelConfirmItem::ChannelConfirmItem(int queueId,
+                                              int subQueueId,
+                                              const bmqt::MessageGUID& guid)
+: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
 , d_guid(guid)
 , d_queueId(queueId)
 , d_subQueueId(subQueueId)
@@ -1014,12 +994,10 @@ inline int ChannelConfirmItem::subQueueId() const
 // class ChannelRejectItem
 // -----------------------
 
-inline ChannelRejectItem::ChannelRejectItem(
-    int                                       queueId,
-    int                                       subQueueId,
-    const bmqt::MessageGUID&                  guid,
-    const bsl::shared_ptr<bmqu::AtomicState>& state)
-: ChannelItem(state)
+inline ChannelRejectItem::ChannelRejectItem(int queueId,
+                                            int subQueueId,
+                                            const bmqt::MessageGUID& guid)
+: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
 , d_guid(guid)
 , d_queueId(queueId)
 , d_subQueueId(subQueueId)

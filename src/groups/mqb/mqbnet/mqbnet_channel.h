@@ -451,7 +451,6 @@ class Channel {
     /// @param compressionType The compression of the message.
     /// @param messagePropertiesInfo The message properties info.
     /// @param subQueueInfos The streams of the queue.
-    /// @param state State used to cancel the message, may be empty.
     ///
     /// @return e_SUCCESS, even if the channel is in HWM.
     bmqt::GenericResult::Enum
@@ -461,9 +460,7 @@ class Channel {
               int                                       flags,
               bmqt::CompressionAlgorithmType::Enum      compressionType,
               const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
-              const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
-              const bsl::shared_ptr<bmqu::AtomicState>& state =
-                  bsl::shared_ptr<bmqu::AtomicState>());
+              const bmqp::Protocol::SubQueueInfosArray& subQueueInfos);
 
     /// @brief Write an implicit PUSH message.
     ///
@@ -473,7 +470,6 @@ class Channel {
     /// @param compressionType The compression of the message.
     /// @param messagePropertiesInfo The message properties info.
     /// @param subQueueInfos The streams of the queue.
-    /// @param state State used to cancel the message, may be empty.
     ///
     /// @return e_SUCCESS, even if the channel is in HWM.
     bmqt::GenericResult::Enum
@@ -482,9 +478,7 @@ class Channel {
               int                                       flags,
               bmqt::CompressionAlgorithmType::Enum      compressionType,
               const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
-              const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
-              const bsl::shared_ptr<bmqu::AtomicState>& state =
-                  bsl::shared_ptr<bmqu::AtomicState>());
+              const bmqp::Protocol::SubQueueInfosArray& subQueueInfos);
 
     /// @brief Write an ACK message.
     ///
@@ -492,46 +486,32 @@ class Channel {
     /// @param correlationId The correlation id of the message.
     /// @param guid The GUID of the message.
     /// @param queueId The id of the queue.
-    /// @param state State used to cancel the message, may be empty.
     ///
     /// @return e_SUCCESS, even if the channel is in HWM.
-    bmqt::GenericResult::Enum
-    writeAck(int                                       status,
-             int                                       correlationId,
-             const bmqt::MessageGUID&                  guid,
-             int                                       queueId,
-             const bsl::shared_ptr<bmqu::AtomicState>& state =
-                 bsl::shared_ptr<bmqu::AtomicState>());
+    bmqt::GenericResult::Enum writeAck(int                      status,
+                                       int                      correlationId,
+                                       const bmqt::MessageGUID& guid,
+                                       int                      queueId);
 
     /// @brief Write a CONFIRM message.
     ///
     /// @param queueId The id of the queue.
     /// @param subQueueId The id of the subscription.
     /// @param guid The GUID of the message.
-    /// @param state State used to cancel the message, may be empty.
     ///
     /// @return e_SUCCESS, even if the channel is in HWM.
     bmqt::GenericResult::Enum
-    writeConfirm(int                                       queueId,
-                 int                                       subQueueId,
-                 const bmqt::MessageGUID&                  guid,
-                 const bsl::shared_ptr<bmqu::AtomicState>& state =
-                     bsl::shared_ptr<bmqu::AtomicState>());
+    writeConfirm(int queueId, int subQueueId, const bmqt::MessageGUID& guid);
 
     /// @brief Write a REJECT message.
     ///
     /// @param queueId The id of the queue.
     /// @param subQueueId The id of the subscription.
     /// @param guid The GUID of the message.
-    /// @param state State used to cancel the message, may be empty.
     ///
     /// @return e_SUCCESS, even if the channel is in HWM.
     bmqt::GenericResult::Enum
-    writeReject(int                                       queueId,
-                int                                       subQueueId,
-                const bmqt::MessageGUID&                  guid,
-                const bsl::shared_ptr<bmqu::AtomicState>& state =
-                    bsl::shared_ptr<bmqu::AtomicState>());
+    writeReject(int queueId, int subQueueId, const bmqt::MessageGUID& guid);
 
     /// @brief Send a blob.
     ///
