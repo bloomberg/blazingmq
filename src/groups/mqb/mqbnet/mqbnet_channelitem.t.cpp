@@ -267,7 +267,6 @@ static void test1_breathingTest()
 
         BMQTST_ASSERT_EQ(item->type(), mqbnet::ChannelItemType::e_WAKE_UP);
         BMQTST_ASSERT_EQ(item->eventType(), bmqp::EventType::e_UNDEFINED);
-        BMQTST_ASSERT(!item->state());
     }
 }
 
@@ -276,8 +275,9 @@ static void test2_state()
 // STATE
 //
 // Concerns:
-//   An item hands back the state it was created with, and canceling that
-//   state is visible through the item.
+//   An item is canceled only if its state was canceled.  Checking an item
+//   that is not canceled marks it as processed, so it cannot be canceled
+//   later.
 // ------------------------------------------------------------------------
 {
     bmqtst::TestHelper::printTestName("STATE");
@@ -286,20 +286,48 @@ static void test2_state()
 
     bdlbb::PooledBlobBufferFactory bufferFactory(k_BUFFER_SIZE, alloc);
 
-    bsl::shared_ptr<bmqu::AtomicState> state_sp;
-    state_sp.createInplace(alloc);
+    const bsl::shared_ptr<const bdlbb::Blob> data_sp = makeBlob(&bufferFactory,
+                                                                k_BUFFER_SIZE,
+                                                                alloc);
 
-    bslma::ManagedPtr<mqbnet::ChannelItem> item(
-        bslma::ManagedPtrUtil::allocateManaged<mqbnet::ChannelPutItem>(
-            alloc,
+    {
+        PVV("No state");
+
+        const mqbnet::ChannelPutItem item(
             bmqp::PutHeader(),
-            makeBlob(&bufferFactory, k_BUFFER_SIZE, alloc),
-            state_sp));
+            data_sp,
+            bsl::shared_ptr<bmqu::AtomicState>());
 
-    BMQTST_ASSERT_EQ(item->state(), state_sp);
+        BMQTST_ASSERT(!item.isCanceled());
+    }
 
-    BMQTST_ASSERT(state_sp->cancel());
-    BMQTST_ASSERT(!item->state()->process());
+    {
+        PVV("Canceled state");
+
+        bsl::shared_ptr<bmqu::AtomicState> state_sp;
+        state_sp.createInplace(alloc);
+
+        const mqbnet::ChannelPutItem item(bmqp::PutHeader(),
+                                          data_sp,
+                                          state_sp);
+
+        BMQTST_ASSERT(state_sp->cancel());
+        BMQTST_ASSERT(item.isCanceled());
+    }
+
+    {
+        PVV("Processed state");
+
+        bsl::shared_ptr<bmqu::AtomicState> state_sp;
+        state_sp.createInplace(alloc);
+
+        const mqbnet::ChannelPutItem item(bmqp::PutHeader(),
+                                          data_sp,
+                                          state_sp);
+
+        BMQTST_ASSERT(!item.isCanceled());
+        BMQTST_ASSERT(!state_sp->cancel());
+    }
 }
 
 // TEMPORARY: measurement scaffolding, to be deleted before merging.

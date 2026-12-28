@@ -31,15 +31,13 @@
 //  mqbnet::ChannelWakeUpItem:              Placeholder carrying no data
 //
 //@DESCRIPTION: 'mqbnet::Channel' buffers the data it cannot write yet.  Each
-// buffered element is a 'mqbnet::ChannelItem'.  The base class holds what
-// every element needs - the cancelation state - and each derived class holds
-// the fields of one kind of message.
+// buffered element is a 'mqbnet::ChannelItem'.  Each derived class holds the
+// fields of one kind of message.
 //
 // 'mqbnet::ChannelItem' offers:
 //: o 'type': the concrete class holding the data
 //: o 'eventType': the wire type of the event the data belongs to
 //: o 'the': the item as its concrete class, checked against 'type'
-//: o 'state': the state used to cancel the item before it is written
 
 // BMQ
 #include <bmqp_protocol.h>
@@ -99,12 +97,6 @@ struct ChannelItemType {
 /// Base class for an element buffered by `mqbnet::Channel`.
 class ChannelItem {
   private:
-    // DATA
-
-    /// State used to cancel this item before it is written.
-    const bsl::shared_ptr<bmqu::AtomicState> d_state_sp;
-
-  private:
     // NOT IMPLEMENTED
     ChannelItem(const ChannelItem&) BSLS_KEYWORD_DELETED;
 
@@ -114,10 +106,8 @@ class ChannelItem {
   protected:
     // CREATORS
 
-    /// @brief Create an item using the specified `state`.
-    ///
-    /// @param state State used to cancel this item, may be empty.
-    explicit ChannelItem(const bsl::shared_ptr<bmqu::AtomicState>& state);
+    /// @brief Create an item.
+    ChannelItem();
 
   public:
     // CREATORS
@@ -132,9 +122,6 @@ class ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     virtual bmqp::EventType::Enum eventType() const = 0;
-
-    /// @brief Return the state used to cancel this item, if any.
-    const bsl::shared_ptr<bmqu::AtomicState>& state() const;
 
     /// @brief Return this item as the specified `ITEM_TYPE`.
     ///
@@ -165,6 +152,9 @@ class ChannelPutItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// Payload of the message.
     const bsl::shared_ptr<const bdlbb::Blob> d_data_sp;
+
+    /// State used to cancel this item before it is written, may be empty.
+    const bsl::shared_ptr<bmqu::AtomicState> d_state_sp;
 
   public:
     // CREATORS
@@ -605,6 +595,9 @@ class ChannelBlobItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// Contents of the event.
     const bsl::shared_ptr<const bdlbb::Blob> d_data_sp;
 
+    /// State used to cancel this item before it is written, may be empty.
+    const bsl::shared_ptr<bmqu::AtomicState> d_state_sp;
+
     /// Type of the event.
     const bmqp::EventType::Enum d_eventType;
 
@@ -680,16 +673,9 @@ class ChannelWakeUpItem BSLS_KEYWORD_FINAL : public ChannelItem {
 // class ChannelItem
 // -----------------
 
-inline ChannelItem::ChannelItem(
-    const bsl::shared_ptr<bmqu::AtomicState>& state)
-: d_state_sp(state)
+inline ChannelItem::ChannelItem()
 {
     // NOTHING
-}
-
-inline const bsl::shared_ptr<bmqu::AtomicState>& ChannelItem::state() const
-{
-    return d_state_sp;
 }
 
 template <class ITEM_TYPE>
@@ -709,9 +695,9 @@ inline ChannelPutItem::ChannelPutItem(
     const bmqp::PutHeader&                    putHeader,
     const bsl::shared_ptr<const bdlbb::Blob>& data,
     const bsl::shared_ptr<bmqu::AtomicState>& state)
-: ChannelItem(state)
-, d_putHeader(putHeader)
+: d_putHeader(putHeader)
 , d_data_sp(data)
+, d_state_sp(state)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_data_sp);
@@ -729,7 +715,7 @@ inline bmqp::EventType::Enum ChannelPutItem::eventType() const
 
 inline bool ChannelPutItem::isCanceled() const
 {
-    return state() && !state()->process();
+    return d_state_sp && !d_state_sp->process();
 }
 
 inline const bmqp::PutHeader& ChannelPutItem::putHeader() const
@@ -755,8 +741,7 @@ inline ChannelExplicitPayloadPushItem::ChannelExplicitPayloadPushItem(
     const bsl::shared_ptr<const bdlbb::Blob>& payload,
     const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
     bslma::Allocator*                         allocator)
-: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
-, d_data_sp(payload)
+: d_data_sp(payload)
 , d_queueId(queueId)
 , d_msgId(msgId)
 , d_flags(flags)
@@ -834,8 +819,7 @@ inline ChannelImplicitPayloadPushItem::ChannelImplicitPayloadPushItem(
     const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
     const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
     bslma::Allocator*                         allocator)
-: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
-, d_queueId(queueId)
+: d_queueId(queueId)
 , d_msgId(msgId)
 , d_flags(flags)
 , d_compressionAlgorithmType(compressionAlgorithmType)
@@ -901,8 +885,7 @@ inline ChannelAckItem::ChannelAckItem(int                      status,
                                       int                      correlationId,
                                       const bmqt::MessageGUID& guid,
                                       int                      queueId)
-: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
-, d_guid(guid)
+: d_guid(guid)
 , d_status(status)
 , d_correlationId(correlationId)
 , d_queueId(queueId)
@@ -952,8 +935,7 @@ inline int ChannelAckItem::queueId() const
 inline ChannelConfirmItem::ChannelConfirmItem(int queueId,
                                               int subQueueId,
                                               const bmqt::MessageGUID& guid)
-: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
-, d_guid(guid)
+: d_guid(guid)
 , d_queueId(queueId)
 , d_subQueueId(subQueueId)
 {
@@ -997,8 +979,7 @@ inline int ChannelConfirmItem::subQueueId() const
 inline ChannelRejectItem::ChannelRejectItem(int queueId,
                                             int subQueueId,
                                             const bmqt::MessageGUID& guid)
-: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
-, d_guid(guid)
+: d_guid(guid)
 , d_queueId(queueId)
 , d_subQueueId(subQueueId)
 {
@@ -1043,8 +1024,8 @@ inline ChannelBlobItem::ChannelBlobItem(
     const bsl::shared_ptr<const bdlbb::Blob>& data,
     bmqp::EventType::Enum                     eventType,
     const bsl::shared_ptr<bmqu::AtomicState>& state)
-: ChannelItem(state)
-, d_data_sp(data)
+: d_data_sp(data)
+, d_state_sp(state)
 , d_eventType(eventType)
 {
     // PRECONDITIONS
@@ -1063,7 +1044,7 @@ inline bmqp::EventType::Enum ChannelBlobItem::eventType() const
 
 inline bool ChannelBlobItem::isCanceled() const
 {
-    return state() && !state()->process();
+    return d_state_sp && !d_state_sp->process();
 }
 
 inline const bsl::shared_ptr<const bdlbb::Blob>& ChannelBlobItem::data() const
@@ -1076,7 +1057,6 @@ inline const bsl::shared_ptr<const bdlbb::Blob>& ChannelBlobItem::data() const
 // -----------------------
 
 inline ChannelWakeUpItem::ChannelWakeUpItem()
-: ChannelItem(bsl::shared_ptr<bmqu::AtomicState>())
 {
     // NOTHING
 }
