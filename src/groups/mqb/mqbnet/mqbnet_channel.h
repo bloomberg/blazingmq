@@ -360,17 +360,16 @@ class Channel {
 
     /// Pack the specified `args` using the specified `builder` and flush
     /// the `builder` to the specified `channel` if necessary.  Update the
-    /// specified `state`.  Return result and load boolean value into the
+    /// state of `args`.  Return result and load boolean value into the
     /// specified `isConsumed` indicating if the data has ended up in the
     /// builder / got written to the channel or not.
     template <typename Builder, typename Args>
     bmqt::GenericResult::Enum
-    writeImmediate(bool*                                     isConsumed,
-                   const bsl::shared_ptr<bmqio::Channel>&    channel,
-                   const bsl::string&                        description,
-                   Builder&                                  builder,
-                   const Args&                               args,
-                   const bsl::shared_ptr<bmqu::AtomicState>& state);
+    writeImmediate(bool*                                  isConsumed,
+                   const bsl::shared_ptr<bmqio::Channel>& channel,
+                   const bsl::string&                     description,
+                   Builder&                               builder,
+                   const Args&                            args);
 
     /// Overloads to pack events data using corresponding builder.
     bmqt::EventBuilderResult::Enum pack(bmqp::PutEventBuilder& builder,

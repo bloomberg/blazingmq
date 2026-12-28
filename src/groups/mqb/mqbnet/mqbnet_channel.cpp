@@ -464,48 +464,42 @@ Channel::writeBufferedItem(bool*                                  isConsumed,
                             channel,
                             description,
                             d_putBuilder,
-                            *item.the<ChannelPutItem>(),
-                            item.state());
+                            *item.the<ChannelPutItem>());
         break;
     case ChannelItemType::e_EXPLICIT_PAYLOAD_PUSH:
         rc = writeImmediate(isConsumed,
                             channel,
                             description,
                             d_pushBuilder,
-                            *item.the<ChannelExplicitPayloadPushItem>(),
-                            item.state());
+                            *item.the<ChannelExplicitPayloadPushItem>());
         break;
     case ChannelItemType::e_IMPLICIT_PAYLOAD_PUSH:
         rc = writeImmediate(isConsumed,
                             channel,
                             description,
                             d_pushBuilder,
-                            *item.the<ChannelImplicitPayloadPushItem>(),
-                            item.state());
+                            *item.the<ChannelImplicitPayloadPushItem>());
         break;
     case ChannelItemType::e_CONFIRM:
         rc = writeImmediate(isConsumed,
                             channel,
                             description,
                             d_confirmBuilder,
-                            *item.the<ChannelConfirmItem>(),
-                            item.state());
+                            *item.the<ChannelConfirmItem>());
         break;
     case ChannelItemType::e_ACK:
         rc = writeImmediate(isConsumed,
                             channel,
                             description,
                             d_ackBuilder,
-                            *item.the<ChannelAckItem>(),
-                            item.state());
+                            *item.the<ChannelAckItem>());
         break;
     case ChannelItemType::e_REJECT:
         rc = writeImmediate(isConsumed,
                             channel,
                             description,
                             d_rejectBuilder,
-                            *item.the<ChannelRejectItem>(),
-                            item.state());
+                            *item.the<ChannelRejectItem>());
         break;
     case ChannelItemType::e_BLOB:
     default: {
@@ -516,8 +510,7 @@ Channel::writeBufferedItem(bool*                                  isConsumed,
                             channel,
                             description,
                             builder,
-                            blobItem,
-                            item.state());
+                            blobItem);
 
         if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(
                 rc == bmqt::GenericResult::e_NOT_READY)) {
@@ -697,17 +690,17 @@ Channel::flushAll(const bsl::shared_ptr<bmqio::Channel>& channel)
 
 template <typename Builder, typename Args>
 bmqt::GenericResult::Enum
-Channel::writeImmediate(bool*                                     isConsumed,
-                        const bsl::shared_ptr<bmqio::Channel>&    channel,
-                        const bsl::string&                        description,
-                        Builder&                                  builder,
-                        const Args&                               args,
-                        const bsl::shared_ptr<bmqu::AtomicState>& state)
+Channel::writeImmediate(bool*                                  isConsumed,
+                        const bsl::shared_ptr<bmqio::Channel>& channel,
+                        const bsl::string&                     description,
+                        Builder&                               builder,
+                        const Args&                            args)
 {
     // executed by the internal thread
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_internalThreadChecker.inSameThread());
 
+    const bsl::shared_ptr<bmqu::AtomicState>& state = args.state();
     if (state) {
         if (!state->process()) {
             // That state had 'cancel' call.
