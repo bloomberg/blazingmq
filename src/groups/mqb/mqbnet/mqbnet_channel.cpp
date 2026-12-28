@@ -688,19 +688,19 @@ Channel::flushAll(const bsl::shared_ptr<bmqio::Channel>& channel)
     return bmqio::StatusCategory::e_SUCCESS;
 }
 
-template <typename Builder, typename Args>
+template <typename Builder, typename Item>
 bmqt::GenericResult::Enum
 Channel::writeImmediate(bool*                                  isConsumed,
                         const bsl::shared_ptr<bmqio::Channel>& channel,
                         const bsl::string&                     description,
                         Builder&                               builder,
-                        const Args&                            args)
+                        const Item&                            item)
 {
     // executed by the internal thread
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_internalThreadChecker.inSameThread());
 
-    const bsl::shared_ptr<bmqu::AtomicState>& state = args.state();
+    const bsl::shared_ptr<bmqu::AtomicState>& state = item.state();
     if (state) {
         if (!state->process()) {
             // That state had 'cancel' call.
@@ -713,7 +713,7 @@ Channel::writeImmediate(bool*                                  isConsumed,
 
     // This can take 2 iterations in the case when 'e_EVENT_TOO_BIG'.
     do {
-        bmqt::EventBuilderResult::Enum buildRc = pack(builder, args);
+        bmqt::EventBuilderResult::Enum buildRc = pack(builder, item);
         bool                           doFlush = false;
 
         switch (buildRc) {
