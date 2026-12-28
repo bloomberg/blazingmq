@@ -700,12 +700,8 @@ Channel::writeImmediate(bool*                                  isConsumed,
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_internalThreadChecker.inSameThread());
 
-    const bsl::shared_ptr<bmqu::AtomicState>& state = item.state();
-    if (state) {
-        if (!state->process()) {
-            // That state had 'cancel' call.
-            return bmqt::GenericResult::e_CANCELED;
-        }
+    if (item.isCanceled()) {
+        return bmqt::GenericResult::e_CANCELED;  // RETURN
     }
 
     bmqt::GenericResult::Enum rc = bmqt::GenericResult::e_SUCCESS;

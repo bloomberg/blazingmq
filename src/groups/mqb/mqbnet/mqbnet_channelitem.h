@@ -189,6 +189,10 @@ class ChannelPutItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
 
+    /// @brief Return `true` if this item was canceled.  Otherwise, mark it
+    /// as processed, so it can no longer be canceled.
+    bool isCanceled() const;
+
     /// @brief Return the header of the message.
     const bmqp::PutHeader& putHeader() const;
 
@@ -276,6 +280,9 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
+
+    /// @brief Return `false`: this item cannot be canceled.
+    bool isCanceled() const;
 
     /// @brief Return the payload of the message.
     const bsl::shared_ptr<const bdlbb::Blob>& data() const;
@@ -374,6 +381,9 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
 
+    /// @brief Return `false`: this item cannot be canceled.
+    bool isCanceled() const;
+
     /// @brief Return the id of the queue the message belongs to.
     int queueId() const;
 
@@ -448,6 +458,9 @@ class ChannelAckItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
 
+    /// @brief Return `false`: this item cannot be canceled.
+    bool isCanceled() const;
+
     /// @brief Return the id of the message being acknowledged.
     const bmqt::MessageGUID& guid() const;
 
@@ -511,6 +524,9 @@ class ChannelConfirmItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
 
+    /// @brief Return `false`: this item cannot be canceled.
+    bool isCanceled() const;
+
     /// @brief Return the id of the message being confirmed.
     const bmqt::MessageGUID& guid() const;
 
@@ -571,6 +587,9 @@ class ChannelRejectItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
 
+    /// @brief Return `false`: this item cannot be canceled.
+    bool isCanceled() const;
+
     /// @brief Return the id of the message being rejected.
     const bmqt::MessageGUID& guid() const;
 
@@ -627,6 +646,10 @@ class ChannelBlobItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
 
+    /// @brief Return `true` if this item was canceled.  Otherwise, mark it
+    /// as processed, so it can no longer be canceled.
+    bool isCanceled() const;
+
     /// @brief Return the contents of the event.
     const bsl::shared_ptr<const bdlbb::Blob>& data() const;
 };
@@ -658,6 +681,9 @@ class ChannelWakeUpItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
+
+    /// @brief Return `false`: this item cannot be canceled.
+    bool isCanceled() const;
 };
 
 // ============================================================================
@@ -715,6 +741,11 @@ inline bmqp::EventType::Enum ChannelPutItem::eventType() const
     return bmqp::EventType::e_PUT;
 }
 
+inline bool ChannelPutItem::isCanceled() const
+{
+    return state() && !state()->process();
+}
+
 inline const bmqp::PutHeader& ChannelPutItem::putHeader() const
 {
     return d_putHeader;
@@ -760,6 +791,11 @@ inline ChannelItemType::Enum ChannelExplicitPayloadPushItem::type() const
 inline bmqp::EventType::Enum ChannelExplicitPayloadPushItem::eventType() const
 {
     return bmqp::EventType::e_PUSH;
+}
+
+inline bool ChannelExplicitPayloadPushItem::isCanceled() const
+{
+    return false;
 }
 
 inline const bsl::shared_ptr<const bdlbb::Blob>&
@@ -835,6 +871,11 @@ inline bmqp::EventType::Enum ChannelImplicitPayloadPushItem::eventType() const
     return bmqp::EventType::e_PUSH;
 }
 
+inline bool ChannelImplicitPayloadPushItem::isCanceled() const
+{
+    return false;
+}
+
 inline int ChannelImplicitPayloadPushItem::queueId() const
 {
     return d_queueId;
@@ -897,6 +938,11 @@ inline bmqp::EventType::Enum ChannelAckItem::eventType() const
     return bmqp::EventType::e_ACK;
 }
 
+inline bool ChannelAckItem::isCanceled() const
+{
+    return false;
+}
+
 inline const bmqt::MessageGUID& ChannelAckItem::guid() const
 {
     return d_guid;
@@ -944,6 +990,11 @@ inline bmqp::EventType::Enum ChannelConfirmItem::eventType() const
     return bmqp::EventType::e_CONFIRM;
 }
 
+inline bool ChannelConfirmItem::isCanceled() const
+{
+    return false;
+}
+
 inline const bmqt::MessageGUID& ChannelConfirmItem::guid() const
 {
     return d_guid;
@@ -984,6 +1035,11 @@ inline ChannelItemType::Enum ChannelRejectItem::type() const
 inline bmqp::EventType::Enum ChannelRejectItem::eventType() const
 {
     return bmqp::EventType::e_REJECT;
+}
+
+inline bool ChannelRejectItem::isCanceled() const
+{
+    return false;
 }
 
 inline const bmqt::MessageGUID& ChannelRejectItem::guid() const
@@ -1027,6 +1083,11 @@ inline bmqp::EventType::Enum ChannelBlobItem::eventType() const
     return d_eventType;
 }
 
+inline bool ChannelBlobItem::isCanceled() const
+{
+    return state() && !state()->process();
+}
+
 inline const bsl::shared_ptr<const bdlbb::Blob>& ChannelBlobItem::data() const
 {
     return d_data_sp;
@@ -1050,6 +1111,11 @@ inline ChannelItemType::Enum ChannelWakeUpItem::type() const
 inline bmqp::EventType::Enum ChannelWakeUpItem::eventType() const
 {
     return bmqp::EventType::e_UNDEFINED;
+}
+
+inline bool ChannelWakeUpItem::isCanceled() const
+{
+    return false;
 }
 
 }  // close package namespace
