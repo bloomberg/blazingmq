@@ -850,7 +850,7 @@ void ClusterUtil::populateQueueUnAssignmentAdvisory(
                   << ": Populated QueueUnAssignmentAdvisory: " << *advisory;
 }
 
-bool ClusterUtil::assignQueue(ClusterState*         clusterState,
+void ClusterUtil::assignQueue(ClusterState*         clusterState,
                               ClusterData*          clusterData,
                               ClusterStateLedger*   ledger,
                               const mqbi::Cluster*  cluster,
@@ -889,8 +889,7 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
         status->code()     = mqbi::ClusterErrorCode::e_STOPPING;
         status->message()  = k_SELF_NODE_IS_STOPPING;
 
-        // Transient failure, can continue
-        return true;  // RETURN
+        return;  // RETURN
     }
 
     ClusterState::DomainStates& domainStates = clusterState->domainStates();
@@ -927,8 +926,7 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
             status->code()     = mqbi::ClusterErrorCode::e_UNKNOWN;
             status->message()  = k_DOMAIN_CREATION_FAILURE;
 
-            // Permanent failure, cannot continue
-            return false;  // RETURN
+            return;  // RETURN
         }
     }
 
@@ -944,13 +942,13 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
         if (previousState == ClusterStateQueueInfo::State::k_ASSIGNING) {
             BALL_LOG_INFO << cluster->description() << "queueAssignment of '"
                           << uri << "' is already pending.";
-            return true;  // RETURN
+            return;  // RETURN
         }
 
         if (previousState == ClusterStateQueueInfo::State::k_ASSIGNED) {
             BALL_LOG_INFO << cluster->description() << "queueAssignment of '"
                           << uri << "' is already done.";
-            return true;  // RETURN
+            return;  // RETURN
         }
     }
 
@@ -1010,8 +1008,7 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
                 status->code()     = mqbi::ClusterErrorCode::e_LIMIT;
                 status->message()  = k_MAXIMUM_NUMBER_OF_QUEUES_REACHED;
 
-                // Permanent failure, cannot continue
-                return false;  // RETURN
+                return;  // RETURN
             }
         }
 
@@ -1068,10 +1065,7 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
 
     const int rc = ledger->apply(queueAdvisory);
 
-    if (rc == 0) {
-        return true;  // RETURN
-    }
-    else {
+    if (rc != 0) {
         BALL_LOG_ERROR << clusterData->identity().description()
                        << ": Failed to apply queue assignment advisory: "
                        << queueAdvisory << ", rc: " << rc;
@@ -1079,9 +1073,6 @@ bool ClusterUtil::assignQueue(ClusterState*         clusterState,
         status->category() = bmqp_ctrlmsg::StatusCategory::E_REFUSED;
         status->code()     = mqbi::ClusterErrorCode::e_CSL_FAILURE;
         status->message()  = k_CSL_FAILURE;
-
-        // Permanent failure, cannot continue
-        return false;  // RETURN
     }
 }
 

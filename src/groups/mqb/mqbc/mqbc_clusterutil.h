@@ -216,14 +216,13 @@ struct ClusterUtil {
     /// Perform the actual assignment of the queue represented by the
     /// specified `uri` for a cluster member queue, that is assign it a
     /// queue key, a partition id, and some appIds; and applying the
-    /// corresponding queue assignment advisory to CSL.  Return `false` in the
-    /// case of permanent failure when need to reject the assignment.  Return
-    /// `true` if the assignment is successful or can be retried.
-    /// This method is called only on the leader node.
+    /// corresponding queue assignment advisory to CSL.  Load the result into
+    /// the specified `status`.  This method is called only on the leader
+    /// node.
     ///
     /// THREAD: This method is invoked in the associated cluster's
     ///         dispatcher thread.
-    static bool assignQueue(ClusterState*         clusterState,
+    static void assignQueue(ClusterState*         clusterState,
                             ClusterData*          clusterData,
                             ClusterStateLedger*   ledger,
                             const mqbi::Cluster*  cluster,
@@ -249,9 +248,11 @@ struct ClusterUtil {
     populateAppInfos(bsl::vector<bmqp_ctrlmsg::AppIdInfo>* appIdInfos,
                      const mqbconfm::QueueMode&            domainConfig);
 
-    /// Unregister the specified 'removed' and register the specified `added`
-    /// for the specified  `domainName` and the specified `uri`.  if the `uri`
-    /// is empty, update all queues in the domain.
+    /// Unregister the specified `removed` and register the specified `added`
+    /// appIds for the queue with the specified `uri` in the specified
+    /// `domainName`.  If `uri` is empty, update all queues in `domainName`.
+    /// If `domainName` has no queues, update `domainName` alone.  Return
+    /// `e_OK` on success, and a non-zero code otherwise.
     static mqbi::ClusterErrorCode::Enum
     updateAppIds(ClusterData*                    clusterData,
                  ClusterStateLedger*             ledger,
