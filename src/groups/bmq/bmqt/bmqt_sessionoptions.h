@@ -401,7 +401,8 @@ class SessionOptions {
     /// Configure the EventQueue notification watermarks thresholds with the
     /// specified `lowWatermark` and `highWatermark` value.  Refer to the
     /// component level documentation for explanation of those watermarks.
-    /// The behavior is undefined unless `lowWatermark < highWatermark`.
+    /// The behavior is undefined unless `0 <= lowWatermark` and
+    /// `lowWatermark < highWatermark`.
     SessionOptions& configureEventQueue(int lowWatermark, int highWatermark);
 
     /// Sets the user agent prefix to the specified `value`.  This string is
@@ -664,6 +665,7 @@ inline SessionOptions& SessionOptions::configureEventQueue(int lowWatermark,
                                                            int highWatermark)
 {
     // PRECONDITIONS
+    BSLS_ASSERT_OPT(0 <= lowWatermark);
     BSLS_ASSERT_OPT(lowWatermark < highWatermark);
 
     d_eventQueueLowWatermark  = lowWatermark;
