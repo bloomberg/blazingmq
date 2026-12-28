@@ -361,6 +361,10 @@ class RelayQueueEngine BSLS_KEYWORD_FINAL : public mqbi::QueueEngine {
                      const bsl::shared_ptr<const bdlbb::Blob>& appData,
                      const bmqp::Protocol::SubQueueInfosArray& subQueueIds);
 
+    /// @brief Keep the PushStream iterator valid before removing all
+    ///        elements of an App from the PushStream.
+    ///
+    /// @param upstreamSubQueueId The App about to be removed.
     void beforeOneAppRemoved(unsigned int upstreamSubQueueId);
 
   private:
