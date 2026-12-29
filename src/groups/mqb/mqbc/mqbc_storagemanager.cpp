@@ -3040,7 +3040,8 @@ void StorageManager::do_processBufferedLiveData(
                 << partitionId << "]: "
                 << "Failed to apply buffered storage event, rc: " << rc
                 << ". Closing the partition." << BMQTSK_ALARMLOG_END;
-            fs->close(d_clusterConfig.partitionConfig().flushAtShutdown());
+            fs->close(d_clusterConfig.partitionConfig().flushAtShutdown(),
+                      false);
 
             PartitionFSMEventData eventDataLocal(primary,
                                                  -1,  // placeholder requestId
