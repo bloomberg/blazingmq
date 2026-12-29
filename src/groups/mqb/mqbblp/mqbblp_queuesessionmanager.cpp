@@ -38,6 +38,7 @@
 #include <bdlf_bind.h>
 #include <bsl_ostream.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_utility.h>
 #include <bsla_annotations.h>
 #include <bsls_assert.h>
@@ -75,6 +76,27 @@ void createQueueStatsDatum(bmqst::StatContext* statContext,
 void handleHolderDummy(BSLA_MAYBE_UNUSED const bsl::shared_ptr<void>& handle)
 {
     // NOTHING
+}
+
+/// @brief Check that the AppId in the URI matches the subQueue AppId.
+///
+/// @param uri          The parsed queue URI.
+/// @param handleParams The open queue handle parameters.
+///
+/// @return `true` if both AppIds are the same, where a missing AppId counts
+///         as the default AppId, or `false` otherwise.
+bool isAppIdMatching(const bmqt::Uri&                           uri,
+                     const bmqp_ctrlmsg::QueueHandleParameters& handleParams)
+{
+    bsl::string_view uriAppId = uri.id();
+    if (uriAppId.empty()) {
+        uriAppId = bmqp::ProtocolUtil::k_DEFAULT_APP_ID;
+    }
+    bsl::string_view subIdAppId = bmqp::ProtocolUtil::k_DEFAULT_APP_ID;
+    if (!handleParams.subIdInfo().isNull()) {
+        subIdAppId = handleParams.subIdInfo().value().appId();
+    }
+    return uriAppId == subIdAppId;
 }
 
 }  // close unnamed namespace
@@ -628,6 +650,16 @@ void QueueSessionManager::processOpenQueue(
     if (handleParams.qId() >= bmqp::QueueId::k_RESERVED_QUEUE_ID) {
         errorCallback(bmqp_ctrlmsg::StatusCategory::E_INVALID_ARGUMENT,
                       "qId must not be set from the reserved queue ids range",
+                      0);
+        return;  // RETURN
+    }
+
+    // A proxy reopens a queue with the canonical URI, so only the first hop
+    // can be checked.
+    if (d_requesterContext_sp->isFirstHop() &&
+        !isAppIdMatching(uri, handleParams)) {
+        errorCallback(bmqp_ctrlmsg::StatusCategory::E_INVALID_ARGUMENT,
+                      "AppId in the URI does not match the subQueue AppId",
                       0);
         return;  // RETURN
     }
