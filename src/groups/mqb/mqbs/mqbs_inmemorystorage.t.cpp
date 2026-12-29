@@ -87,6 +87,7 @@ using namespace bsl;
 // - capacityMeter_limitMessages
 //   capacityMeter_limitBytes
 // - garbageCollect
+// - history_releasesMessageData
 // - proxyRemoveVirtualStorage_refCountOfUnpushedApp
 // - proxyConfirm_refCountOfUnpushedApp
 // - addQueueOpRecordHandle
@@ -182,7 +183,14 @@ struct Tester {
 
   public:
     // CREATORS
-    explicit Tester(int partitionId, bslma::Allocator* allocator = 0)
+
+    /// Create a tester of an `mqbs::InMemoryStorage` on the specified
+    /// `partitionId`.  Optionally specify an `allocator` used to supply
+    /// memory.  Optionally specify a `deduplicationTimeMs` to keep the
+    /// history of removed messages for; by default, no history is kept.
+    explicit Tester(int               partitionId,
+                    bslma::Allocator* allocator           = 0,
+                    int               deduplicationTimeMs = 0)
     : d_allocator_p(bslma::Default::allocator(allocator))
     , d_mockCluster(d_allocator_p)
     , d_mockDomain(&d_mockCluster, d_allocator_p)
@@ -195,7 +203,7 @@ struct Tester {
         d_mockQueue._setQueueEngine(&d_mockQueueEngine);
 
         mqbconfm::Domain domainCfg;
-        domainCfg.deduplicationTimeMs() = 0;  // No history
+        domainCfg.deduplicationTimeMs() = deduplicationTimeMs;
         domainCfg.messageTtl()          = k_INT64_MAX;
 
         d_replicatedStorage_mp.load(new (*d_allocator_p) mqbs::InMemoryStorage(
@@ -245,6 +253,35 @@ struct Tester {
     mqbs::ReplicatedStorage& storage()
     {
         return *d_replicatedStorage_mp.ptr();
+    }
+
+    bdlbb::BlobBufferFactory* bufferFactory()
+    {
+        return d_mockCluster.bufferFactory();
+    }
+
+    /// Put into the storage a message having the specified `guid`, the
+    /// specified `appData` (also used as the message options), and the
+    /// specified `arrivalTimestamp`.  Return the result of `put`.
+    mqbi::StorageResult::Enum
+    putMessage(const bmqt::MessageGUID&            guid,
+               const bsl::shared_ptr<bdlbb::Blob>& appData,
+               bsls::Types::Uint64                 arrivalTimestamp)
+    {
+        mqbi::StorageMessageAttributes attributes(
+            arrivalTimestamp,
+            1,  // refCount
+            static_cast<unsigned int>(appData->length()),
+            bmqp::MessagePropertiesInfo::makeNoSchema(),
+            bmqt::CompressionAlgorithmType::e_NONE);
+        attributes.setArrivalTimepoint(bmqu::Time::highResolutionTimer());
+
+        mqbi::DataStreamMessage* dataStreamMessage = 0;
+        return d_replicatedStorage_mp->put(&attributes,
+                                           guid,
+                                           appData,
+                                           appData,
+                                           &dataStreamMessage);
     }
 
     /// NOTE: Here the `addMessages` function adds the timestamp
@@ -1445,6 +1482,92 @@ BMQTST_TEST(garbageCollect)
     // No messages left
     BMQTST_ASSERT_EQ(storage.numMessages(mqbu::StorageKey::k_NULL_KEY), 0);
     BMQTST_ASSERT_EQ(storage.numBytes(mqbu::StorageKey::k_NULL_KEY), 0);
+}
+
+BMQTST_TEST(history_releasesMessageData)
+// ------------------------------------------------------------------------
+// HISTORY RELEASES MESSAGE DATA
+//
+// Concerns:
+//   With a non-zero deduplication time, a removed message stays in the
+//   history so that a duplicate PUT can be detected.  The history only
+//   needs the GUID: the storage must not keep the application data or the
+//   options of the message alive, or memory grows with the message rate
+//   times the deduplication time.
+//
+// Testing:
+//   Verifies that 'remove', 'releaseRef', and 'gcExpiredMessages' release
+//   the message data while keeping the GUID in the history.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("HISTORY RELEASES MESSAGE DATA");
+
+    const int k_DEDUPLICATION_TIME_MS = 60 * 60 * 1000;  // 1 hour
+    const int k_TTL                   = 20;
+
+    Tester tester(k_PARTITION_ID,
+                  bmqtst::TestHelperUtil::allocator(),
+                  k_DEDUPLICATION_TIME_MS);
+    tester.configure(k_DEFAULT_MSG,
+                     k_DEFAULT_BYTES,
+                     k_MSG_WATERMARK_RATIO,
+                     k_BYTE_WATERMARK_RATIO,
+                     k_TTL);
+
+    mqbs::ReplicatedStorage& storage = tester.storage();
+
+    enum Method { e_REMOVE, e_RELEASE_REF, e_GC_EXPIRED, e_NUM_METHODS };
+
+    for (int method = 0; method < e_NUM_METHODS; ++method) {
+        bmqt::MessageGUID guid;
+        mqbu::MessageGUIDUtil::generateGUID(&guid);
+
+        const bsl::shared_ptr<bdlbb::Blob> appData(
+            new (*bmqtst::TestHelperUtil::allocator())
+                bdlbb::Blob(tester.bufferFactory(),
+                            bmqtst::TestHelperUtil::allocator()),
+            bmqtst::TestHelperUtil::allocator());
+        bdlbb::BlobUtil::append(appData.get(),
+                                reinterpret_cast<const char*>(&method),
+                                static_cast<int>(sizeof(method)));
+
+        BMQTST_ASSERT_EQ_D(method,
+                           tester.putMessage(guid, appData, 1),
+                           mqbi::StorageResult::e_SUCCESS);
+        BMQTST_ASSERT_GT_D(method, appData.use_count(), 1);
+
+        switch (method) {
+        case e_REMOVE: {
+            BMQTST_ASSERT_EQ_D(method,
+                               storage.remove(guid),
+                               mqbi::StorageResult::e_SUCCESS);
+        } break;
+        case e_RELEASE_REF: {
+            BMQTST_ASSERT_EQ_D(method,
+                               storage.releaseRef(guid),
+                               mqbi::StorageResult::e_ZERO_REFERENCES);
+        } break;
+        case e_GC_EXPIRED: {
+            BMQTST_ASSERT_EQ_D(method,
+                               storage.gcExpiredMessages(bdlt::Datetime(),
+                                                         1 + k_TTL + 1),
+                               1);
+        } break;
+        default: {
+            BSLS_ASSERT_OPT(false && "Unexpected method");
+        } break;
+        }
+
+        BMQTST_ASSERT_D(method, !storage.hasMessage(guid));
+
+        // Only this test holds the message data now.
+        BMQTST_ASSERT_EQ_D(method, appData.use_count(), 1);
+
+        // The GUID is still in the history.
+        BMQTST_ASSERT_EQ_D(method,
+                           tester.putMessage(guid, appData, 1),
+                           mqbi::StorageResult::e_DUPLICATE);
+    }
 }
 
 BMQTST_TEST(proxyRemoveVirtualStorage_refCountOfUnpushedApp)
