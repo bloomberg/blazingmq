@@ -338,8 +338,10 @@ InMemoryStorage::releaseRef(const bmqt::MessageGUID& guid, bool asPrimary)
             // any virtual storage apart from the one associated with the
             // specified 'appKey' (because updated outstanding refCount is
             // zero).  So we just delete the guid from the underlying (this)
-            // storage.
+            // storage.  The history only needs the GUID: release the message
+            // data, which would otherwise live as long as the history.
 
+            it->second.reset();
             d_items.erase(it);
 
             d_virtualStorageCatalog.stats()
@@ -366,6 +368,8 @@ InMemoryStorage::remove(const bmqt::MessageGUID& msgGUID, int* msgSize)
 
     int msgLen = it->second.appData()->length();
 
+    // The history only needs the GUID: release the message data.
+    it->second.reset();
     d_items.erase(it);
 
     // Update resource usage
@@ -482,6 +486,9 @@ int InMemoryStorage::gcExpiredMessages(const bdlt::Datetime& currentTimeUtc,
         // Remove message from all virtual storages and the physical (this)
         // storage.
         d_virtualStorageCatalog.remove(cit->first);
+
+        // The history only needs the GUID: release the message data.
+        cit->second.reset();
         d_items.erase(cit, now);
         ++numMsgsDeleted;
     }
