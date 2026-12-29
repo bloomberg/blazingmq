@@ -26,6 +26,7 @@ This approach tests authorization scenarios without needing external plugins.
 import json
 from pathlib import Path
 
+import blazingmq.dev.it.testconstants as tc
 import pytest
 from blazingmq.dev.configurator.localsite import LocalSite
 from blazingmq.dev.it.fixtures import (
@@ -35,6 +36,7 @@ from blazingmq.dev.it.fixtures import (
     tweak,
 )
 from blazingmq.dev.it.process.admin import AdminClient
+from blazingmq.dev.it.process.client import Client
 from blazingmq.dev.it.process.rawclient import RawClient
 from blazingmq.schemas.mqbcfg import (
     AuthorizerConfig,
@@ -59,6 +61,17 @@ POLICY_DEFS = {
                     {"action": "connectClient"},
                     {"action": "queueRead", "resources": [{"id": "*"}]},
                     {"action": "queueWrite", "resources": [{"id": "*"}]},
+                ],
+            }
+        ]
+    },
+    "queue_read_only": {
+        "roles": [
+            {
+                "id": {"name": "anonymous"},
+                "permissions": [
+                    {"action": "connectClient"},
+                    {"action": "queueRead", "resources": [{"id": "*"}]},
                 ],
             }
         ]
@@ -222,3 +235,29 @@ def test_authorize_admin_command_denied(
     assert admin.send_admin("help") == NOT_AUTHORIZED_RESPONSE
 
     admin.stop()
+
+
+@start_cluster(start=False)
+def test_authorize_open_queue(
+    policies,
+    single_node: Cluster,
+) -> None:
+    """Test that a queue is opened only with the modes allowed by the
+    policy."""
+    configure_cluster_policy(single_node, policies["queue_read_only"])
+    single_node.start(wait_ready=True)
+
+    client = single_node.nodes()[0].create_client("client")
+    uri_read_write = f"bmq://{tc.DOMAIN_PRIORITY}/{tc.TEST_QUEUE}-read-write"
+
+    client.open(tc.URI_PRIORITY, flags=["read"], succeed=True)
+    assert (
+        client.open(tc.URI_PRIORITY_2, flags=["write,ack"], block=True)
+        == Client.e_REFUSED
+    )
+    assert (
+        client.open(uri_read_write, flags=["read,write"], block=True)
+        == Client.e_REFUSED
+    )
+
+    client.stop()
