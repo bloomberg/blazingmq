@@ -16,14 +16,15 @@
 #ifndef INCLUDED_MQBNET_CHANNEL
 #define INCLUDED_MQBNET_CHANNEL
 
-//@PURPOSE: Provide a mechanism to handle bmqio::Channel watermarks.  This is
-// different from ChannelPool buffer for the following reasons:
+//@PURPOSE: Provide a buffered, cancellable writer in front of a
+// 'bmqio::Channel', paused by its watermarks.  This is different from
+// ChannelPool buffer for the following reasons:
 //  - cancel write if it has not been processed (for example, to expire PUTs)
 //  - a room for overload condition handling when different types need
 //    different treatment (NACKing excessive PUTs).
 //
 //@CLASSES:
-//  mqbnet::Channel    : Mechanism to interact with bmqio::Channel.
+//  mqbnet::Channel    : Buffered event writer to a 'bmqio::Channel'.
 //
 //@DESCRIPTION: Methods to build and write PUT, PUSH, ACK, CONFIRM, and control
 // messages.  'mqbnet::Channel' buffers data in high watermark and resumes
@@ -33,13 +34,13 @@
 // To meet the requirement to cancel write request, 'mqbnet::Channel' does not
 // build events in high watermark.  Instead, it buffers the request data
 // internally.  Event builder is called immediately before writing in low
-// watermark.  'mqbnet::Channel' aggregates 4 builders - for each type of data.
+// watermark.  'mqbnet::Channel' aggregates 5 builders - for each type of data.
 // Each builder grows in size as it accumulates data and once it reaches the
 // size limit, the content gets written to the channel (flushed) and the
 // builder resets.  Builders get forcibly flushed by the 'flush' call.
 // Therefore, data can be in one of the following:
 //  1. Channel internal buffer waiting for LWM.
-//  2. Inside one of 4 builders waiting to reach the size limit or LWM.
+//  2. Inside one of 5 builders waiting to reach the size limit or LWM.
 //  3. Inside BTE channel internal buffer.
 // The 'control' type of messages requires that everything accumulated before
 // must be successfully flushed prior to writing the message.  There is no
@@ -48,21 +49,24 @@
 // buffers everything it needs to write into single consumer queue.  The thread
 // reads the channel state which can be
 //  - e_RESET,   indicating a need to reset because of a connection change;
-//  - e_READY,   low-watermark
+//  - e_CLOSE,   the channel is closing, awaiting 'resetChannel';
+//  - e_READY,   writing;
+//  - e_LWM,     low-watermark reported, pending transition to 'e_READY';
 //  - e_HWM,     high-watermark
-// If the state is 'e_RESET', the thread clear the queue and transitions to
-// 'e_INITIAL' . If the channel is set and the state is e_INITIAL, it
-// transitions to 'e_READY'.  It the state is not e_READY, the thread waits on
+// If the state is 'e_RESET', the thread clears the queue and, if the channel
+// is set, transitions to 'e_READY'.  If the state is 'e_LWM', the thread
+// transitions to 'e_READY'.  If the state is not e_READY, the thread waits on
 //  condition variable until the state is e_READY.  If the state is 'e_READY',
-// the thread pop an Item from the queue and attempts to write.
-// Three methods can change the state:
+// the thread pops an Item from the queue and attempts to write.  If writing
+// the Item hits a limit, the thread sets 'e_HWM'; if it fails otherwise, or
+// draining is done, 'e_CLOSE'.  Three methods can change the state:
 //  - 'resetChannel'    sets the state to 'e_RESET';
 //  - 'setChannel'      sets the state to 'e_RESET' and waits for the internal
 //                      thread to transition to 'e_READY'.  This is done to
 //                      make sure, any write succeeds after 'setChannel'
 //                      returns. The transition 'e_RESET' -> 'e_READY' is
 //                      signaled by conditional variable.
-//  - 'onWatermark'     sets the state to 'e_READY' on LWM and 'e_HWM' on HWM,
+//  - 'onWatermark'     sets the state to 'e_LWM' on LWM and 'e_HWM' on HWM,
 //                      if reported by the current channel while it is
 //                      available to enqueue.
 
@@ -114,7 +118,8 @@ namespace mqbnet {
 // class Channel
 // =============
 
-/// Mechanism to handle high watermark events by buffering blobs.
+/// Buffered writer of events to the current `bmqio::Channel`.  Pending
+/// items are kept unbuilt and written only between high and low watermark.
 /// This is different from ChannelPool buffer for the following reasons:
 ///  - timeout can be associated with each item (to expire PUTs)
 ///  - applying application logic to pending items as in the overload
