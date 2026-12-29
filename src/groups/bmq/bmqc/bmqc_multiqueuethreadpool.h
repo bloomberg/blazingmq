@@ -151,6 +151,7 @@
 //..
 
 #include <bmqc_monitoredqueue_bdlccsingleconsumerqueue.h>
+#include <bmqu_atomicgate.h>
 #include <bmqu_printutil.h>
 
 // BDE
@@ -431,6 +432,10 @@ class MultiQueueThreadPool BSLS_KEYWORD_FINAL {
 
     bool d_started;
 
+    /// Guards `enqueueEvent` and `enqueueEventOnAllQueues`: open only while
+    /// this MQTP is started.
+    bmqu::GateKeeper d_enqueueGate;
+
     bdlmt::EventScheduler::RecurringEventHandle d_alarmMonitorEventHandle;
     bdlmt::EventScheduler::RecurringEventHandle d_warningMonitorEventHandle;
 
@@ -478,21 +483,26 @@ class MultiQueueThreadPool BSLS_KEYWORD_FINAL {
     /// `-2` if this MQTP is already started.
     int start();
 
-    /// Stop enqueuing of new events, wait for all events to be processed,
-    /// and destroy all queues.  Fire assert if this MQTP has not been
-    /// started.
+    /// @brief Stop processing events and destroy all queues.
+    ///
+    /// Events enqueued before this call are processed.  Any thread,
+    /// including event callbacks, may call `enqueueEvent` and
+    /// `enqueueEventOnAllQueues` while this method runs; such events may be
+    /// dropped.  Fire assert if this MQTP has not been started.
     void stop();
 
     /// @brief Enqueue an event to the specified queue.
     /// @param event Event to enqueue.
     /// @param queueId Queue id of the destination queue for the event.
-    /// @return 0 on success, non-zero on failure.
+    /// @return 0 on success, non-zero on failure.  The event is dropped and
+    ///         non-zero is returned if this MQTP is not started.
     /// NOTE: if the requested queue is full, this will block.
     int enqueueEvent(bslmf::MovableRef<EventSp> event, int queueId);
 
     /// @brief Enqueue an event to all queues.
     /// @param event Event to enqueue.
-    /// @return 0 on success, non-zero on failure.
+    /// @return 0 on success, non-zero on failure.  The event is dropped and
+    ///         non-zero is returned if this MQTP is not started.
     /// NOTE: if the requested queue is full, this will block.
     int enqueueEventOnAllQueues(bslmf::MovableRef<EventSp> event);
 
@@ -756,6 +766,7 @@ inline MultiQueueThreadPool<TYPE>::MultiQueueThreadPool(
 , d_queueEmptyEvent_sp(0, basicAllocator)
 , d_queues(basicAllocator)
 , d_started(false)
+, d_enqueueGate()
 , d_alarmMonitorEventHandle()
 , d_warningMonitorEventHandle()
 , d_allocator_p(bslma::Default::allocator(basicAllocator))
@@ -847,6 +858,7 @@ inline int MultiQueueThreadPool<TYPE>::start()
     }
 
     d_started = true;
+    d_enqueueGate.open();
 
     return rc_SUCCESS;
 }
@@ -857,6 +869,7 @@ inline void MultiQueueThreadPool<TYPE>::stop()
     BSLS_ASSERT_SAFE(isStarted() && "MQTP has not been started");
 
     d_started = false;
+    d_enqueueGate.close();
 
     if (d_config.d_eventScheduler_p) {
         d_config.d_eventScheduler_p->cancelEventAndWait(
@@ -901,6 +914,10 @@ inline void MultiQueueThreadPool<TYPE>::stop()
                            << "), rc:  " << rc;
             BSLS_ASSERT_OPT(false && "#EXIT Failed to stop MQTP, exiting...");
         }
+    }
+
+    for (size_t i = 0; i < d_queues.size(); ++i) {
+        QueueInfo& info = *d_queues[i];
 
         EventSp event;
         while (!info.d_queue_p->tryPopFront(&event)) {
@@ -920,8 +937,17 @@ MultiQueueThreadPool<TYPE>::enqueueEvent(bslmf::MovableRef<EventSp> event,
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(bslmf::MovableRefUtil::access(event));
+
+    bmqu::GateKeeper::Status status(d_enqueueGate);
+    if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(!status.isOpen())) {
+        BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
+        BALL_LOG_ERROR << "MQTP '" << d_config.d_name
+                       << "' is not started, dropping event for queue "
+                       << queueId;
+        return -1;  // RETURN
+    }
+
     BSLS_ASSERT(0 <= queueId && queueId < numQueues());
-    BSLS_ASSERT_SAFE(isStarted() && "MQTP has not been started");
 
     // [try to] Push back item
     return d_queues[queueId]->d_queue_p->pushBack(
@@ -934,7 +960,14 @@ inline int MultiQueueThreadPool<TYPE>::enqueueEventOnAllQueues(
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(bslmf::MovableRefUtil::access(event));
-    BSLS_ASSERT_SAFE(isStarted() && "MQTP has not been started");
+
+    bmqu::GateKeeper::Status status(d_enqueueGate);
+    if (BSLS_PERFORMANCEHINT_PREDICT_UNLIKELY(!status.isOpen())) {
+        BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
+        BALL_LOG_ERROR << "MQTP '" << d_config.d_name
+                       << "' is not started, dropping event for all queues";
+        return -1;  // RETURN
+    }
 
     EventSp eventObj(bslmf::MovableRefUtil::move(event));
 
