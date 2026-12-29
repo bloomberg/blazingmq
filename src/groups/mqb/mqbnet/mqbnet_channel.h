@@ -34,13 +34,13 @@
 // To meet the requirement to cancel write request, 'mqbnet::Channel' does not
 // build events in high watermark.  Instead, it buffers the request data
 // internally.  Event builder is called immediately before writing in low
-// watermark.  'mqbnet::Channel' aggregates 5 builders - for each type of data.
+// watermark.  'mqbnet::Channel' aggregates a builder for each type of data.
 // Each builder grows in size as it accumulates data and once it reaches the
 // size limit, the content gets written to the channel (flushed) and the
 // builder resets.  Builders get forcibly flushed by the 'flush' call.
 // Therefore, data can be in one of the following:
 //  1. Channel internal buffer waiting for LWM.
-//  2. Inside one of 5 builders waiting to reach the size limit or LWM.
+//  2. Inside one of the builders waiting to reach the size limit or LWM.
 //  3. Inside BTE channel internal buffer.
 // The 'control' type of messages requires that everything accumulated before
 // must be successfully flushed prior to writing the message.  There is no
@@ -57,8 +57,8 @@
 // is set, transitions to 'e_READY'.  If the state is 'e_LWM', the thread
 // transitions to 'e_READY'.  If the state is not e_READY, the thread waits on
 //  condition variable until the state is e_READY.  If the state is 'e_READY',
-// the thread pops an Item from the queue and attempts to write.  If writing
-// the Item hits a limit, the thread sets 'e_HWM'; if it fails otherwise, or
+// the thread pops an item from the queue and attempts to write.  If writing
+// the item hits a limit, the thread sets 'e_HWM'; if it fails otherwise, or
 // draining is done, 'e_CLOSE'.  Three methods can change the state:
 //  - 'resetChannel'    sets the state to 'e_RESET';
 //  - 'setChannel'      sets the state to 'e_RESET' and waits for the internal
