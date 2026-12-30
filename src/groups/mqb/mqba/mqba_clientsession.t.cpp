@@ -41,6 +41,7 @@
 #include <bmqp_event.h>
 #include <bmqp_messageguidgenerator.h>
 #include <bmqp_protocol.h>
+#include <bmqp_protocolutil.h>
 #include <bmqp_pushmessageiterator.h>
 #include <bmqp_puteventbuilder.h>
 #include <bmqp_putmessageiterator.h>
@@ -62,10 +63,12 @@
 #include <bdlf_bind.h>
 #include <bsl_memory.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
 #include <bsl_vector.h>
 #include <bsla_annotations.h>
 #include <bslma_managedptr.h>
 #include <bslmt_timedsemaphore.h>
+#include <bsls_assert.h>
 
 // TEST DRIVER
 #include <bmqtst_scopedlogobserver.h>
@@ -769,19 +772,29 @@ class TestBench {
     /// this testbench's `ClientSession`.
     void openQueue(const bsl::string& uri, int queueId)
     {
+        bmqp_ctrlmsg::QueueHandleParameters handleParameters(d_allocator_p);
+        handleParameters.uri()        = uri;
+        handleParameters.readCount()  = 1;
+        handleParameters.writeCount() = 1;
+        handleParameters.flags()      = bmqt::QueueFlags::e_WRITE |
+                                   bmqt::QueueFlags::e_READ;
+        handleParameters.qId() = queueId;
+
+        openQueue(handleParameters);
+    }
+
+    /// @brief Send an `OpenQueue` event to this testbench's `ClientSession`.
+    ///
+    /// @param handleParameters Parameters of the queue to open.
+    void openQueue(const bmqp_ctrlmsg::QueueHandleParameters& handleParameters)
+    {
         bmqp::SchemaEventBuilder     obj(d_blobPool.blobSpPool(),
                                      bmqp::EncodingType::e_BER,
                                      d_allocator_p);
         bmqp_ctrlmsg::ControlMessage controlMessage(d_allocator_p);
-        bmqp_ctrlmsg::OpenQueue&     openQueue =
-            controlMessage.choice().makeOpenQueue();
-        openQueue.handleParameters().uri()        = uri;
-        openQueue.handleParameters().readCount()  = 1;
-        openQueue.handleParameters().writeCount() = 1;
-        openQueue.handleParameters().flags()      = bmqt::QueueFlags::e_WRITE |
-                                               bmqt::QueueFlags::e_READ;
-        openQueue.handleParameters().qId() = queueId;
-        controlMessage.rId().makeValue(queueId);
+        controlMessage.choice().makeOpenQueue().handleParameters() =
+            handleParameters;
+        controlMessage.rId().makeValue(handleParameters.qId());
 
         // Encode the message
         int rc = obj.setMessage(controlMessage, bmqp::EventType::e_CONTROL);
@@ -2429,6 +2442,123 @@ static void test13_queueUriLogInjection()
         ball::Severity::e_OFF);
 }
 
+static void test14_openQueueAppIdMismatch()
+// ------------------------------------------------------------------------
+// TESTS OPEN QUEUE WITH A MISMATCHED APPID
+//
+// Concerns:
+//   - The AppId is sent twice in an openQueue request: in the URI and in
+//     the subQueue info.  The broker must reject a client request if they
+//     differ.
+//   - A proxy reopens a queue with the canonical URI and the AppId only in
+//     the subQueue info.  The broker must accept such a request.
+//
+// Plan:
+//   Send reader openQueue requests where the two AppIds differ, from a
+//   client and from a proxy.  Verify the client requests get an
+//   E_INVALID_ARGUMENT Status, and the proxy request gets an
+//   OpenQueueResponse.
+//
+// Testing:
+//   That an openQueue request with mismatched AppIds is rejected only on
+//   the first hop.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName(
+        "TESTS OPEN QUEUE WITH A MISMATCHED APPID");
+
+    const bool k_REJECTED = true;
+    const bool k_ACCEPTED = false;
+
+    struct Local {
+        /// @brief Verify the response to opening a reader queue.
+        ///
+        /// @param line       Line of the caller, reported on failure.
+        /// @param clientType Type of the client opening the queue.
+        /// @param uri        Queue URI to open.
+        /// @param subIdAppId AppId in the subQueue info; empty for no
+        ///                   subQueue info.
+        /// @param isRejected Whether the request is expected to be rejected
+        ///                   with `E_INVALID_ARGUMENT`.
+        static void verifyOpenQueue(int              line,
+                                    ClientType       clientType,
+                                    bsl::string_view uri,
+                                    bsl::string_view subIdAppId,
+                                    bool             isRejected)
+        {
+            TestBench tb(client(clientType),
+                         false,  // atMostOnce
+                         bmqtst::TestHelperUtil::allocator());
+
+            bmqp_ctrlmsg::QueueHandleParameters handleParameters(
+                bmqtst::TestHelperUtil::allocator());
+            handleParameters.uri().assign(uri.data(), uri.length());
+            handleParameters.readCount() = 1;
+            handleParameters.flags()     = bmqt::QueueFlags::e_READ;
+            handleParameters.qId()       = 1;
+            if (!subIdAppId.empty()) {
+                bmqp_ctrlmsg::SubQueueIdInfo& subIdInfo =
+                    handleParameters.subIdInfo().makeValue();
+                subIdInfo.appId().assign(subIdAppId.data(),
+                                         subIdAppId.length());
+                subIdInfo.subId() = 1;
+            }
+
+            tb.openQueue(handleParameters);
+            tb.d_cs.flush();
+
+            bmqio::TestChannel::WriteCall writeCall;
+            BMQTST_ASSERT_D(line,
+                            tb.d_channel_sp->getWriteCall(&writeCall, 0));
+
+            bmqp::Event event(&writeCall.d_blob,
+                              bmqtst::TestHelperUtil::allocator());
+            BMQTST_ASSERT_D(line, event.isControlEvent());
+
+            bmqp_ctrlmsg::ControlMessage response(
+                bmqtst::TestHelperUtil::allocator());
+            BMQTST_ASSERT_EQ_D(line, 0, event.loadControlEvent(&response));
+            if (isRejected) {
+                BSLS_ASSERT_OPT(response.choice().isStatusValue());
+                BMQTST_ASSERT_EQ_D(
+                    line,
+                    response.choice().status().category(),
+                    bmqp_ctrlmsg::StatusCategory::E_INVALID_ARGUMENT);
+            }
+            else {
+                BMQTST_ASSERT_D(line,
+                                response.choice().isOpenQueueResponseValue());
+            }
+        }
+    };
+
+    Local::verifyOpenQueue(L_,
+                           e_FirstHop,
+                           "bmq://my.domain/queue?id=foo",
+                           "",
+                           k_REJECTED);
+    Local::verifyOpenQueue(L_,
+                           e_FirstHop,
+                           "bmq://my.domain/queue",
+                           "foo",
+                           k_REJECTED);
+    Local::verifyOpenQueue(L_,
+                           e_FirstHop,
+                           "bmq://my.domain/queue?id=foo",
+                           "bar",
+                           k_REJECTED);
+    Local::verifyOpenQueue(L_,
+                           e_FirstHop,
+                           "bmq://my.domain/queue?id=foo",
+                           bmqp::ProtocolUtil::k_DEFAULT_APP_ID,
+                           k_REJECTED);
+    Local::verifyOpenQueue(L_,
+                           e_MiddleHop,
+                           "bmq://my.domain/queue",
+                           "foo",
+                           k_ACCEPTED);
+}
+
 static void testN1_ackConfiguration()
 // ------------------------------------------------------------------------
 // TESTS ACK CONFIGURATION FOR CLIENT SESSION
@@ -2679,6 +2809,7 @@ int main(int argc, char* argv[])
 
         switch (_testCase) {
         case 0:
+        case 14: test14_openQueueAppIdMismatch(); break;
         case 13: test13_queueUriLogInjection(); break;
         case 12: test12_openQueueDuplicateQueueId(); break;
         case 11: test11_initiateShutdown(); break;
