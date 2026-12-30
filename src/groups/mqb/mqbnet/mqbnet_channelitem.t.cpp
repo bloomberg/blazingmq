@@ -275,9 +275,8 @@ static void test2_state()
 // STATE
 //
 // Concerns:
-//   An item is canceled only if its state was canceled.  Checking an item
-//   that is not canceled marks it as processed, so it cannot be canceled
-//   later.
+//   An item can be claimed for writing unless its state was canceled.
+//   Once claimed, the item can no longer be canceled.
 // ------------------------------------------------------------------------
 {
     bmqtst::TestHelper::printTestName("STATE");
@@ -293,12 +292,11 @@ static void test2_state()
     {
         PVV("No state");
 
-        const mqbnet::ChannelPutItem item(
-            bmqp::PutHeader(),
-            data_sp,
-            bsl::shared_ptr<bmqu::AtomicState>());
+        mqbnet::ChannelPutItem item(bmqp::PutHeader(),
+                                    data_sp,
+                                    bsl::shared_ptr<bmqu::AtomicState>());
 
-        BMQTST_ASSERT(!item.isCanceled());
+        BMQTST_ASSERT(item.claimForWrite());
     }
 
     {
@@ -307,12 +305,10 @@ static void test2_state()
         bsl::shared_ptr<bmqu::AtomicState> state_sp;
         state_sp.createInplace(alloc);
 
-        const mqbnet::ChannelPutItem item(bmqp::PutHeader(),
-                                          data_sp,
-                                          state_sp);
+        mqbnet::ChannelPutItem item(bmqp::PutHeader(), data_sp, state_sp);
 
         BMQTST_ASSERT(state_sp->cancel());
-        BMQTST_ASSERT(item.isCanceled());
+        BMQTST_ASSERT(!item.claimForWrite());
     }
 
     {
@@ -321,11 +317,9 @@ static void test2_state()
         bsl::shared_ptr<bmqu::AtomicState> state_sp;
         state_sp.createInplace(alloc);
 
-        const mqbnet::ChannelPutItem item(bmqp::PutHeader(),
-                                          data_sp,
-                                          state_sp);
+        mqbnet::ChannelPutItem item(bmqp::PutHeader(), data_sp, state_sp);
 
-        BMQTST_ASSERT(!item.isCanceled());
+        BMQTST_ASSERT(item.claimForWrite());
         BMQTST_ASSERT(!state_sp->cancel());
     }
 }

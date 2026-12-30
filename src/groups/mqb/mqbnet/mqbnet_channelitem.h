@@ -115,6 +115,16 @@ class ChannelItem {
     /// @brief Destructor.
     virtual ~ChannelItem();
 
+    // MANIPULATORS
+
+    /// @brief Return this item as the specified `ITEM_TYPE`.
+    ///
+    /// The behavior is undefined unless this item is of `ITEM_TYPE`.
+    ///
+    /// @return A pointer to this item.
+    template <class ITEM_TYPE>
+    ITEM_TYPE* the();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -171,6 +181,13 @@ class ChannelPutItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Destructor.
     ~ChannelPutItem() BSLS_KEYWORD_OVERRIDE;
 
+    // MANIPULATORS
+
+    /// @brief Claim this item for writing, so it can no longer be canceled.
+    ///
+    /// @return `true` on success, or `false` if this item was canceled.
+    bool claimForWrite();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -178,10 +195,6 @@ class ChannelPutItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
-
-    /// @brief Return `true` if this item was canceled.  Otherwise, mark it
-    /// as processed, so it can no longer be canceled.
-    bool isCanceled() const;
 
     /// @brief Return the header of the message.
     const bmqp::PutHeader& putHeader() const;
@@ -260,6 +273,11 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Destructor.
     ~ChannelExplicitPayloadPushItem() BSLS_KEYWORD_OVERRIDE;
 
+    // MANIPULATORS
+
+    /// @brief Return `true`: this item cannot be canceled.
+    bool claimForWrite();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -267,9 +285,6 @@ class ChannelExplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
-
-    /// @brief Return `false`: this item cannot be canceled.
-    bool isCanceled() const;
 
     /// @brief Return the payload of the message.
     const bsl::shared_ptr<const bdlbb::Blob>& data() const;
@@ -357,6 +372,11 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Destructor.
     ~ChannelImplicitPayloadPushItem() BSLS_KEYWORD_OVERRIDE;
 
+    // MANIPULATORS
+
+    /// @brief Return `true`: this item cannot be canceled.
+    bool claimForWrite();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -364,9 +384,6 @@ class ChannelImplicitPayloadPushItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
-
-    /// @brief Return `false`: this item cannot be canceled.
-    bool isCanceled() const;
 
     /// @brief Return the id of the queue the message belongs to.
     int queueId() const;
@@ -432,6 +449,11 @@ class ChannelAckItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Destructor.
     ~ChannelAckItem() BSLS_KEYWORD_OVERRIDE;
 
+    // MANIPULATORS
+
+    /// @brief Return `true`: this item cannot be canceled.
+    bool claimForWrite();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -439,9 +461,6 @@ class ChannelAckItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
-
-    /// @brief Return `false`: this item cannot be canceled.
-    bool isCanceled() const;
 
     /// @brief Return the id of the message being acknowledged.
     const bmqt::MessageGUID& guid() const;
@@ -495,6 +514,11 @@ class ChannelConfirmItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Destructor.
     ~ChannelConfirmItem() BSLS_KEYWORD_OVERRIDE;
 
+    // MANIPULATORS
+
+    /// @brief Return `true`: this item cannot be canceled.
+    bool claimForWrite();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -502,9 +526,6 @@ class ChannelConfirmItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
-
-    /// @brief Return `false`: this item cannot be canceled.
-    bool isCanceled() const;
 
     /// @brief Return the id of the message being confirmed.
     const bmqt::MessageGUID& guid() const;
@@ -555,6 +576,11 @@ class ChannelRejectItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Destructor.
     ~ChannelRejectItem() BSLS_KEYWORD_OVERRIDE;
 
+    // MANIPULATORS
+
+    /// @brief Return `true`: this item cannot be canceled.
+    bool claimForWrite();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -562,9 +588,6 @@ class ChannelRejectItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
-
-    /// @brief Return `false`: this item cannot be canceled.
-    bool isCanceled() const;
 
     /// @brief Return the id of the message being rejected.
     const bmqt::MessageGUID& guid() const;
@@ -617,6 +640,13 @@ class ChannelBlobItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Destructor.
     ~ChannelBlobItem() BSLS_KEYWORD_OVERRIDE;
 
+    // MANIPULATORS
+
+    /// @brief Claim this item for writing, so it can no longer be canceled.
+    ///
+    /// @return `true` on success, or `false` if this item was canceled.
+    bool claimForWrite();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -624,10 +654,6 @@ class ChannelBlobItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
-
-    /// @brief Return `true` if this item was canceled.  Otherwise, mark it
-    /// as processed, so it can no longer be canceled.
-    bool isCanceled() const;
 
     /// @brief Return the contents of the event.
     const bsl::shared_ptr<const bdlbb::Blob>& data() const;
@@ -653,6 +679,11 @@ class ChannelWakeUpItem BSLS_KEYWORD_FINAL : public ChannelItem {
     /// @brief Destructor.
     ~ChannelWakeUpItem() BSLS_KEYWORD_OVERRIDE;
 
+    // MANIPULATORS
+
+    /// @brief Return `true`: this item cannot be canceled.
+    bool claimForWrite();
+
     // ACCESSORS
 
     /// @brief Return the concrete type of this item.
@@ -660,9 +691,6 @@ class ChannelWakeUpItem BSLS_KEYWORD_FINAL : public ChannelItem {
 
     /// @brief Return the type of the event the data of this item belongs to.
     bmqp::EventType::Enum eventType() const BSLS_KEYWORD_OVERRIDE;
-
-    /// @brief Return `false`: this item cannot be canceled.
-    bool isCanceled() const;
 };
 
 // ============================================================================
@@ -676,6 +704,15 @@ class ChannelWakeUpItem BSLS_KEYWORD_FINAL : public ChannelItem {
 inline ChannelItem::ChannelItem()
 {
     // NOTHING
+}
+
+template <class ITEM_TYPE>
+inline ITEM_TYPE* ChannelItem::the()
+{
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(ITEM_TYPE::k_TYPE == type());
+
+    return static_cast<ITEM_TYPE*>(this);
 }
 
 template <class ITEM_TYPE>
@@ -713,9 +750,9 @@ inline bmqp::EventType::Enum ChannelPutItem::eventType() const
     return bmqp::EventType::e_PUT;
 }
 
-inline bool ChannelPutItem::isCanceled() const
+inline bool ChannelPutItem::claimForWrite()
 {
-    return d_state_sp && !d_state_sp->process();
+    return !d_state_sp || d_state_sp->process();
 }
 
 inline const bmqp::PutHeader& ChannelPutItem::putHeader() const
@@ -763,9 +800,9 @@ inline bmqp::EventType::Enum ChannelExplicitPayloadPushItem::eventType() const
     return bmqp::EventType::e_PUSH;
 }
 
-inline bool ChannelExplicitPayloadPushItem::isCanceled() const
+inline bool ChannelExplicitPayloadPushItem::claimForWrite()
 {
-    return false;
+    return true;
 }
 
 inline const bsl::shared_ptr<const bdlbb::Blob>&
@@ -839,9 +876,9 @@ inline bmqp::EventType::Enum ChannelImplicitPayloadPushItem::eventType() const
     return bmqp::EventType::e_PUSH;
 }
 
-inline bool ChannelImplicitPayloadPushItem::isCanceled() const
+inline bool ChannelImplicitPayloadPushItem::claimForWrite()
 {
-    return false;
+    return true;
 }
 
 inline int ChannelImplicitPayloadPushItem::queueId() const
@@ -903,9 +940,9 @@ inline bmqp::EventType::Enum ChannelAckItem::eventType() const
     return bmqp::EventType::e_ACK;
 }
 
-inline bool ChannelAckItem::isCanceled() const
+inline bool ChannelAckItem::claimForWrite()
 {
-    return false;
+    return true;
 }
 
 inline const bmqt::MessageGUID& ChannelAckItem::guid() const
@@ -952,9 +989,9 @@ inline bmqp::EventType::Enum ChannelConfirmItem::eventType() const
     return bmqp::EventType::e_CONFIRM;
 }
 
-inline bool ChannelConfirmItem::isCanceled() const
+inline bool ChannelConfirmItem::claimForWrite()
 {
-    return false;
+    return true;
 }
 
 inline const bmqt::MessageGUID& ChannelConfirmItem::guid() const
@@ -996,9 +1033,9 @@ inline bmqp::EventType::Enum ChannelRejectItem::eventType() const
     return bmqp::EventType::e_REJECT;
 }
 
-inline bool ChannelRejectItem::isCanceled() const
+inline bool ChannelRejectItem::claimForWrite()
 {
-    return false;
+    return true;
 }
 
 inline const bmqt::MessageGUID& ChannelRejectItem::guid() const
@@ -1042,9 +1079,9 @@ inline bmqp::EventType::Enum ChannelBlobItem::eventType() const
     return d_eventType;
 }
 
-inline bool ChannelBlobItem::isCanceled() const
+inline bool ChannelBlobItem::claimForWrite()
 {
-    return d_state_sp && !d_state_sp->process();
+    return !d_state_sp || d_state_sp->process();
 }
 
 inline const bsl::shared_ptr<const bdlbb::Blob>& ChannelBlobItem::data() const
@@ -1071,9 +1108,9 @@ inline bmqp::EventType::Enum ChannelWakeUpItem::eventType() const
     return bmqp::EventType::e_UNDEFINED;
 }
 
-inline bool ChannelWakeUpItem::isCanceled() const
+inline bool ChannelWakeUpItem::claimForWrite()
 {
-    return false;
+    return true;
 }
 
 }  // close package namespace
