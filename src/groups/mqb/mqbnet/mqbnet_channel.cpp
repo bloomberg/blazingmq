@@ -852,7 +852,7 @@ void Channel::threadFn()
                 channel     = d_channel_wp.lock();
                 description = d_description;
 
-                if (channel) {
+                if (channel && !d_isStopping) {
                     // This is the only place for the transition
                     //  e_RESET -> e_READY
                     setState(e_READY);
@@ -975,6 +975,11 @@ void Channel::threadFn()
             // else keep the item
         }
     }
+
+    if (channel) {
+        channel->close();
+    }
+
     {
         bslmt::LockGuard<bslmt::Mutex> guard(&d_mutex);  // LOCK
         reset();
