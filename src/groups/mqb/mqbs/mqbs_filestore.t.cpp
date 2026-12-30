@@ -70,10 +70,12 @@
 #include <bsl_memory.h>
 #include <bsl_string_view.h>
 #include <bsl_vector.h>
+#include <bsla_annotations.h>
 #include <bslma_default.h>
 #include <bslma_managedptr.h>
 #include <bslma_usesbslmaallocator.h>
 #include <bslmf_nestedtraitdeclaration.h>
+#include <bsls_keyword.h>
 #include <bsls_platform.h>
 #include <bsls_systemclocktype.h>
 #include <bsls_types.h>
@@ -155,6 +157,41 @@ class StoragePoster {
         bsl::shared_ptr<bdlbb::Blob> options_sp;
 
         return d_storage_sp->put(&attributes, guid, appData_sp, options_sp);
+    }
+};
+
+/// Mock queue recording the notifications about Receipt and removal.
+class ReceiptQueue : public mqbmock::Queue {
+  public:
+    // PUBLIC DATA
+
+    /// Queue handles passed to `onReceipt`.
+    bsl::vector<mqbi::QueueHandle*> d_receipts;
+
+    /// Queue handles passed to `onRemoval`.
+    bsl::vector<mqbi::QueueHandle*> d_removals;
+
+    // CREATORS
+    ReceiptQueue(mqbi::Domain* domain, bslma::Allocator* allocator)
+    : mqbmock::Queue(domain, allocator)
+    , d_receipts(allocator)
+    , d_removals(allocator)
+    {
+    }
+
+    // MANIPULATORS
+    void onReceipt(BSLA_MAYBE_UNUSED const bmqt::MessageGUID& msgGUID,
+                   mqbi::QueueHandle* qH) BSLS_KEYWORD_OVERRIDE
+    {
+        d_receipts.push_back(qH);
+    }
+
+    void onRemoval(BSLA_MAYBE_UNUSED const bmqt::MessageGUID& msgGUID,
+                   mqbi::QueueHandle*                         qH,
+                   BSLA_MAYBE_UNUSED bmqt::AckResult::Enum result)
+        BSLS_KEYWORD_OVERRIDE
+    {
+        d_removals.push_back(qH);
     }
 };
 
@@ -1867,6 +1904,134 @@ static void test8_conformExtraQueueCausesRollover()
     BMQTST_ASSERT_EQ(0, rc);
 }
 
+static void test9_redirectPendingReceipt()
+// ------------------------------------------------------------------------
+// REDIRECT PENDING RECEIPT
+//
+// Concerns:
+//   1. The Receipt for a redirected message notifies the latest queue handle
+//      only.
+//   2. A null queue handle does not replace the current one.
+//   3. The removal of a redirected message notifies the latest queue handle
+//      only.
+//   4. A message with the Receipt cannot be redirected.
+//
+// Testing:
+//   redirectPendingReceipt, processReceiptEvent, removeRecordRaw
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelperUtil::ignoreCheckDefAlloc() = true;
+
+    Tester             tester("./test-cluster123-9");
+    mqbs::FileStore&   fs             = tester.fileStore();
+    const unsigned int primaryLeaseId = 1;
+
+    // Disable in-place callback execution in mock dispatcher to prevent
+    // thread races between the main thread and the scheduler thread.
+    tester.dispatcher().setEnqueueOnly(true);
+
+    BMQTST_ASSERT_EQ(0, fs.open(0, primaryLeaseId));
+    BSLS_ASSERT_OPT(fs.isOpen());
+
+    fs.setActivePrimary(tester.node(), primaryLeaseId);
+
+    // Need the Receipt from one replica
+    fs.setReplicationFactor(2);
+
+    bmqt::Uri        queueUri("bmq://si.amw.bmq.stats/testQueue",
+                       bmqtst::TestHelperUtil::allocator());
+    mqbu::StorageKey queueKey(mqbu::StorageKey::BinaryRepresentation(),
+                              "ABCDE");
+
+    mqbmock::Cluster mockCluster(bmqtst::TestHelperUtil::allocator());
+    mqbmock::Domain  mockDomain(&mockCluster,
+                               bmqtst::TestHelperUtil::allocator());
+    mqbconfm::Domain domainCfg(bmqtst::TestHelperUtil::allocator());
+    domainCfg.storage().config().makeFileBacked();
+    domainCfg.consistency().makeStrong();
+    bmqu::MemOutStream errDesc(bmqtst::TestHelperUtil::allocator());
+    mockDomain.configure(errDesc, domainCfg);
+
+    bsl::shared_ptr<mqbs::ReplicatedStorage> storage_sp;
+    fs.createStorage(&storage_sp, queueUri, queueKey, &mockDomain);
+    fs.registerStorage(storage_sp.get());
+
+    ReceiptQueue queue(&mockDomain, bmqtst::TestHelperUtil::allocator());
+    storage_sp->setQueue(&queue);
+
+    // The addresses are only compared, never dereferenced
+    int                      dummies[3] = {0, 0, 0};
+    mqbi::QueueHandle* const original   = reinterpret_cast<mqbi::QueueHandle*>(
+        &dummies[0]);
+    mqbi::QueueHandle* const second = reinterpret_cast<mqbi::QueueHandle*>(
+        &dummies[1]);
+    mqbi::QueueHandle* const latest = reinterpret_cast<mqbi::QueueHandle*>(
+        &dummies[2]);
+
+    // Write two messages waiting for the Receipt
+    mqbs::DataStoreRecordHandle handles[2];
+    for (int i = 0; i < 2; ++i) {
+        bmqt::MessageGUID guid;
+        mqbu::MessageGUIDUtil::generateGUID(&guid);
+
+        bsl::shared_ptr<bdlbb::Blob> appData;
+        appData.createInplace(bmqtst::TestHelperUtil::allocator(),
+                              &tester.bufferFactory(),
+                              bmqtst::TestHelperUtil::allocator());
+        bdlbb::BlobUtil::append(appData.get(), "x", 1);
+
+        mqbi::StorageMessageAttributes attributes(
+            bdlt::EpochUtil::convertToTimeT64(bdlt::CurrentTime::utc()),
+            1,  // refCount
+            static_cast<unsigned int>(appData->length()),
+            bmqp::MessagePropertiesInfo(),
+            bmqt::CompressionAlgorithmType::e_NONE,
+            false,  // hasReceipt
+            original,
+            bmqp::Crc32c::calculate(*appData));
+
+        BMQTST_ASSERT_EQ_D(
+            i,
+            0,
+            fs.writeMessageRecord(&attributes,
+                                  &handles[i],
+                                  guid,
+                                  appData,
+                                  bsl::shared_ptr<bdlbb::Blob>(),
+                                  queueKey));
+        BMQTST_ASSERT_D(i, !fs.hasReceipt(handles[i]));
+
+        BMQTST_ASSERT_D(i, fs.redirectPendingReceipt(handles[i], second));
+        BMQTST_ASSERT_D(i, fs.redirectPendingReceipt(handles[i], latest));
+        BMQTST_ASSERT_D(i, fs.redirectPendingReceipt(handles[i], 0));
+    }
+    BMQTST_ASSERT(queue.d_receipts.empty());
+    BMQTST_ASSERT(queue.d_removals.empty());
+
+    // The first message gets the Receipt
+    fs.processReceiptEvent(handles[0].primaryLeaseId(),
+                           handles[0].sequenceNum(),
+                           tester.node());
+
+    BMQTST_ASSERT(fs.hasReceipt(handles[0]));
+    BMQTST_ASSERT(!fs.hasReceipt(handles[1]));
+    BMQTST_ASSERT_EQ(queue.d_receipts.size(), 1U);
+    BMQTST_ASSERT(queue.d_receipts.back() == latest);
+    BMQTST_ASSERT(queue.d_removals.empty());
+
+    BMQTST_ASSERT(!fs.redirectPendingReceipt(handles[0], original));
+
+    // The second message is removed without the Receipt
+    fs.removeRecordRaw(handles[1]);
+
+    BMQTST_ASSERT_EQ(queue.d_receipts.size(), 1U);
+    BMQTST_ASSERT_EQ(queue.d_removals.size(), 1U);
+    BMQTST_ASSERT(queue.d_removals.back() == latest);
+
+    fs.unregisterStorage(storage_sp.get());
+    BMQTST_ASSERT_EQ(0, fs.close());
+}
+
 }  // close unnamed namespace
 
 // ============================================================================
@@ -1881,6 +2046,7 @@ int main(int argc, char* argv[])
 
     switch (_testCase) {
     case 0:
+    case 9: test9_redirectPendingReceipt(); break;
     case 8: test8_conformExtraQueueCausesRollover(); break;
     case 7: test7_conformExtraQueueWithoutRollover(); break;
     case 6: test6_leaseTransitionWithoutSeal(); break;

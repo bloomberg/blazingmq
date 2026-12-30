@@ -4476,9 +4476,15 @@ bool FileStore::redirectPendingReceipt(const DataStoreRecordHandle& handle,
     }
 
     Unreceipted::iterator it = d_unreceipted.find(recordIt->first);
-    BSLS_ASSERT_SAFE(it != d_unreceipted.end());
+    if (it == d_unreceipted.end()) {
+        BALL_LOG_ERROR << partitionDesc() << "No Receipt context for record "
+                       << recordIt->first << " which does not have the "
+                       << "Receipt. The message will not be acknowledged.";
+        BSLS_ASSERT_SAFE(false && "Unreceipted record without a context");
+        return true;  // RETURN
+    }
 
-    if (queueHandle && it != d_unreceipted.end()) {
+    if (queueHandle) {
         it->second.d_qH = queueHandle;
     }
 

@@ -731,7 +731,8 @@ class DataStore : public mqbi::DispatcherClient {
     ///
     /// If the message is still waiting for quorum Receipts, the ACK (or NACK)
     /// for it goes to the specified `queueHandle` instead of the handle which
-    /// posted the message originally.
+    /// posted the message originally.  If called more than once, only the
+    /// latest handle is notified.
     ///
     /// @param handle The handle of the message record.
     /// @param queueHandle The queue handle to notify, or 0 to keep the
