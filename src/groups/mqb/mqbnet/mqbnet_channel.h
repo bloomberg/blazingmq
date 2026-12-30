@@ -356,7 +356,7 @@ class Channel {
     writeBufferedItem(bool*                                  isConsumed,
                       const bsl::shared_ptr<bmqio::Channel>& channel,
                       const bsl::string&                     description,
-                      const ChannelItem&                     item);
+                      ChannelItem&                           item);
 
     /// Pack the specified `item` using the specified `builder` and flush
     /// the `builder` to the specified `channel` if necessary.  Update the
@@ -369,7 +369,7 @@ class Channel {
                    const bsl::shared_ptr<bmqio::Channel>& channel,
                    const bsl::string&                     description,
                    Builder&                               builder,
-                   const Item&                            item);
+                   Item&                                  item);
 
     /// Overloads to pack events data using corresponding builder.
     bmqt::EventBuilderResult::Enum pack(bmqp::PutEventBuilder& builder,

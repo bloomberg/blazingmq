@@ -435,7 +435,7 @@ bmqt::GenericResult::Enum
 Channel::writeBufferedItem(bool*                                  isConsumed,
                            const bsl::shared_ptr<bmqio::Channel>& channel,
                            const bsl::string&                     description,
-                           const ChannelItem&                     item)
+                           ChannelItem&                           item)
 {
     // executed by the internal thread
     // PRECONDITIONS
@@ -491,7 +491,7 @@ Channel::writeBufferedItem(bool*                                  isConsumed,
         break;
     case ChannelItemType::e_BLOB:
     default: {
-        const ChannelBlobItem& blobItem = *item.the<ChannelBlobItem>();
+        ChannelBlobItem&       blobItem = *item.the<ChannelBlobItem>();
         BlobBuilder            builder(blobItem);
 
         rc = writeImmediate(isConsumed,
@@ -682,13 +682,13 @@ Channel::writeImmediate(bool*                                  isConsumed,
                         const bsl::shared_ptr<bmqio::Channel>& channel,
                         const bsl::string&                     description,
                         Builder&                               builder,
-                        const Item&                            item)
+                        Item&                                  item)
 {
     // executed by the internal thread
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_internalThreadChecker.inSameThread());
 
-    if (item.isCanceled()) {
+    if (!item.claimForWrite()) {
         return bmqt::GenericResult::e_CANCELED;  // RETURN
     }
 
