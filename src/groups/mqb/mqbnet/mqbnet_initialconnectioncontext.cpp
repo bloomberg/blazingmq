@@ -46,6 +46,7 @@ namespace {
 
 const int k_INITIALCONNECTION_READTIMEOUT = 3 * 60;  // 3 minutes
 
+const int k_INITIALCONNECTION_MAX_PACKET_SIZE = 64 * 1024;
 }
 
 // -----------------------------
@@ -286,6 +287,16 @@ int InitialConnectionContext::readBlob(bsl::ostream& errorDescription,
         // This indicates a non recoverable error...
         errorDescription << "Unrecoverable read error:\n"
                          << bmqu::BlobStartHexDumper(blob);
+        return -1;  // RETURN
+    }
+
+    const int packetSize = outPacket->length() == 0 ? *numNeeded
+                                                    : outPacket->length();
+    if (k_INITIALCONNECTION_MAX_PACKET_SIZE < packetSize) {
+        errorDescription << "Initial connection packet too large [size: "
+                         << packetSize
+                         << ", max: " << k_INITIALCONNECTION_MAX_PACKET_SIZE
+                         << "]";
         return -1;  // RETURN
     }
 
