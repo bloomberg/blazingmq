@@ -452,6 +452,7 @@ class Channel {
     /// @param compressionType The compression of the message.
     /// @param messagePropertiesInfo The message properties info.
     /// @param subQueueInfos The streams of the queue.
+    /// @param raftIndex The `bmqp::PushHeader::raftIndex` of the PUSH.
     /// @param state State used to cancel the message, may be empty.
     ///
     /// @return e_SUCCESS, even if the channel is in HWM.
@@ -463,6 +464,7 @@ class Channel {
               bmqt::CompressionAlgorithmType::Enum      compressionType,
               const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
               const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
+              bsls::Types::Uint64                       raftIndex = 0,
               const bsl::shared_ptr<bmqu::AtomicState>& state =
                   bsl::shared_ptr<bmqu::AtomicState>());
 
@@ -474,6 +476,7 @@ class Channel {
     /// @param compressionType The compression of the message.
     /// @param messagePropertiesInfo The message properties info.
     /// @param subQueueInfos The streams of the queue.
+    /// @param raftIndex The `bmqp::PushHeader::raftIndex` of the PUSH.
     /// @param state State used to cancel the message, may be empty.
     ///
     /// @return e_SUCCESS, even if the channel is in HWM.
@@ -484,6 +487,7 @@ class Channel {
               bmqt::CompressionAlgorithmType::Enum      compressionType,
               const bmqp::MessagePropertiesInfo&        messagePropertiesInfo,
               const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
+              bsls::Types::Uint64                       raftIndex = 0,
               const bsl::shared_ptr<bmqu::AtomicState>& state =
                   bsl::shared_ptr<bmqu::AtomicState>());
 

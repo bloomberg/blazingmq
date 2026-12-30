@@ -67,7 +67,7 @@ namespace mqbi {
 class Storage;
 }
 namespace mqbi {
-class StorageManager;
+class StorageProvider;
 }
 namespace mqbi {
 class Queue;
@@ -138,7 +138,7 @@ class QueueState {
     mqbi::Domain* d_domain_p;
 
     /// Storage manager to use.
-    mqbi::StorageManager* d_storageManager_p;
+    mqbi::StorageProvider* d_storageManager_p;
 
     const mqbi::ClusterResources d_resources;
 
@@ -205,7 +205,7 @@ class QueueState {
     QueueState& setKey(const mqbu::StorageKey& key);
     QueueState& setPartitionId(int value);
     QueueState& setStorage(const bsl::shared_ptr<mqbi::Storage>& value);
-    QueueState& setStorageManager(mqbi::StorageManager* value);
+    QueueState& setStorageManager(mqbi::StorageProvider* value);
     QueueState&
     setRoutingConfig(const bmqp_ctrlmsg::RoutingConfiguration& routingConfig);
     QueueState& setMessageThrottleConfig(
@@ -249,11 +249,10 @@ class QueueState {
     mqbi::QueueCounts
     subtract(const bmqp_ctrlmsg::QueueHandleParameters& params);
 
-    /// Return readers and writers counts associated with the specified
-    /// `handleParameters`.  If the `handleParameters` are unknown, return
-    /// {0, 0}
-    mqbi::QueueCounts consumerAndProducerCounts(
-        const bmqp_ctrlmsg::QueueHandleParameters& handleParameters) const;
+    /// Return readers and writers counts of the specified `appId`.  If the
+    /// `appId` is unknown, return {0, 0}.
+    mqbi::QueueCounts
+    consumerAndProducerCounts(const bsl::string& appId) const;
 
     /// Cache the reference to subStream of the specified `app`.  If the
     /// `app` does not have assigned upstreamSubQueueId, generate and assign
@@ -263,6 +262,20 @@ class QueueState {
     /// Clear previously cached reference to the subStream identified by the
     /// specified `upstreamSubQueueId`.
     void abandon(unsigned int upstreamSubQueueId);
+
+    /// Clear the cached references to every subStream.  Used when the queue
+    /// changes between local and remote: the engine that owned those Apps is
+    /// going away, and the one replacing it rebuilds them from the handles
+    /// that survive.  The aggregated handle parameters are those handles'
+    /// and are left alone.
+    void abandonAll();
+
+    /// Report the aggregated handle parameters of each subStream to the
+    /// cluster, self having stopped being the primary for this queue.  Until
+    /// now those handles were served locally and the cluster's upstream view
+    /// of them was empty; it is what the reopen against the new primary asks
+    /// for.
+    void onConversionToRemote();
 
     /// Return reference to the structures for the queue engine routing.
     Routers::QueueRoutingContext& routingContext();
@@ -295,7 +308,7 @@ class QueueState {
     int                                       partitionId() const;
     mqbi::Queue*                              queue() const;
     mqbi::Storage*                            storage() const;
-    mqbi::StorageManager*                     storageManager() const;
+    mqbi::StorageProvider*                    storageManager() const;
     const bmqp_ctrlmsg::RoutingConfiguration& routingConfig() const;
     const mqbcfg::MessageThrottleConfig&      messageThrottleConfig() const;
     const bmqt::Uri&                          uri() const;
@@ -403,7 +416,7 @@ QueueState::setStorage(const bsl::shared_ptr<mqbi::Storage>& value)
     return *this;
 }
 
-inline QueueState& QueueState::setStorageManager(mqbi::StorageManager* value)
+inline QueueState& QueueState::setStorageManager(mqbi::StorageProvider* value)
 {
     d_storageManager_p = value;
     return *this;
@@ -487,12 +500,10 @@ inline void QueueState::setStopping()
 inline void
 QueueState::adopt(const bsl::shared_ptr<QueueEngineUtil_AppState>& app)
 {
-    unsigned int upstreamSubQueueId = app->upstreamSubQueueId();
+    const unsigned int upstreamSubQueueId = app->upstreamSubQueueId();
 
-    if (upstreamSubQueueId == bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID) {
-        upstreamSubQueueId = static_cast<unsigned int>(d_subStreams.size());
-        app->setUpstreamSubQueueId(upstreamSubQueueId);
-    }
+    BSLS_ASSERT_SAFE(upstreamSubQueueId !=
+                     bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID);
 
     if (upstreamSubQueueId >= d_subStreams.size()) {
         d_subStreams.resize(upstreamSubQueueId + 1);
@@ -598,7 +609,7 @@ inline mqbi::Storage* QueueState::storage() const
     return d_storage_sp.get();
 }
 
-inline mqbi::StorageManager* QueueState::storageManager() const
+inline mqbi::StorageProvider* QueueState::storageManager() const
 {
     return d_storageManager_p;
 }

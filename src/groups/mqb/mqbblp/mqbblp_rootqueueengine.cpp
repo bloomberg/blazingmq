@@ -183,6 +183,14 @@ void RootQueueEngine::deliverMessages(AppState* app)
 
     BSLS_ASSERT_SAFE(d_queueState_p->storage());
 
+    if (!d_queueState_p->storage()->isLeader()) {
+        // Self lost Raft leadership and the queue is local until
+        // 'convertQueuesToRemote'.  Do not deliver.  This is to avoid pushing
+        // the messages of the new leader, which this node applies as a
+        // follower (duplicates).
+        return;  // RETURN
+    }
+
     if (!app->isAuthorized()) {
         return;  // RETURN
     }
@@ -196,9 +204,11 @@ void RootQueueEngine::deliverMessages(AppState* app)
 
     bsls::TimeInterval delay;
     size_t             numMessages = app->processDeliveryLists(&delay,
-                                                   d_realStorageIter_mp.get());
+                                                   d_realStorageIter_mp.get(),
+                                                   d_queueState_p->storage());
 
-    if (BSLS_PERFORMANCEHINT_PREDICT_LIKELY(0 == app->redeliveryListSize())) {
+    if (BSLS_PERFORMANCEHINT_PREDICT_LIKELY(0 ==
+                                            app->numDeliverableRedelivery())) {
         if (!app->resumePoint().isUnset()) {
             // Position to the resumePoint
             bslma::ManagedPtr<mqbi::StorageIterator> start;
@@ -262,7 +272,36 @@ RootQueueEngine::makeSubStream(const bsl::string&      appId,
     bsl::pair<Apps::iterator, bool> rc = d_apps.emplace(appId, app);
     BSLS_ASSERT_SAFE(rc.second);
 
+    // The App is authorized while the App virtual storage exists.  Otherwise,
+    // 'registerStorage' authorizes the App.
+    if (app->authorize()) {
+        d_consumptionMonitor.registerSubStream(appId);
+    }
+
     return rc.first;
+}
+
+void RootQueueEngine::eraseAppIfUnused(Apps::iterator iter)
+{
+    const AppStateSp app = iter->second;
+
+    if (app->isDomainApp() || app->isAuthorized() ||
+        d_queueState_p->consumerAndProducerCounts(iter->first).d_readCount) {
+        return;  // RETURN
+    }
+
+    BALL_LOG_INFO << "Queue '" << d_queueState_p->uri() << "' removing App ["
+                  << iter->first
+                  << "]: not in the domain config, no virtual storage, no "
+                  << "readers.";
+
+    d_apps.erase(iter);
+
+    // An App never opened has no upstream subQueueId and no entry in
+    // 'd_subStreams'.
+    if (app->upstreamSubQueueId() != bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID) {
+        d_queueState_p->abandon(app->upstreamSubQueueId());
+    }
 }
 
 bool RootQueueEngine::validate(unsigned int upstreamSubQueueId) const
@@ -382,8 +421,7 @@ RootQueueEngine::RootQueueEngine(QueueState*             queueState,
 
 // MANIPULATORS
 //   (virtual mqbi::QueueEngine)
-int RootQueueEngine::configure(bsl::ostream& errorDescription,
-                               bool          isReconfigure)
+int RootQueueEngine::configure(BSLA_MAYBE_UNUSED bool isReconfigure)
 {
     enum RcEnum {
         // Return values
@@ -411,9 +449,7 @@ int RootQueueEngine::configure(bsl::ostream& errorDescription,
             domainCfg->mode().fanout().appIDs();
         for (numApps = 0; numApps < cfgAppIds.size(); ++numApps) {
             if (initializeAppId(cfgAppIds[numApps],
-                                errorDescription,
-                                bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID,
-                                isReconfigure)) {
+                                bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID)) {
                 return rc_APP_INITIALIZATION_ERROR;  // RETURN
             }
         }
@@ -449,9 +485,7 @@ int RootQueueEngine::configure(bsl::ostream& errorDescription,
     else {
         numApps = 1;
         if (initializeAppId(bmqp::ProtocolUtil::k_DEFAULT_APP_ID,
-                            errorDescription,
-                            bmqp::QueueId::k_DEFAULT_SUBQUEUE_ID,
-                            isReconfigure)) {
+                            bmqp::QueueId::k_DEFAULT_SUBQUEUE_ID)) {
             return rc_APP_INITIALIZATION_ERROR;  // RETURN
         }
         // TODO: what is application subscription "appId" for
@@ -499,51 +533,43 @@ int RootQueueEngine::configure(bsl::ostream& errorDescription,
 }
 
 int RootQueueEngine::initializeAppId(const bsl::string& appId,
-                                     bsl::ostream&      errorDescription,
-                                     unsigned int       upstreamSubQueueId,
-                                     bool               isReconfigure)
+                                     unsigned int       upstreamSubQueueId)
 {
     Apps::iterator iter = d_apps.find(appId);
 
     if (iter != d_apps.end()) {
         mqbconfm::Expression empty(d_allocator_p);
         iter->second->setSubscription(empty);
+        iter->second->setDomainApp(true);
 
         // Don't reconfigure an AppId that is already registered.
         return 0;  // RETURN
     }
 
-    mqbu::StorageKey appKey  = mqbu::StorageKey::k_NULL_KEY;
-    unsigned int     ordinal = 0;
+    iter = makeSubStream(appId,
+                         mqbu::StorageKey::k_NULL_KEY,
+                         upstreamSubQueueId);
+    iter->second->setDomainApp(true);
 
-    // Do not attempt to find VirtualStorage if this is reconfiguration.
-    // Reconfiguration results in 'afterAppIdRegistered' which results in
-    // 'registerStorage' which calls 'authorize'.
-    if (!isReconfigure &&
-        !d_queueState_p->storage()->hasVirtualStorage(appId,
-                                                      &appKey,
-                                                      &ordinal)) {
-        BALL_LOG_ERROR << "#QUEUE_STORAGE_NOTFOUND "
-                       << "Virtual storage does not exist for AppId '" << appId
-                       << "', queue: '"
-                       << d_queueState_p->queue()->description() << "'";
-
-        errorDescription << "Virtual storage does not exist for AppId ["
-                         << appId << "], queue: '"
-                         << d_queueState_p->queue()->description() << "'";
-
-        // TODO: handle w/o asserting
-        BSLS_ASSERT_SAFE(false && "Virtual storage does not exist for appId");
-        return -1;  // RETURN
+    if (!iter->second->isAuthorized()) {
+        // The App has no storage yet.  Not reachable from an open:
+        // 'ClusterQueueHelper::createQueue' parks that until
+        // 'StorageMonitor::registerQueue' reports every App of the queue
+        // registered.  It is reachable from a replica becoming the primary:
+        // 'ClusterQueueHelper::convertToLocal' calls the same 'registerQueue'
+        // and converts without waiting on its result, so the App's
+        // 'e_ADDITION' can still be uncommitted here.  It is also reachable
+        // from a domain reconfigure adding the App.  'registerStorage'
+        // authorizes the App once its virtual storage appears, and until then
+        // the App routes nothing.
+        BALL_LOG_INFO << "No virtual storage (yet) for AppId '" << appId
+                      << "', queue: '"
+                      << d_queueState_p->queue()->description()
+                      << "'; the App stays unauthorized until its storage is "
+                      << "registered.";
     }
-
-    iter = makeSubStream(appId, appKey, upstreamSubQueueId);
-
-    if (!isReconfigure) {
-        BSLS_ASSERT_SAFE(!appKey.isNull());
-        iter->second->authorize(appKey, ordinal);
-
-        d_consumptionMonitor.registerSubStream(appId);
+    else {
+        const mqbu::StorageKey& appKey = iter->second->appKey();
 
         const bsls::Types::Int64 appNumMessages =
             d_queueState_p->storage()->numMessages(appKey);
@@ -560,9 +586,9 @@ int RootQueueEngine::initializeAppId(const bsl::string& appId,
 
         BALL_LOG_INFO << "Found virtual storage for appId [" << appId
                       << "], queue [" << d_queueState_p->uri() << "], appKey ["
-                      << appKey << "], ordinal [" << ordinal << "]";
+                      << appKey << "], ordinal [" << iter->second->ordinal()
+                      << "]";
     }
-    // else 'registerStorage' will update the authorization status of the App.
 
     return 0;
 }
@@ -572,6 +598,26 @@ void RootQueueEngine::close()
     d_scheduler_p->cancelEventAndWait(&d_flowControlEventHandle);
 
     d_consumptionMonitor.reset();
+}
+
+void RootQueueEngine::resetStorage()
+{
+    // executed by the *QUEUE DISPATCHER* thread
+
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(d_queueState_p->queue()->inDispatcherThread());
+
+    // Both iterators hold a position inside the storage they were built over,
+    // so a replacement leaves them reading an object that receives no further
+    // records.  The Apps and their routing survive: only the storage under
+    // them changed.  See 'mqbi::QueueEngine::resetStorage'.
+    //
+    // A primary does not install snapshots, so this is here for the interface
+    // rather than for a path that runs today.
+    d_storageIter_mp = d_queueState_p->storage()->getIterator(
+        mqbu::StorageKey::k_NULL_KEY);
+    d_realStorageIter_mp = d_queueState_p->storage()->getIterator(
+        mqbu::StorageKey::k_NULL_KEY);
 }
 
 void RootQueueEngine::resetState(bool isShuttingDown)
@@ -590,10 +636,7 @@ void RootQueueEngine::resetState(bool isShuttingDown)
 
     if (!isShuttingDown) {
         d_apps.clear();
-        d_storageIter_mp = d_queueState_p->storage()->getIterator(
-            mqbu::StorageKey::k_NULL_KEY);
-        d_realStorageIter_mp = d_queueState_p->storage()->getIterator(
-            mqbu::StorageKey::k_NULL_KEY);
+        resetStorage();
 
         if (!d_storageIter_mp->atEnd()) {
             BALL_LOG_INFO << "Queue [" << d_queueState_p->uri()
@@ -638,10 +681,6 @@ void RootQueueEngine::rebuildAppRouting(const bsl::string& appId)
 
 int RootQueueEngine::rebuildInternalState(bsl::ostream& errorDescription)
 {
-    // PRECONDITIONS
-    BSLS_ASSERT_SAFE(d_queueState_p->id() ==
-                     bmqp::QueueId::k_PRIMARY_QUEUE_ID);
-
     // This method is called when a node that previously was not the primary
     // for the queue becomes the primary node.  The node continues to use the
     // same queue handles for this queue, and it now needs to rebuild its
@@ -719,6 +758,8 @@ mqbi::QueueHandle* RootQueueEngine::getHandle(
 
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(d_queueState_p->queue()->inDispatcherThread());
+    BSLS_ASSERT_SAFE(upstreamSubQueueId !=
+                     bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID);
 
 #define CALLBACK(CAT, RC, MSG, HAN)                                           \
     if (callback) {                                                           \
@@ -755,6 +796,9 @@ mqbi::QueueHandle* RootQueueEngine::getHandle(
         return 0;  // RETURN
     }
 
+    const bmqp_ctrlmsg::SubQueueIdInfo& subStreamInfo =
+        bmqp::QueueUtil::extractSubQueueInfo(handleParameters);
+
     // Check num producer/consumer limits.  Note that this check is prone to
     // race during failover scenarios, these max producer/consumer config
     // fields should be used with caution (perhaps as a hint or soft-limit
@@ -763,7 +807,8 @@ mqbi::QueueHandle* RootQueueEngine::getHandle(
     if (!QueueEngineUtil::consumerAndProducerLimitsAreValid(
             d_queueState_p,
             errorDescription,
-            handleParameters)) {
+            handleParameters,
+            subStreamInfo.appId())) {
         CALLBACK(bmqp_ctrlmsg::StatusCategory::E_UNKNOWN,
                  -1,
                  errorDescription.str(),
@@ -771,8 +816,6 @@ mqbi::QueueHandle* RootQueueEngine::getHandle(
 
         return 0;  // RETURN
     }
-    const bmqp_ctrlmsg::SubQueueIdInfo& subStreamInfo =
-        bmqp::QueueUtil::extractSubQueueInfo(handleParameters);
 
     if (d_isFanout) {
         if (bmqt::QueueFlagsUtil::isReader(handleParameters.flags()) &&
@@ -905,7 +948,7 @@ mqbi::QueueHandle* RootQueueEngine::getHandle(
 
             iter = makeSubStream(appId,
                                  mqbu::StorageKey::k_NULL_KEY,
-                                 bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID);
+                                 upstreamSubQueueId);
         }
         BSLS_ASSERT_SAFE(iter != d_apps.end());
         BSLS_ASSERT_SAFE(iter->first == subStreamInfo.appId());
@@ -913,14 +956,19 @@ mqbi::QueueHandle* RootQueueEngine::getHandle(
         // Do not insert the handle to the AppState::d_consumers until
         // configureHandle (which specifies priority)
 
+        // 'configure' creates the Apps without an id.  Give the App the id
+        // 'ClusterQueueHelper' allocated for this appId.  This is to avoid an
+        // App id other than the id in the Reopen request after the conversion
+        // to remote.
+        if (iter->second->upstreamSubQueueId() ==
+            bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID) {
+            iter->second->setUpstreamSubQueueId(upstreamSubQueueId);
+        }
+        BSLS_ASSERT_SAFE(iter->second->upstreamSubQueueId() ==
+                         upstreamSubQueueId);
+
         d_queueState_p->adopt(iter->second);
         upstreamSubQueueId = iter->second->upstreamSubQueueId();
-
-        if (!iter->second->isAuthorized()) {
-            if (iter->second->authorize()) {
-                d_consumptionMonitor.registerSubStream(appId);
-            }
-        }
     }
     else {
         upstreamSubQueueId = bmqp::QueueId::k_DEFAULT_SUBQUEUE_ID;
@@ -1292,7 +1340,14 @@ void RootQueueEngine::releaseHandle(
                     // state.  On the surface it results in alarm being
                     // (re)generated if the unauthorized app is used again
                     // after all previous clients are gone.
-                    if (!app->isAuthorized()) {
+                    //
+                    // Keep an unauthorized App whose appId is in the domain
+                    // config ('isDomainApp').  This is to avoid
+                    // 'registerStorage' ignoring the App once the App storage
+                    // commits (a false 'FANOUT_UNREGISTERED_APPID' alarm on
+                    // the next open, and the loss of the App subscription
+                    // 'configure' set).
+                    if (!app->isAuthorized() && !app->isDomainApp()) {
                         BALL_LOG_INFO
                             << "There are no more clients for the unauthorized"
                             << " appId [" << itApp->first
@@ -1385,6 +1440,11 @@ void RootQueueEngine::afterNewMessage()
     BSLS_ASSERT_SAFE(queue);
 
     BSLS_ASSERT_SAFE(queue->inDispatcherThread());
+
+    if (!d_queueState_p->storage()->isLeader()) {
+        // See 'deliverMessages'.
+        return;  // RETURN
+    }
 
     mqbi::StorageIterator* storageIt = d_storageIter_mp.get();
     bsls::TimeInterval     now       = bsls::SystemTime::now(
@@ -1677,7 +1737,7 @@ int RootQueueEngine::onRejectMessage(
                 if (d_throttledRejectMessageDump.requestPermission()) {
                     bsl::shared_ptr<const bdlbb::Blob> appData;
                     bsl::shared_ptr<bdlbb::Blob>       options;
-                    mqbi::StorageMessageAttributes attributes;
+                    mqbi::StorageMessageAttributes     attributes(false);
                     int retrievalRc = d_queueState_p->storage()->get(
                         &appData,
                         &options,
@@ -2127,7 +2187,7 @@ void RootQueueEngine::afterAppIdRegistered(
                                    bmqp::QueueId::k_UNASSIGNED_SUBQUEUE_ID);
         }
 
-        BSLS_ASSERT_SAFE(!citApp->second->isAuthorized());
+        citApp->second->setDomainApp(true);
 
         // 'registerStorage' will update the authorization status of the App.
     }
@@ -2162,15 +2222,12 @@ void RootQueueEngine::afterAppIdUnregistered(
         Apps::iterator iter = d_apps.find(appId);
         BSLS_ASSERT_SAFE(iter != d_apps.end());
 
-        BSLS_ASSERT_SAFE(iter->second->isAuthorized());
+        // Keep the App authorized while the App virtual storage exists.
+        // 'removeVirtualStorage' purges the storage and calls
+        // 'unregisterStorage', which unauthorizes the App.
+        iter->second->setDomainApp(false);
 
-        // we still keep the app but invalidate the authorization
-        iter->second->unauthorize();
-
-        // There is no need to purge the storage.  'removeVirtualStorage' will
-        // do that.
-
-        d_consumptionMonitor.unregisterSubStream(appId);
+        eraseAppIfUnused(iter);
     }
 
     d_queueState_p->storageManager()->updateQueuePrimary(
@@ -2192,7 +2249,20 @@ void RootQueueEngine::registerStorage(const bsl::string&      appId,
     BSLS_ASSERT_SAFE(d_queueState_p->queue()->inDispatcherThread());
 
     Apps::iterator iter = d_apps.find(appId);
-    BSLS_ASSERT_SAFE(iter != d_apps.end());
+    if (iter == d_apps.end()) {
+        // An App the storage carries and the domain config does not.  Its
+        // addition, or its move to a new ordinal by the deletion of another
+        // App ('VirtualStorageCatalog::removeVirtualStorage'), can be applied
+        // after this engine was configured without the App, as in
+        // 'unregisterStorage'.  The domain config does not authorize the App,
+        // so the App stays out of this engine.
+        BMQ_LOGTHROTTLE_INFO
+            << "Local queue: " << d_queueState_p->uri()
+            << " (id: " << d_queueState_p->id()
+            << ") ignoring storage of unknown [App Id: " << appId
+            << ", key: " << appKey << ", ordinal: " << appOrdinal << "]";
+        return;  // RETURN
+    }
 
     AppState& app = *iter->second;
 
@@ -2230,10 +2300,28 @@ void RootQueueEngine::unregisterStorage(
     BSLS_ASSERT_SAFE(d_queueState_p->queue()->inDispatcherThread());
 
     Apps::iterator iter = d_apps.find(appId);
-    BSLS_ASSERT_SAFE(iter != d_apps.end());
+    if (iter == d_apps.end()) {
+        // An App the storage carries and the domain config does not.
+        // 'ClusterQueueHelper::convertToLocal' does not wait for the App's
+        // deletion to commit, so the deletion can be applied after this
+        // engine was configured without the App.  Nothing to unauthorize.
+        BMQ_LOGTHROTTLE_INFO
+            << "Local queue: " << d_queueState_p->uri()
+            << " (id: " << d_queueState_p->id()
+            << ") removing storage of unknown [App Id: " << appId
+            << ", key: " << appKey << "]";
+        return;  // RETURN
+    }
 
-    // we still keep the app but invalidate the authorization
-    iter->second->unauthorize();
+    // 'd_consumptionMonitor' has the App sub-stream only while the App is
+    // authorized.
+    if (iter->second->isAuthorized()) {
+        iter->second->unauthorize();
+
+        d_consumptionMonitor.unregisterSubStream(appId);
+    }
+
+    eraseAppIfUnused(iter);
 }
 
 void RootQueueEngine::evaluateAppSubscriptions(

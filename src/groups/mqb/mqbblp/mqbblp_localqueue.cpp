@@ -41,11 +41,13 @@
 #include <bmqu_time.h>
 
 // BDE
+#include <ball_logthrottle.h>
 #include <bdlb_nullablevalue.h>
 #include <bdlb_print.h>
 #include <bdlma_localsequentialallocator.h>
 #include <bdlt_currenttime.h>
 #include <bdlt_epochutil.h>
+#include <bdlt_timeunitratio.h>
 #include <bsl_algorithm.h>
 #include <bsl_cstring.h>
 #include <bsl_iostream.h>
@@ -64,6 +66,12 @@ namespace {
 /// The number of messages to expire on idle.
 const int k_EXPIRE_MESSAGES_BATCH_SIZE = 1000;
 
+/// Throttling of the confirm failure warning in `confirmMessage`: at most
+/// `k_MAX_INSTANT_MESSAGES` lines at once, then one line every
+/// `k_NS_PER_MESSAGE` nanoseconds.
+const int                k_MAX_INSTANT_MESSAGES = 10;
+const bsls::Types::Int64 k_NS_PER_MESSAGE =
+    bdlt::TimeUnitRatio::k_NANOSECONDS_PER_MINUTE / k_MAX_INSTANT_MESSAGES;
 }
 
 // ----------------
@@ -79,10 +87,6 @@ LocalQueue::LocalQueue(QueueState* state, bslma::Allocator* allocator)
 , d_throttledDuplicateMessages()
 , d_haveStrongConsistency(false)
 {
-    // PRECONDITIONS
-    BSLS_ASSERT_SAFE(d_state_p->id() == bmqp::QueueId::k_PRIMARY_QUEUE_ID);
-    // A LocalQueue has no 'upstream', hence no id
-
     d_throttledDuplicateMessages.initialize(
         1,
         1 * bdlt::TimeUnitRatio::k_NS_PER_S);
@@ -168,7 +172,7 @@ int LocalQueue::configure(bsl::ostream& errorDescription, bool isReconfigure)
     // Inform the storage about the queue.
     d_state_p->storage()->setQueue(queue);
 
-    rc = d_queueEngine_mp->configure(errorDescription, isReconfigure);
+    rc = d_queueEngine_mp->configure(isReconfigure);
     if (rc != 0) {
         return 10 * rc + rc_QUEUE_ENGINE_CFG_FAILURE;  // RETURN
     }
@@ -551,22 +555,6 @@ void LocalQueue::onPushMessage(
                     "onPushMessage should not be called on LocalQueue");
 }
 
-void LocalQueue::onReceipt(const bmqt::MessageGUID& msgGUID,
-                           mqbi::QueueHandle*       qH)
-{
-    if (d_state_p->handleCatalog().hasHandle(qH)) {
-        // Send acknowledgement
-        bmqp::AckMessage ackMessage;
-        ackMessage
-            .setStatus(bmqp::ProtocolUtil::ackResultToCode(
-                bmqt::AckResult::e_SUCCESS))
-            .setMessageGUID(msgGUID);
-        // CorrelationId & QueueId are left unset as those fields will be
-        // filled downstream.
-        qH->onAckMessage(ackMessage);
-    }  // else the handle is gone
-}
-
 void LocalQueue::onRemoval(const bmqt::MessageGUID& msgGUID,
                            mqbi::QueueHandle*       qH,
                            bmqt::AckResult::Enum    result)
@@ -641,12 +629,13 @@ void LocalQueue::confirmMessage(const bmqt::MessageGUID& msgGUID,
             res != mqbi::StorageResult::e_SUCCESS)) {
         BSLS_PERFORMANCEHINT_UNLIKELY_HINT;
 
-        BALL_LOG_WARN << "#QUEUE_CONFIRM_FAILURE "
-                      << "Error '" << res
-                      << "' while writing deletion record for queue:"
-                      << " '" << d_state_p->description() << "', client: '"
-                      << *(source->client()) << "', GUID: '" << msgGUID
-                      << "']";
+        // Throttled.  This is to avoid one line per NACKed deletion on the
+        // partition thread (a Raft rollover window under load).
+        BALL_LOGTHROTTLE_WARN(k_MAX_INSTANT_MESSAGES, k_NS_PER_MESSAGE)
+            << "[THROTTLED] #QUEUE_CONFIRM_FAILURE "
+            << "Error '" << res << "' while writing deletion record for queue:"
+            << " '" << d_state_p->description() << "', client: '"
+            << *(source->client()) << "', GUID: '" << msgGUID << "']";
         return;  // RETURN
     }
 }

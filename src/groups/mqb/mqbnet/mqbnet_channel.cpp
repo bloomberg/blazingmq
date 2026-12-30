@@ -167,6 +167,7 @@ Channel::writePush(const bsl::shared_ptr<const bdlbb::Blob>& payload,
                    bmqt::CompressionAlgorithmType::Enum      compressionType,
                    const bmqp::MessagePropertiesInfo&        logic,
                    const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
+                   bsls::Types::Uint64                       raftIndex,
                    const bsl::shared_ptr<bmqu::AtomicState>& state)
 {
     bslma::ManagedPtr<ChannelItem> item(
@@ -178,6 +179,7 @@ Channel::writePush(const bsl::shared_ptr<const bdlbb::Blob>& payload,
                                            logic,
                                            payload,
                                            subQueueInfos,
+                                           raftIndex,
                                            state,
                                            d_allocator_p),
         &d_explicitPayloadPushItemPool);
@@ -191,6 +193,7 @@ Channel::writePush(int                                       queueId,
                    bmqt::CompressionAlgorithmType::Enum      compressionType,
                    const bmqp::MessagePropertiesInfo&        logic,
                    const bmqp::Protocol::SubQueueInfosArray& subQueueInfos,
+                   bsls::Types::Uint64                       raftIndex,
                    const bsl::shared_ptr<bmqu::AtomicState>& state)
 {
     bslma::ManagedPtr<ChannelItem> item(
@@ -201,6 +204,7 @@ Channel::writePush(int                                       queueId,
                                            compressionType,
                                            logic,
                                            subQueueInfos,
+                                           raftIndex,
                                            state,
                                            d_allocator_p),
         &d_implicitPayloadPushItemPool);
@@ -574,7 +578,8 @@ Channel::pack(bmqp::PushEventBuilder&               builder,
                                  item.msgId(),
                                  item.flags(),
                                  item.compressionAlgorithmType(),
-                                 item.messagePropertiesInfo());
+                                 item.messagePropertiesInfo(),
+                                 item.raftIndex());
     }
     return rc;
 }
@@ -595,7 +600,8 @@ Channel::pack(bmqp::PushEventBuilder&               builder,
                                  item.msgId(),
                                  item.flags(),
                                  item.compressionAlgorithmType(),
-                                 item.messagePropertiesInfo());
+                                 item.messagePropertiesInfo(),
+                                 item.raftIndex());
     }
     return rc;
 }
