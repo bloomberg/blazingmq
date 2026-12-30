@@ -21,10 +21,15 @@
 #include <mqbnet_session.h>
 
 // BMQ
+#include <bmqio_status.h>
 #include <bmqio_testchannel.h>
 #include <bmqp_ctrlmsg_messages.h>
 
 // BDE
+#include <bdlb_bigendian.h>
+#include <bdlbb_blob.h>
+#include <bdlbb_blobutil.h>
+#include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlf_bind.h>
 #include <bsl_memory.h>
 #include <bsl_ostream.h>
@@ -619,6 +624,110 @@ static void test6_unexpectedAuthenticationResponse()
     BMQTST_ASSERT_NE(tb.d_result.d_status, 0);
 }
 
+/// @brief Verify the incoming initial connection packet size limit.
+static void test7_incomingPacketSizeLimit()
+// ------------------------------------------------------------------------
+// INCOMING PACKET SIZE LIMIT
+//
+// Concerns:
+//   - A packet header declaring a length above the initial connection
+//     limit fails the connection before the packet body is read.
+//   - A packet header declaring a length at the limit keeps the
+//     connection waiting for the packet body.
+//   - A complete packet above the limit fails before message decoding.
+//
+// Plan:
+//   Given an incoming initial connection waiting for its first packet,
+//   when a packet header with a given length arrives,
+//   then the connection fails if the length is above the limit, and keeps
+//   waiting for the packet body otherwise.
+//   Also send a complete oversized packet and check the size-limit error.
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("INCOMING PACKET SIZE LIMIT");
+
+    struct Local {
+        /// @brief Verify the outcome of an incoming packet.
+        ///
+        /// @param line          The source line of the test case.
+        /// @param packetLength  The packet length declared in the header.
+        /// @param expectFailure Whether the connection is expected to fail.
+        /// @param includeBody   Whether to include the complete packet body.
+        static void verify(int  line,
+                           int  packetLength,
+                           bool expectFailure,
+                           bool includeBody = false)
+        {
+            bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+            TestBench         tb(true, alloc);
+
+            // Given
+            mqbnet::InitialConnectionContext obj(
+                true,  // isIncoming
+                tb.d_authenticator_sp.get(),
+                tb.d_negotiator_sp.get(),
+                bsl::shared_ptr<mqbnet::NegotiationUserData>(),
+                static_cast<void*>(0),
+                tb.d_channel_sp,
+                tb.completeCb(),
+                alloc);
+            obj.handleInitialConnection();
+            BSLS_ASSERT_OPT(tb.d_channel_sp->numReadCalls() == 1u);
+
+            // When
+            bdlbb::PooledBlobBufferFactory factory(1024, alloc);
+            bdlbb::Blob                    blob(&factory, alloc);
+            const bdlb::BigEndianUint32 header = bdlb::BigEndianUint32::make(
+                packetLength);
+            bdlbb::BlobUtil::append(&blob,
+                                    reinterpret_cast<const char*>(&header),
+                                    static_cast<int>(sizeof(header)));
+            // Cover the size check when a complete packet is already buffered.
+            if (includeBody) {
+                const bsl::string body(packetLength - blob.length(),
+                                       '\0',
+                                       alloc);
+                bdlbb::BlobUtil::append(&blob,
+                                        body.data(),
+                                        static_cast<int>(body.length()));
+            }
+
+            int numNeeded = 0;
+            tb.d_channel_sp->popReadCall().d_readCallback(bmqio::Status(),
+                                                          &numNeeded,
+                                                          &blob);
+
+            // Then
+            if (expectFailure) {
+                BMQTST_ASSERT_EQ_D(line,
+                                   obj.state(),
+                                   mqbnet::InitialConnectionState::e_FAILED);
+                BMQTST_ASSERT_EQ_D(line, tb.d_result.d_numCalls, 1);
+                BMQTST_ASSERT_NE_D(line, tb.d_result.d_status, 0);
+                BMQTST_ASSERT_NE_D(line,
+                                   tb.d_result.d_error.find(
+                                       "Initial connection packet too large"),
+                                   bsl::string::npos);
+            }
+            else {
+                BMQTST_ASSERT_EQ_D(line,
+                                   obj.state(),
+                                   mqbnet::InitialConnectionState::e_INITIAL);
+                BMQTST_ASSERT_EQ_D(line, tb.d_result.d_numCalls, 0);
+                BMQTST_ASSERT_EQ_D(line, numNeeded, packetLength);
+            }
+        }
+    };
+
+    Local::verify(L_, 8, false);
+    Local::verify(L_, 1024, false);
+    Local::verify(L_, 64 * 1024 - 1, false);
+    Local::verify(L_, 64 * 1024, false);
+    Local::verify(L_, 64 * 1024 + 1, true);
+    Local::verify(L_, 0x7FFFFFFF, true);
+    Local::verify(L_, 64 * 1024 + 1, true, true);
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -629,6 +738,7 @@ int main(int argc, char* argv[])
 
     switch (_testCase) {
     case 0:
+    case 7: test7_incomingPacketSizeLimit(); break;
     case 6: test6_unexpectedAuthenticationResponse(); break;
     case 5: test5_outboundWithoutCredentialProvider(); break;
     case 4: test4_outboundAuthenticationSendFailure(); break;
