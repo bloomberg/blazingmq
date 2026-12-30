@@ -24,10 +24,21 @@
 // BDE
 #include <bdlbb_blob.h>
 #include <bdlbb_pooledblobbufferfactory.h>
+#include <bdlma_concurrentpool.h>
+#include <bsl_iostream.h>
 #include <bsl_memory.h>
+#include <bsl_string.h>
+#include <bsl_string_view.h>
+#include <bslma_defaultallocatorguard.h>
 #include <bslma_managedptr.h>
+#include <bslma_newdeleteallocator.h>
+#include <bsls_blockgrowth.h>
+#include <bsls_keyword.h>
+#include <bsls_stopwatch.h>
+#include <bsls_types.h>
 
 // TEST DRIVER
+#include <bmqtst_table.h>
 #include <bmqtst_testhelper.h>
 
 // CONVENIENCE
@@ -43,6 +54,9 @@ namespace {
 const int k_BUFFER_SIZE = 256;
 const int k_QUEUE_ID    = 7;
 const int k_SUBQUEUE_ID = 9;
+
+const int k_BATCH_SIZE  = 1000;
+const int k_NUM_BATCHES = 1000;
 
 /// Return a blob of the specified `size` bytes, using the specified
 /// `bufferFactory` and `allocator`.
@@ -67,6 +81,256 @@ makeSubQueueInfos(bslma::Allocator* allocator)
     subQueueInfos.push_back(bmqp::SubQueueInfo(2));
 
     return subQueueInfos;
+}
+
+/// Arguments to create items of every type.
+struct ItemInputs {
+    bmqp::PutHeader                    d_putHeader;
+    bsl::shared_ptr<const bdlbb::Blob> d_data_sp;
+    bsl::shared_ptr<bmqu::AtomicState> d_state_sp;
+    bmqp::Protocol::SubQueueInfosArray d_subQueueInfos;
+    bmqt::MessageGUID                  d_guid;
+    bslma::Allocator*                  d_allocator_p;
+
+    /// @brief Create inputs holding the specified `data`.
+    ///
+    /// @param data      Payload of the items.
+    /// @param allocator Allocator to supply memory to the items.
+    ItemInputs(const bsl::shared_ptr<const bdlbb::Blob>& data,
+               bslma::Allocator*                         allocator)
+    : d_putHeader()
+    , d_data_sp(data)
+    , d_state_sp()
+    , d_subQueueInfos(makeSubQueueInfos(allocator))
+    , d_guid(bmqp::MessageGUIDGenerator::testGUID())
+    , d_allocator_p(allocator)
+    {
+        // NOTHING
+    }
+};
+
+/// @brief Create an item of the type given by the tag.
+///
+/// @param pool   Pool to supply memory to the item.
+/// @param inputs Arguments to create the item.
+///
+/// @return The item, returning its memory to `pool` when destroyed.
+bslma::ManagedPtr<mqbnet::ChannelPutItem>
+createItem(bdlma::ConcurrentPool* pool,
+           const ItemInputs&      inputs,
+           mqbnet::ChannelPutItem*)
+{
+    return bslma::ManagedPtr<mqbnet::ChannelPutItem>(
+        new (*pool) mqbnet::ChannelPutItem(inputs.d_putHeader,
+                                           inputs.d_data_sp,
+                                           inputs.d_state_sp),
+        pool);
+}
+
+/// @brief Create an item of the type given by the tag.
+///
+/// @param pool   Pool to supply memory to the item.
+/// @param inputs Arguments to create the item.
+///
+/// @return The item, returning its memory to `pool` when destroyed.
+bslma::ManagedPtr<mqbnet::ChannelExplicitPayloadPushItem>
+createItem(bdlma::ConcurrentPool* pool,
+           const ItemInputs&      inputs,
+           mqbnet::ChannelExplicitPayloadPushItem*)
+{
+    return bslma::ManagedPtr<mqbnet::ChannelExplicitPayloadPushItem>(
+        new (*pool) mqbnet::ChannelExplicitPayloadPushItem(
+            k_QUEUE_ID,
+            inputs.d_guid,
+            0,
+            bmqt::CompressionAlgorithmType::e_NONE,
+            bmqp::MessagePropertiesInfo(),
+            inputs.d_data_sp,
+            inputs.d_subQueueInfos,
+            inputs.d_allocator_p),
+        pool);
+}
+
+/// @brief Create an item of the type given by the tag.
+///
+/// @param pool   Pool to supply memory to the item.
+/// @param inputs Arguments to create the item.
+///
+/// @return The item, returning its memory to `pool` when destroyed.
+bslma::ManagedPtr<mqbnet::ChannelImplicitPayloadPushItem>
+createItem(bdlma::ConcurrentPool* pool,
+           const ItemInputs&      inputs,
+           mqbnet::ChannelImplicitPayloadPushItem*)
+{
+    return bslma::ManagedPtr<mqbnet::ChannelImplicitPayloadPushItem>(
+        new (*pool) mqbnet::ChannelImplicitPayloadPushItem(
+            k_QUEUE_ID,
+            inputs.d_guid,
+            0,
+            bmqt::CompressionAlgorithmType::e_NONE,
+            bmqp::MessagePropertiesInfo(),
+            inputs.d_subQueueInfos,
+            inputs.d_allocator_p),
+        pool);
+}
+
+/// @brief Create an item of the type given by the tag.
+///
+/// @param pool   Pool to supply memory to the item.
+/// @param inputs Arguments to create the item.
+///
+/// @return The item, returning its memory to `pool` when destroyed.
+bslma::ManagedPtr<mqbnet::ChannelAckItem>
+createItem(bdlma::ConcurrentPool* pool,
+           const ItemInputs&      inputs,
+           mqbnet::ChannelAckItem*)
+{
+    return bslma::ManagedPtr<mqbnet::ChannelAckItem>(
+        new (*pool) mqbnet::ChannelAckItem(0, 0, inputs.d_guid, k_QUEUE_ID),
+        pool);
+}
+
+/// @brief Create an item of the type given by the tag.
+///
+/// @param pool   Pool to supply memory to the item.
+/// @param inputs Arguments to create the item.
+///
+/// @return The item, returning its memory to `pool` when destroyed.
+bslma::ManagedPtr<mqbnet::ChannelConfirmItem>
+createItem(bdlma::ConcurrentPool* pool,
+           const ItemInputs&      inputs,
+           mqbnet::ChannelConfirmItem*)
+{
+    return bslma::ManagedPtr<mqbnet::ChannelConfirmItem>(
+        new (*pool) mqbnet::ChannelConfirmItem(k_QUEUE_ID,
+                                               k_SUBQUEUE_ID,
+                                               inputs.d_guid),
+        pool);
+}
+
+/// @brief Create an item of the type given by the tag.
+///
+/// @param pool   Pool to supply memory to the item.
+/// @param inputs Arguments to create the item.
+///
+/// @return The item, returning its memory to `pool` when destroyed.
+bslma::ManagedPtr<mqbnet::ChannelRejectItem>
+createItem(bdlma::ConcurrentPool* pool,
+           const ItemInputs&      inputs,
+           mqbnet::ChannelRejectItem*)
+{
+    return bslma::ManagedPtr<mqbnet::ChannelRejectItem>(
+        new (*pool) mqbnet::ChannelRejectItem(k_QUEUE_ID,
+                                              k_SUBQUEUE_ID,
+                                              inputs.d_guid),
+        pool);
+}
+
+/// @brief Create an item of the type given by the tag.
+///
+/// @param pool   Pool to supply memory to the item.
+/// @param inputs Arguments to create the item.
+///
+/// @return The item, returning its memory to `pool` when destroyed.
+bslma::ManagedPtr<mqbnet::ChannelBlobItem>
+createItem(bdlma::ConcurrentPool* pool,
+           const ItemInputs&      inputs,
+           mqbnet::ChannelBlobItem*)
+{
+    return bslma::ManagedPtr<mqbnet::ChannelBlobItem>(
+        new (*pool) mqbnet::ChannelBlobItem(inputs.d_data_sp,
+                                            bmqp::EventType::e_CONTROL,
+                                            inputs.d_state_sp),
+        pool);
+}
+
+/// @brief Create an item of the type given by the tag.
+///
+/// @param pool   Pool to supply memory to the item.
+///
+/// @return The item, returning its memory to `pool` when destroyed.
+bslma::ManagedPtr<mqbnet::ChannelWakeUpItem>
+createItem(bdlma::ConcurrentPool* pool,
+           const ItemInputs&,
+           mqbnet::ChannelWakeUpItem*)
+{
+    return bslma::ManagedPtr<mqbnet::ChannelWakeUpItem>(
+        new (*pool) mqbnet::ChannelWakeUpItem(),
+        pool);
+}
+
+/// @brief Functor creating and destroying batches of `ITEM` objects from its
+///        own pool.
+template <class ITEM>
+class CreateBatch {
+  private:
+    // DATA
+    const ItemInputs*       d_inputs_p;
+    bdlma::ConcurrentPool   d_pool;
+    bslma::ManagedPtr<ITEM> d_items[k_BATCH_SIZE];
+
+    // NOT IMPLEMENTED
+    CreateBatch(const CreateBatch&) BSLS_KEYWORD_DELETED;
+    CreateBatch& operator=(const CreateBatch&) BSLS_KEYWORD_DELETED;
+
+  public:
+    /// @brief Create a functor with an empty pool.
+    ///
+    /// @param inputs Arguments to create the items.
+    explicit CreateBatch(const ItemInputs* inputs)
+    : d_inputs_p(inputs)
+    , d_pool(sizeof(ITEM),
+             bsls::BlockGrowth::BSLS_CONSTANT,
+             inputs->d_allocator_p)
+    , d_items()
+    {
+        // PRECONDITIONS
+        BSLS_ASSERT_OPT(d_inputs_p);
+    }
+
+    /// @brief Create and destroy one batch of items.
+    void operator()()
+    {
+        for (int i = 0; i < k_BATCH_SIZE; ++i) {
+            d_items[i] = createItem(&d_pool,
+                                    *d_inputs_p,
+                                    static_cast<ITEM*>(0));
+        }
+        for (int i = 0; i < k_BATCH_SIZE; ++i) {
+            d_items[i].reset();
+        }
+    }
+};
+
+/// @brief Add a row with the size and the creation time of `ITEM`.
+///
+/// @param[out] results Table to add the row to.
+/// @param      name    Name of the item type.
+/// @param      inputs  Arguments to create the items.
+template <class ITEM>
+void benchmarkCreation(bmqtst::Table*    results,
+                       bsl::string_view  name,
+                       const ItemInputs& inputs)
+{
+    // PRECONDITIONS
+    BSLS_ASSERT_OPT(results);
+
+    CreateBatch<ITEM> createBatch(&inputs);
+    createBatch();
+
+    bsls::Stopwatch stopwatch;
+    stopwatch.start();
+    for (int i = 0; i < k_NUM_BATCHES; ++i) {
+        createBatch();
+    }
+    stopwatch.stop();
+
+    results->column("Item").insertValue(name);
+    results->column("sizeof").insertValue(
+        static_cast<bsls::Types::Uint64>(sizeof(ITEM)));
+    results->column("Construction, ns")
+        .insertValue(bsl::to_string(stopwatch.elapsedTime() * 1e9 /
+                                    (k_NUM_BATCHES * k_BATCH_SIZE)));
 }
 
 }  // close unnamed namespace
@@ -324,55 +588,55 @@ static void test2_state()
     }
 }
 
-// TEMPORARY: measurement scaffolding, to be deleted before merging.
+static void testN1_construction()
+// ------------------------------------------------------------------------
+// CONSTRUCTION
 //
-// 'FlatItem' mirrors a single struct holding the union of every event type's
-// fields, so that 'test3_itemSizes' can compare it against the per-type items
-// in one run.
-struct FlatItem {
-    bmqp::EventType::Enum                d_type;
-    bmqp::PutHeader                      d_putHeader;
-    bsl::shared_ptr<const bdlbb::Blob>   d_data_sp;
-    int                                  d_queueId;
-    int                                  d_subQueueId;
-    bmqt::MessageGUID                    d_msgId;
-    int                                  d_flags;
-    bmqt::CompressionAlgorithmType::Enum d_compressionAlgorithmType;
-    bmqp::MessagePropertiesInfo          d_messagePropertiesInfo;
-    bmqp::Protocol::SubQueueInfosArray   d_subQueueInfos;
-    int                                  d_correlationId;
-    int                                  d_status;
-    bsl::shared_ptr<bmqu::AtomicState>   d_state;
-    size_t                               d_numBytes;
-};
-
-// TEMPORARY: to be deleted before merging.
-static void test3_itemSizes()
+// Concerns:
+//   Measure the size of each item type and the time to allocate, construct
+//   and destroy it, using a per-type pool as `mqbnet::Channel` does.
+// ------------------------------------------------------------------------
 {
-#define PRINT_SIZE(X) cout << "  " << #X << ": " << sizeof(X) << '\n'
+    bmqtst::TestHelper::printTestName("CONSTRUCTION");
 
-    cout << "flat:\n";
-    PRINT_SIZE(FlatItem);
+    bslma::Allocator* alloc = &bslma::NewDeleteAllocator::singleton();
+    bslma::DefaultAllocatorGuard guard(alloc);
 
-    cout << "per type:\n";
-    PRINT_SIZE(mqbnet::ChannelItem);
-    PRINT_SIZE(mqbnet::ChannelPutItem);
-    PRINT_SIZE(mqbnet::ChannelExplicitPayloadPushItem);
-    PRINT_SIZE(mqbnet::ChannelImplicitPayloadPushItem);
-    PRINT_SIZE(mqbnet::ChannelAckItem);
-    PRINT_SIZE(mqbnet::ChannelConfirmItem);
-    PRINT_SIZE(mqbnet::ChannelRejectItem);
-    PRINT_SIZE(mqbnet::ChannelBlobItem);
-    PRINT_SIZE(mqbnet::ChannelWakeUpItem);
+    bdlbb::PooledBlobBufferFactory bufferFactory(k_BUFFER_SIZE, alloc);
 
-    cout << "members:\n";
-    PRINT_SIZE(bmqp::PutHeader);
-    PRINT_SIZE(bmqt::MessageGUID);
-    PRINT_SIZE(bmqp::MessagePropertiesInfo);
-    PRINT_SIZE(bmqp::Protocol::SubQueueInfosArray);
-    PRINT_SIZE(bsl::shared_ptr<const bdlbb::Blob>);
+    const ItemInputs inputs(makeBlob(&bufferFactory, k_BUFFER_SIZE, alloc),
+                            alloc);
 
-#undef PRINT_SIZE
+    bmqtst::Table results(alloc);
+
+    benchmarkCreation<mqbnet::ChannelPutItem>(&results,
+                                              "ChannelPutItem",
+                                              inputs);
+    benchmarkCreation<mqbnet::ChannelExplicitPayloadPushItem>(
+        &results,
+        "ChannelExplicitPayloadPushItem",
+        inputs);
+    benchmarkCreation<mqbnet::ChannelImplicitPayloadPushItem>(
+        &results,
+        "ChannelImplicitPayloadPushItem",
+        inputs);
+    benchmarkCreation<mqbnet::ChannelAckItem>(&results,
+                                              "ChannelAckItem",
+                                              inputs);
+    benchmarkCreation<mqbnet::ChannelConfirmItem>(&results,
+                                                  "ChannelConfirmItem",
+                                                  inputs);
+    benchmarkCreation<mqbnet::ChannelRejectItem>(&results,
+                                                 "ChannelRejectItem",
+                                                 inputs);
+    benchmarkCreation<mqbnet::ChannelBlobItem>(&results,
+                                               "ChannelBlobItem",
+                                               inputs);
+    benchmarkCreation<mqbnet::ChannelWakeUpItem>(&results,
+                                                 "ChannelWakeUpItem",
+                                                 inputs);
+
+    results.print(bsl::cout);
 }
 
 // ============================================================================
@@ -387,7 +651,7 @@ int main(int argc, char* argv[])
     case 0:
     case 1: test1_breathingTest(); break;
     case 2: test2_state(); break;
-    case 3: test3_itemSizes(); break;
+    case -1: testN1_construction(); break;
     default: {
         cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << endl;
         bmqtst::TestHelperUtil::testStatus() = -1;
