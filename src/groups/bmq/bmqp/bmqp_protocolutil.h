@@ -261,7 +261,7 @@ struct ProtocolUtil {
                             bdlbb::BlobBufferFactory*            factory,
                             bslma::Allocator*                    allocator);
 
-    /// Parse `MesasgePropertiesHeader` out of the specified `blob` at the
+    /// Parse `MessagePropertiesHeader` out of the specified `blob` at the
     /// specified `position` and load the size of message properties
     /// (messagePropertiesAreaWords * WORD_SIZE) into the specified `size`.
     /// Return `true` on success, `false` otherwise.
