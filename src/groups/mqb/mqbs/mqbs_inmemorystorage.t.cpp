@@ -185,12 +185,12 @@ struct Tester {
     // CREATORS
 
     /// Create a tester of an `mqbs::InMemoryStorage` on the specified
-    /// `partitionId`.  Optionally specify an `allocator` used to supply
-    /// memory.  Optionally specify a `deduplicationTimeMs` to keep the
-    /// history of removed messages for; by default, no history is kept.
+    /// `partitionId`.  Optionally specify a `deduplicationTimeMs` to keep
+    /// the history of removed messages for; by default, no history is kept.
+    /// Optionally specify an `allocator` used to supply memory.
     explicit Tester(int               partitionId,
-                    bslma::Allocator* allocator           = 0,
-                    int               deduplicationTimeMs = 0)
+                    int               deduplicationTimeMs = 0,
+                    bslma::Allocator* allocator           = 0)
     : d_allocator_p(bslma::Default::allocator(allocator))
     , d_mockCluster(d_allocator_p)
     , d_mockDomain(&d_mockCluster, d_allocator_p)
@@ -255,9 +255,9 @@ struct Tester {
         return *d_replicatedStorage_mp.ptr();
     }
 
-    bdlbb::BlobBufferFactory* bufferFactory()
+    bsl::shared_ptr<bdlbb::Blob> getBlob()
     {
-        return d_mockCluster.bufferFactory();
+        return d_mockCluster._blobSpPool()->getObject();
     }
 
     /// Put into the storage a message having the specified `guid`, the
@@ -433,7 +433,9 @@ BMQTST_TEST(breathingTest)
 {
     bmqtst::TestHelper::printTestName("BREATHING TEST");
 
-    Tester tester(k_PROXY_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PROXY_PARTITION_ID,
+                  0,
+                  bmqtst::TestHelperUtil::allocator());
 
     mqbs::ReplicatedStorage& storage = tester.storage();
 
@@ -470,7 +472,9 @@ BMQTST_TEST(configure)
 {
     bmqtst::TestHelper::printTestName("CONFIGURE");
 
-    Tester tester(k_PROXY_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PROXY_PARTITION_ID,
+                  0,
+                  bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_DEFAULT_MSG, k_DEFAULT_BYTES);
 
@@ -850,7 +854,7 @@ BMQTST_TEST(put_withVirtualStorages)
 
     bmqu::MemOutStream errDescription(bmqtst::TestHelperUtil::allocator());
 
-    Tester tester(k_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PARTITION_ID, 0, bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_MSG_LIMIT, k_BYTES_LIMIT);
 
@@ -919,7 +923,7 @@ BMQTST_TEST(removeAllMessages_appKeyNotFound)
     const bsls::Types::Int64 k_MSG_LIMIT   = 80;
     const bsls::Types::Int64 k_BYTES_LIMIT = 2048;
 
-    Tester tester(k_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PARTITION_ID, 0, bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_MSG_LIMIT, k_BYTES_LIMIT);
 
@@ -969,7 +973,9 @@ BMQTST_TEST(removeAllMessages)
     const bsls::Types::Int64 k_MSG_LIMIT   = 80;
     const bsls::Types::Int64 k_BYTES_LIMIT = 2048;
 
-    Tester tester(k_PROXY_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PROXY_PARTITION_ID,
+                  0,
+                  bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_MSG_LIMIT, k_BYTES_LIMIT);
 
@@ -1034,7 +1040,9 @@ BMQTST_TEST(get_withVirtualStorages)
     const bsls::Types::Int64 k_MSG_LIMIT   = 80;
     const bsls::Types::Int64 k_BYTES_LIMIT = 2048;
 
-    Tester tester(k_PROXY_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PROXY_PARTITION_ID,
+                  0,
+                  bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_MSG_LIMIT, k_BYTES_LIMIT);
 
@@ -1096,7 +1104,9 @@ BMQTST_TEST(confirm)
 
     bmqu::MemOutStream errDescription(bmqtst::TestHelperUtil::allocator());
 
-    Tester tester(k_PROXY_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PROXY_PARTITION_ID,
+                  0,
+                  bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_MSG_LIMIT, k_BYTES_LIMIT);
 
@@ -1246,7 +1256,9 @@ BMQTST_TEST(getIterator_withVirtualStorages)
     const bsls::Types::Int64 k_MSG_LIMIT   = 80;
     const bsls::Types::Int64 k_BYTES_LIMIT = 2048;
 
-    Tester tester(k_PROXY_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PROXY_PARTITION_ID,
+                  0,
+                  bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_MSG_LIMIT, k_BYTES_LIMIT);
 
@@ -1393,7 +1405,7 @@ BMQTST_TEST(capacityMeter_limitBytes)
     const bsls::Types::Int64 k_MSG_LIMIT   = 30;
     const bsls::Types::Int64 k_BYTES_LIMIT = 80;
 
-    Tester tester(k_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PARTITION_ID, 0, bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_MSG_LIMIT, k_BYTES_LIMIT);
 
@@ -1437,7 +1449,7 @@ BMQTST_TEST(garbageCollect)
     // input
     const int k_TTL = 20;
 
-    Tester tester(k_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PARTITION_ID, 0, bmqtst::TestHelperUtil::allocator());
 
     tester.configure(k_DEFAULT_MSG,
                      k_DEFAULT_BYTES,
@@ -1506,8 +1518,8 @@ BMQTST_TEST(history_releasesMessageData)
     const int k_TTL                   = 20;
 
     Tester tester(k_PARTITION_ID,
-                  bmqtst::TestHelperUtil::allocator(),
-                  k_DEDUPLICATION_TIME_MS);
+                  k_DEDUPLICATION_TIME_MS,
+                  bmqtst::TestHelperUtil::allocator());
     tester.configure(k_DEFAULT_MSG,
                      k_DEFAULT_BYTES,
                      k_MSG_WATERMARK_RATIO,
@@ -1516,57 +1528,91 @@ BMQTST_TEST(history_releasesMessageData)
 
     mqbs::ReplicatedStorage& storage = tester.storage();
 
-    enum Method { e_REMOVE, e_RELEASE_REF, e_GC_EXPIRED, e_NUM_METHODS };
+    const char k_PAYLOAD[]   = "payload";
+    const int  k_PAYLOAD_LEN = static_cast<int>(sizeof(k_PAYLOAD) - 1);
 
-    for (int method = 0; method < e_NUM_METHODS; ++method) {
+    PV("Remove");
+    {
+        // Given
         bmqt::MessageGUID guid;
         mqbu::MessageGUIDUtil::generateGUID(&guid);
 
-        const bsl::shared_ptr<bdlbb::Blob> appData(
-            new (*bmqtst::TestHelperUtil::allocator())
-                bdlbb::Blob(tester.bufferFactory(),
-                            bmqtst::TestHelperUtil::allocator()),
-            bmqtst::TestHelperUtil::allocator());
-        bdlbb::BlobUtil::append(appData.get(),
-                                reinterpret_cast<const char*>(&method),
-                                static_cast<int>(sizeof(method)));
+        const bsl::shared_ptr<bdlbb::Blob> appData = tester.getBlob();
+        bdlbb::BlobUtil::append(appData.get(), k_PAYLOAD, k_PAYLOAD_LEN);
 
-        BMQTST_ASSERT_EQ_D(method,
-                           tester.putMessage(guid, appData, 1),
-                           mqbi::StorageResult::e_SUCCESS);
-        BMQTST_ASSERT_GT_D(method, appData.use_count(), 1);
+        BMQTST_ASSERT_EQ(tester.putMessage(guid, appData, 1),
+                         mqbi::StorageResult::e_SUCCESS);
+        BMQTST_ASSERT_GT(appData.use_count(), 1);
 
-        switch (method) {
-        case e_REMOVE: {
-            BMQTST_ASSERT_EQ_D(method,
-                               storage.remove(guid),
-                               mqbi::StorageResult::e_SUCCESS);
-        } break;
-        case e_RELEASE_REF: {
-            BMQTST_ASSERT_EQ_D(method,
-                               storage.releaseRef(guid),
-                               mqbi::StorageResult::e_ZERO_REFERENCES);
-        } break;
-        case e_GC_EXPIRED: {
-            BMQTST_ASSERT_EQ_D(method,
-                               storage.gcExpiredMessages(bdlt::Datetime(),
-                                                         1 + k_TTL + 1),
-                               1);
-        } break;
-        default: {
-            BSLS_ASSERT_OPT(false && "Unexpected method");
-        } break;
-        }
+        // When `remove`:
+        BMQTST_ASSERT_EQ(storage.remove(guid), mqbi::StorageResult::e_SUCCESS);
 
-        BMQTST_ASSERT_D(method, !storage.hasMessage(guid));
+        // Then
+        BMQTST_ASSERT(!storage.hasMessage(guid));
 
-        // Only this test holds the message data now.
-        BMQTST_ASSERT_EQ_D(method, appData.use_count(), 1);
+        // Only the local variable holds the message data now.
+        BMQTST_ASSERT_EQ(appData.use_count(), 1);
 
         // The GUID is still in the history.
-        BMQTST_ASSERT_EQ_D(method,
-                           tester.putMessage(guid, appData, 1),
-                           mqbi::StorageResult::e_DUPLICATE);
+        BMQTST_ASSERT_EQ(tester.putMessage(guid, appData, 1),
+                         mqbi::StorageResult::e_DUPLICATE);
+    }
+
+    PV("Release reference");
+    {
+        // Given
+        bmqt::MessageGUID guid;
+        mqbu::MessageGUIDUtil::generateGUID(&guid);
+
+        const bsl::shared_ptr<bdlbb::Blob> appData = tester.getBlob();
+        bdlbb::BlobUtil::append(appData.get(), k_PAYLOAD, k_PAYLOAD_LEN);
+
+        BMQTST_ASSERT_EQ(tester.putMessage(guid, appData, 1),
+                         mqbi::StorageResult::e_SUCCESS);
+        BMQTST_ASSERT_GT(appData.use_count(), 1);
+
+        // When `releaseRef` releases the last reference:
+        BMQTST_ASSERT_EQ(storage.releaseRef(guid),
+                         mqbi::StorageResult::e_ZERO_REFERENCES);
+
+        // Then
+        BMQTST_ASSERT(!storage.hasMessage(guid));
+
+        // Only the local variable holds the message data now.
+        BMQTST_ASSERT_EQ(appData.use_count(), 1);
+
+        // The GUID is still in the history.
+        BMQTST_ASSERT_EQ(tester.putMessage(guid, appData, 1),
+                         mqbi::StorageResult::e_DUPLICATE);
+    }
+
+    PV("Garbage collect expired message");
+    {
+        // Given
+        bmqt::MessageGUID guid;
+        mqbu::MessageGUIDUtil::generateGUID(&guid);
+
+        const bsl::shared_ptr<bdlbb::Blob> appData = tester.getBlob();
+        bdlbb::BlobUtil::append(appData.get(), k_PAYLOAD, k_PAYLOAD_LEN);
+
+        BMQTST_ASSERT_EQ(tester.putMessage(guid, appData, 1),
+                         mqbi::StorageResult::e_SUCCESS);
+        BMQTST_ASSERT_GT(appData.use_count(), 1);
+
+        // When `gcExpiredMessages` after the TTL:
+        BMQTST_ASSERT_EQ(storage.gcExpiredMessages(bdlt::Datetime(),
+                                                   1 + k_TTL + 1),
+                         1);
+
+        // Then
+        BMQTST_ASSERT(!storage.hasMessage(guid));
+
+        // Only the local variable holds the message data now.
+        BMQTST_ASSERT_EQ(appData.use_count(), 1);
+
+        // The GUID is still in the history.
+        BMQTST_ASSERT_EQ(tester.putMessage(guid, appData, 1),
+                         mqbi::StorageResult::e_DUPLICATE);
     }
 }
 
@@ -1582,7 +1628,9 @@ BMQTST_TEST(proxyRemoveVirtualStorage_refCountOfUnpushedApp)
 
     bmqu::MemOutStream errDescription(bmqtst::TestHelperUtil::allocator());
 
-    Tester tester(k_PROXY_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PROXY_PARTITION_ID,
+                  0,
+                  bmqtst::TestHelperUtil::allocator());
     tester.configure(k_INT64_MAX, k_INT64_MAX);
 
     mqbs::ReplicatedStorage& storage = tester.storage();
@@ -1617,7 +1665,9 @@ BMQTST_TEST(proxyConfirm_refCountOfUnpushedApp)
 
     bmqu::MemOutStream errDescription(bmqtst::TestHelperUtil::allocator());
 
-    Tester tester(k_PROXY_PARTITION_ID, bmqtst::TestHelperUtil::allocator());
+    Tester tester(k_PROXY_PARTITION_ID,
+                  0,
+                  bmqtst::TestHelperUtil::allocator());
     tester.configure(k_INT64_MAX, k_INT64_MAX);
 
     mqbs::ReplicatedStorage& storage = tester.storage();
