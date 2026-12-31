@@ -33,6 +33,7 @@
 
 // BDE
 #include <bdlb_nullablevalue.h>
+#include <bsl_cstddef.h>
 #include <bsl_string.h>
 #include <bsls_assert.h>
 
@@ -80,30 +81,36 @@ inline void ConversionUtil::convert(
     const bmqp_ctrlmsg::StreamParameters&                    from,
     const bdlb::NullableValue<bmqp_ctrlmsg::SubQueueIdInfo>& subIdInfo)
 {
-    BSLS_ASSERT_SAFE(from.subscriptions().size() < 2);
+    to->subIdInfo()              = subIdInfo;
+    to->consumerPriority()       = Protocol::k_CONSUMER_PRIORITY_INVALID;
+    to->consumerPriorityCount()  = 0;
+    to->maxUnconfirmedMessages() = 0;
+    to->maxUnconfirmedBytes()    = 0;
 
-    to->subIdInfo() = subIdInfo;
+    // Old style carries one consumer.  Keep the highest priority across all
+    // subscriptions and sum up everything at that priority.  The first
+    // consumer of each subscription has the highest priority.
+    for (bsl::size_t i = 0; i < from.subscriptions().size(); ++i) {
+        const bmqp_ctrlmsg::Subscription& subscription =
+            from.subscriptions()[i];
 
-    if (from.subscriptions().size() > 0) {
-        BSLS_ASSERT_SAFE(from.subscriptions().size() == 1);
-        // Enable multiple subscriptions in SDK only when all brokers support
-        // them.
-        BSLS_ASSERT_SAFE(from.subscriptions()[0].consumers().size() > 0);
-        // New ConfigureStream request can carry multiple priorities but the
-        // first element in the array is the highest priority one.
-        const bmqp_ctrlmsg::ConsumerInfo& ci =
-            from.subscriptions()[0].consumers()[0];
+        if (subscription.consumers().empty()) {
+            continue;  // CONTINUE
+        }
 
-        to->consumerPriority()       = ci.consumerPriority();
-        to->consumerPriorityCount()  = ci.consumerPriorityCount();
-        to->maxUnconfirmedMessages() = ci.maxUnconfirmedMessages();
-        to->maxUnconfirmedBytes()    = ci.maxUnconfirmedBytes();
-    }
-    else {
-        to->consumerPriority()       = Protocol::k_CONSUMER_PRIORITY_INVALID;
-        to->consumerPriorityCount()  = 0;
-        to->maxUnconfirmedMessages() = 0;
-        to->maxUnconfirmedBytes()    = 0;
+        const bmqp_ctrlmsg::ConsumerInfo& ci = subscription.consumers()[0];
+
+        if (to->consumerPriority() < ci.consumerPriority()) {
+            to->consumerPriority()       = ci.consumerPriority();
+            to->consumerPriorityCount()  = ci.consumerPriorityCount();
+            to->maxUnconfirmedMessages() = ci.maxUnconfirmedMessages();
+            to->maxUnconfirmedBytes()    = ci.maxUnconfirmedBytes();
+        }
+        else if (to->consumerPriority() == ci.consumerPriority()) {
+            to->consumerPriorityCount() += ci.consumerPriorityCount();
+            to->maxUnconfirmedMessages() += ci.maxUnconfirmedMessages();
+            to->maxUnconfirmedBytes() += ci.maxUnconfirmedBytes();
+        }
     }
 }
 
