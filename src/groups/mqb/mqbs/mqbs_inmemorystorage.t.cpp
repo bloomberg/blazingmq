@@ -402,7 +402,7 @@ struct Test : bmqtst::Test {
 // -----------
 // CREATORS
 Test::Test()
-: d_tester(k_PARTITION_ID, bmqtst::TestHelperUtil::allocator())
+: d_tester(k_PARTITION_ID, 0, bmqtst::TestHelperUtil::allocator())
 {
     d_tester.configure();
 }
