@@ -21,6 +21,7 @@
 #include <mqbblp_queuehandle.h>
 #include <mqbblp_queuestate.h>
 #include <mqbblp_storagemanager.h>
+#include <mqbcfg_brokerconfig.h>
 #include <mqbcmd_messages.h>
 #include <mqbi_cluster.h>
 #include <mqbi_dispatcher.h>
@@ -88,6 +89,21 @@ const bsls::Types::Int64 k_NS_PER_MESSAGE =
 #define BMQ_LOGTHROTTLE_ERROR                                                 \
     BALL_LOGTHROTTLE_ERROR(k_MAX_INSTANT_MESSAGES, k_NS_PER_MESSAGE)          \
         << "[THROTTLED] "
+
+/// @brief Tell whether upstream PUSH messages carry the upstream subQueue id
+///        instead of a subscription id.
+///
+/// @return `true` if the upstream is configured with `ConfigureQueueStream`,
+///         `false` otherwise.
+bool isUpstreamLegacy()
+{
+    // This must be the same as in
+    // `ClusterQueueHelper::sendConfigureQueueRequest`.
+    const mqbcfg::AppConfig& brkrCfg = mqbcfg::BrokerConfig::get();
+
+    return brkrCfg.brokerVersion() != bmqp::Protocol::k_DEV_VERSION &&
+           !brkrCfg.configureStream();
+}
 
 // ====================
 // class LimitedPrinter
@@ -2066,6 +2082,8 @@ void RelayQueueEngine::push(mqbi::StorageMessageAttributes* attributes,
         }
     }
 
+    const bool isLegacy = isUpstreamLegacy();
+
     // Count only those subQueueIds which 'storage' is aware of.
     for (bmqp::Protocol::SubQueueInfosArray::iterator it =
              subscriptions.begin();
@@ -2079,9 +2097,15 @@ void RelayQueueEngine::push(mqbi::StorageMessageAttributes* attributes,
         // Reusing 'subscriptions' to 'setPushState()' below.
         it->setId(ordinalPlusOne);
 
-        if (!subscriptionId2upstreamSubQueueId(msgGUID,
-                                               &subQueueId,
-                                               subscriptionId)) {
+        if (isLegacy) {
+            // The upstream knows the App but not its subscriptions.  Let the
+            // routing evaluate all subscriptions of the App.
+            subQueueId     = subscriptionId;
+            subscriptionId = bmqp::Protocol::k_DEFAULT_SUBSCRIPTION_ID;
+        }
+        else if (!subscriptionId2upstreamSubQueueId(msgGUID,
+                                                    &subQueueId,
+                                                    subscriptionId)) {
             continue;  // CONTINUE
         }
 

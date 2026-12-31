@@ -21,6 +21,7 @@
 
 // BDE
 #include <bdlb_nullablevalue.h>
+#include <bsls_types.h>
 
 // TEST DRIVER
 #include <bmqtst_testhelper.h>
@@ -103,6 +104,65 @@ static void test1_breathingTest()
     }
 }
 
+static void test2_convertMultipleSubscriptions()
+// ------------------------------------------------------------------------
+// CONVERT MULTIPLE SUBSCRIPTIONS
+//
+// Concerns:
+//   Old-style `QueueStreamParameters` carries one consumer.  Converting
+//   `StreamParameters` with several subscriptions keeps the highest
+//   priority and sums up the consumers at that priority.
+//
+// Plan:
+//   Convert three subscriptions: two at the highest priority and one at a
+//   lower priority.
+//
+// Testing:
+//   convert(QueueStreamParameters*, const StreamParameters&, ...)
+// ------------------------------------------------------------------------
+{
+    bmqtst::TestHelper::printTestName("CONVERT MULTIPLE SUBSCRIPTIONS");
+
+    bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+
+    // Given
+    struct Local {
+        static void add(bmqp_ctrlmsg::StreamParameters* sp,
+                        int                             priority,
+                        int                             count,
+                        bsls::Types::Int64              maxMessages,
+                        bsls::Types::Int64              maxBytes)
+        {
+            sp->subscriptions().resize(sp->subscriptions().size() + 1);
+            bmqp_ctrlmsg::Subscription& subscription =
+                sp->subscriptions().back();
+            subscription.consumers().resize(1);
+
+            bmqp_ctrlmsg::ConsumerInfo& ci = subscription.consumers()[0];
+            ci.consumerPriority()          = priority;
+            ci.consumerPriorityCount()     = count;
+            ci.maxUnconfirmedMessages()    = maxMessages;
+            ci.maxUnconfirmedBytes()       = maxBytes;
+        }
+    };
+
+    bmqp_ctrlmsg::StreamParameters sp(alloc);
+    Local::add(&sp, 1, 5, 1000, 10000);
+    Local::add(&sp, 2, 1, 100, 1024);
+    Local::add(&sp, 2, 2, 200, 2048);
+
+    // When
+    bmqp_ctrlmsg::QueueStreamParameters               qsp(alloc);
+    bdlb::NullableValue<bmqp_ctrlmsg::SubQueueIdInfo> subIdInfo(alloc);
+    bmqp::ConversionUtil::convert(&qsp, sp, subIdInfo);
+
+    // Then
+    BMQTST_ASSERT_EQ(qsp.consumerPriority(), 2);
+    BMQTST_ASSERT_EQ(qsp.consumerPriorityCount(), 3);
+    BMQTST_ASSERT_EQ(qsp.maxUnconfirmedMessages(), 300);
+    BMQTST_ASSERT_EQ(qsp.maxUnconfirmedBytes(), 3072);
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -114,6 +174,7 @@ int main(int argc, char* argv[])
     switch (guard.testCase()) {
     case 0:
     case 1: test1_breathingTest(); break;
+    case 2: test2_convertMultipleSubscriptions(); break;
     default: guard.caseNotFound(); break;
     }
 

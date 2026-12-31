@@ -533,6 +533,97 @@ static void test4_generate()
     }
 }
 
+static void test5_groupsKeepOwnExpression()
+// ------------------------------------------------------------------------
+//  Testing mqbblp::Routers::AppContext::load with default broker config
+//
+//  Concerns:
+//    Consumers of the same App can subscribe with different expressions.
+//    Routing creates one priority group per expression.  Each group must
+//    filter messages with its own expression, not with the expression of
+//    another group.
+//
+//  Plan:
+//    1. Load two handles of the same App into one `AppContext`, as the
+//       queue engine does when it rebuilds routing.  Both handles share
+//       the upstream subQueueId of the App.  The first handle subscribes
+//       with an expression, the second one without.
+//    2. Check that there are two groups and that the subscription id of
+//       each group refers to the expression of this group.
+// ------------------------------------------------------------------------
+{
+    bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+
+    // Given
+    // `main` sets the default broker config: `configureStream` is off.
+    bmqp::SchemaLearner                  schemaLearner(alloc);
+    mqbblp::Routers::QueueRoutingContext queueContext(schemaLearner, alloc);
+    mqbblp::Routers::AppContext          appContext(&queueContext, alloc);
+    bmqu::MemOutStream                   errorStream(alloc);
+
+    // One upstream subQueueId per App, one downstream subQueueId per handle.
+    const unsigned int upstreamSubQueueId = 1;
+    const unsigned int subQueueId         = 13;
+
+    // Consumer which only wants messages matching `x == 1`.
+    bmqp_ctrlmsg::StreamParameters filtered(alloc);
+    filtered.appId() = "foo";
+    filtered.subscriptions().resize(1);
+    {
+        bmqp_ctrlmsg::Subscription& subscription = filtered.subscriptions()[0];
+
+        subscription.expression().version() =
+            bmqp_ctrlmsg::ExpressionVersion::E_VERSION_1;
+        subscription.expression().text() = "x == 1";
+        subscription.consumers().resize(1);
+        subscription.consumers()[0].consumerPriority()      = 1;
+        subscription.consumers()[0].consumerPriorityCount() = 1;
+    }
+
+    // Consumer of the same App which wants all messages.
+    bmqp_ctrlmsg::StreamParameters unfiltered(filtered, alloc);
+    unfiltered.subscriptions()[0].expression() = bmqp_ctrlmsg::Expression(
+        alloc);
+
+    TestStorage storage(subQueueId, alloc);
+
+    mqbmock::QueueHandle handle1 = storage.getHandle();
+    mqbmock::QueueHandle handle2 = storage.getHandle();
+
+    // When
+    appContext.load(&handle1,
+                    &errorStream,
+                    subQueueId,
+                    upstreamSubQueueId,
+                    filtered,
+                    0);
+    appContext.load(&handle2,
+                    &errorStream,
+                    subQueueId + 1,
+                    upstreamSubQueueId,
+                    unfiltered,
+                    0);
+    BMQTST_ASSERT_EQ(errorStream.str(), "");
+    appContext.finalize();
+
+    // Then
+    // One group per distinct expression.
+    BMQTST_ASSERT_EQ(appContext.d_groups.size(), 2U);
+
+    for (mqbblp::Routers::PriorityGroups::const_iterator itGroup =
+             appContext.d_groups.begin();
+         itGroup != appContext.d_groups.end();
+         ++itGroup) {
+        const mqbblp::Routers::PriorityGroup& group =
+            appContext.d_groups.value(itGroup);
+
+        // The group filters messages with the expression behind its
+        // subscription id.
+        BMQTST_ASSERT_EQ(group.d_itId->value().d_itExpression->key(),
+                         itGroup->first);
+    }
+}
+
 // ============================================================================
 //                                 MAIN PROGRAM
 // ----------------------------------------------------------------------------
@@ -550,6 +641,7 @@ int main(int argc, char* argv[])
     case 2: test2_priority(); break;
     case 3: test3_parse(); break;
     case 4: test4_generate(); break;
+    case 5: test5_groupsKeepOwnExpression(); break;
     default: {
         cerr << "WARNING: CASE '" << _testCase << "' NOT FOUND." << "\n";
         bmqtst::TestHelperUtil::testStatus() = -1;

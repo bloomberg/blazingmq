@@ -18,7 +18,6 @@
 #include <mqbscm_version.h>
 // MQB
 #include <mqbblp_queueengineutil.h>
-#include <mqbcfg_brokerconfig.h>
 #include <mqbcmd_messages.h>
 
 // BMQ
@@ -335,28 +334,9 @@ void Routers::AppContext::load(
                 itGroup = previous->d_groups.find(expr);
             }
 
-            unsigned int subscriptionId;
-
-            if (!itGroup) {
-                const mqbcfg::AppConfig& brkrCfg = mqbcfg::BrokerConfig::get();
-                if (brkrCfg.brokerVersion() == bmqp::Protocol::k_DEV_VERSION ||
-                    brkrCfg.configureStream()) {
-                    // This must be the same as in
-                    // 'ClusterQueueHelper::sendConfigureQueueRequest'
-
-                    // Since the conversion to the old style drops the
-                    // generated subscription id and uses subQueue id, MUST
-                    // record subQueue id instead of generating new id.
-
-                    subscriptionId = d_queue_p->nextSubscriptionId();
-                }
-                else {
-                    subscriptionId = upstreamSubQueueId;
-                }
-            }
-            else {
-                subscriptionId = itGroup->value().sId();
-            }
+            const unsigned int subscriptionId =
+                itGroup ? itGroup->value().sId()
+                        : d_queue_p->nextSubscriptionId();
 
             const SubscriptionIds::SharedItem itId =
                 d_queue_p->d_groupIds.record(
