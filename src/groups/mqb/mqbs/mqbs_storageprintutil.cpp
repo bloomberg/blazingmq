@@ -82,11 +82,11 @@ int StoragePrintUtil::listMessage(mqbcmd::Message*             message,
     return rc_SUCCESS;
 }
 
-int StoragePrintUtil::listMessages(mqbcmd::QueueContents* queueContents,
-                                   const bsl::string&     appId,
-                                   bsls::Types::Int64     offset,
-                                   bsls::Types::Int64     count,
-                                   mqbi::Storage*         storage)
+void StoragePrintUtil::listMessages(mqbcmd::QueueContents* queueContents,
+                                    const bsl::string&     appId,
+                                    bsls::Types::Int64     offset,
+                                    bsls::Types::Int64     count,
+                                    mqbi::Storage*         storage)
 {
     // PRECONDITIONS
     BSLS_ASSERT_SAFE(queueContents);
@@ -140,8 +140,6 @@ int StoragePrintUtil::listMessages(mqbcmd::QueueContents* queueContents,
                                                      *it);
         BSLS_ASSERT_SAFE(rc == 0);
     }
-
-    return 0;
 }
 
 void StoragePrintUtil::printRecoveredStorages(

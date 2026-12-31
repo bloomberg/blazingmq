@@ -100,13 +100,11 @@ struct StoragePrintUtil {
     ///        `-count` messages *preceding* the starting position.  If zero,
     ///        list all messages starting at that position.
     /// @param storage The storage to read messages from.
-    ///
-    /// @return 0 on success, or a non-zero value otherwise.
-    static int listMessages(mqbcmd::QueueContents* queueContents,
-                            const bsl::string&     appId,
-                            bsls::Types::Int64     offset,
-                            bsls::Types::Int64     count,
-                            mqbi::Storage*         storage);
+    static void listMessages(mqbcmd::QueueContents* queueContents,
+                             const bsl::string&     appId,
+                             bsls::Types::Int64     offset,
+                             bsls::Types::Int64     count,
+                             mqbi::Storage*         storage);
 
     /// Print to the specified `out` a summary of the recovered storages of
     /// the specified `storageMap` belonging to the specified `partitionId`,
