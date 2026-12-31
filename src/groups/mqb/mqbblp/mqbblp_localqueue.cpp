@@ -494,9 +494,15 @@ void LocalQueue::postMessage(const bmqp::PutHeader& putHeader,
     }
     // else all subscriptions are negative
 
+    // A duplicate of a message which is not replicated yet.  The 'source' will
+    // get the acknowledgement in 'onReceipt' or 'onRemoval'.
+    const bool isPendingDuplicate = res == mqbi::StorageResult::e_DUPLICATE &&
+                                    !haveReceipt;
+
     // Send acknowledgement if post failed or if ack was requested (both could
     // be true as well).
-    if (res != mqbi::StorageResult::e_SUCCESS || (haveReceipt && doAck)) {
+    if (!isPendingDuplicate &&
+        (res != mqbi::StorageResult::e_SUCCESS || (haveReceipt && doAck))) {
         bmqp::AckMessage ackMessage;
         ackMessage
             .setStatus(bmqp::ProtocolUtil::ackResultToCode(

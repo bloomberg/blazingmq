@@ -4459,6 +4459,38 @@ void FileStore::processReceiptEvent(unsigned int         primaryLeaseId,
     }
 }
 
+bool FileStore::redirectPendingReceipt(const DataStoreRecordHandle& handle,
+                                       mqbi::QueueHandle* queueHandle)
+{
+    // executed by the *DISPATCHER* thread
+
+    // PRECONDITIONS
+    BSLS_ASSERT_SAFE(inDispatcherThread());
+    BSLS_ASSERT_SAFE(handle.isValid());
+
+    const RecordIterator& recordIt = *reinterpret_cast<const RecordIterator*>(
+        &handle);
+
+    if (recordIt->second.d_hasReceipt) {
+        return false;  // RETURN
+    }
+
+    Unreceipted::iterator it = d_unreceipted.find(recordIt->first);
+    if (it == d_unreceipted.end()) {
+        BALL_LOG_ERROR << partitionDesc() << "No Receipt context for record "
+                       << recordIt->first << " which does not have the "
+                       << "Receipt. The message will not be acknowledged.";
+        BSLS_ASSERT_SAFE(false && "Unreceipted record without a context");
+        return true;  // RETURN
+    }
+
+    if (queueHandle) {
+        it->second.d_qH = queueHandle;
+    }
+
+    return true;
+}
+
 int FileStore::writeMessageRecord(
     const bmqp::StorageHeader&                header,
     const mqbs::RecordHeader&                 recHeader,

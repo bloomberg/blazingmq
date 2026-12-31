@@ -193,7 +193,10 @@ InMemoryStorage::put(mqbi::StorageMessageAttributes*           attributes,
 
     if (!isProxy()) {
         if (d_items.isInHistory(msgGUID)) {
-            return mqbi::StorageResult::e_DUPLICATE;
+            // In-memory messages never wait for Receipts.
+            attributes->setReceipt(true);
+
+            return mqbi::StorageResult::e_DUPLICATE;  // RETURN
         }
 
         // Verify if we have enough capacity.

@@ -535,6 +535,10 @@ class Storage {
     ///                 `DataStreamMessage`.
     ///
     /// @return 0 on success, or a non-zero error code otherwise.
+    ///
+    /// @note If the result is `e_DUPLICATE`, `attributes->hasReceipt()` is
+    ///       `false` if the original message is still pending Receipt.  In
+    ///       this case, `attributes->queueHandle()` will be notified later.
     virtual StorageResult::Enum
     put(StorageMessageAttributes*                 attributes,
         const bmqt::MessageGUID&                  msgGUID,
