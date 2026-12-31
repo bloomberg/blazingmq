@@ -31,8 +31,11 @@
 #include <bdlbb_pooledblobbufferfactory.h>
 #include <bdlt_datetimetz.h>
 #include <bdlt_epochutil.h>
+#include <bsl_algorithm.h>
 #include <bsl_limits.h>
 #include <bsl_string.h>
+#include <bsl_string_view.h>
+#include <bsl_vector.h>
 #include <bslma_managedptr.h>
 #include <bsls_assert.h>
 #include <bsls_types.h>
@@ -64,12 +67,6 @@ const mqbu::StorageKey k_APP_KEY2(mqbu::StorageKey::HexRepresentation(),
 const bsls::Types::Int64 k_INT64_MAX =
     bsl::numeric_limits<bsls::Types::Int64>::max();
 
-// STRUCTS
-struct TestData {
-    const bslstl::StringRef d_appId;
-    bsls::Types::Int64 d_offset, d_count, d_expectedCount, d_expectedIndex[10];
-};
-
 // FUNCTIONS
 
 /// Verify that the specified `output` matches the expected field values of
@@ -91,25 +88,6 @@ void verifyMessageConstruction(const mqbcmd::Message&   output,
     expected.sizeBytes()        = msgSize;
 
     BMQTST_ASSERT_EQ(expected, output);
-}
-
-/// Verify that the specified `output` matches the expected output based on
-/// the specified `test` data, given the specified list of `guids`.
-void verifyOutput(const mqbcmd::QueueContents&          queueContents,
-                  const TestData&                       test,
-                  const bsl::vector<bmqt::MessageGUID>& guids,
-                  mqbi::Storage*                        storage)
-{
-    unsigned int index;
-    for (index = 0; index < test.d_expectedCount; ++index) {
-        int                      expectedIndex = test.d_expectedIndex[index];
-        const bmqt::MessageGUID& guid          = guids[expectedIndex];
-        verifyMessageConstruction(queueContents.messages()[index],
-                                  guid,
-                                  storage);
-    }
-
-    BMQTST_ASSERT_EQ(index, queueContents.messages().size());
 }
 
 // CLASSES
@@ -272,36 +250,101 @@ static void test2_listMessages()
 {
     bmqtst::TestHelper::printTestName("LIST MESSAGES");
 
+    struct Local {
+        /// @brief Verify that `listMessages` lists exactly the expected
+        /// messages and reserves no more memory than needed.
+        ///
+        /// @param line The line of the call, used in failure reports.
+        /// @param tester The tester holding the populated storage.
+        /// @param appId The app to list messages for.
+        /// @param offset The offset passed to `listMessages`.
+        /// @param count The count passed to `listMessages`.
+        /// @param expected One digit per expected message: its index in
+        ///        `tester.guids()`.  Requires at most 10 messages.
+        static void verify(int                line,
+                           const Tester&      tester,
+                           bsl::string_view   appId,
+                           bsls::Types::Int64 offset,
+                           bsls::Types::Int64 count,
+                           bsl::string_view   expected)
+        {
+            // For test simplicity, accept at most 10 GUIDs: one digit each.
+            BSLS_ASSERT_OPT(tester.guids().size() <= 10);
+
+            bslma::Allocator* alloc = bmqtst::TestHelperUtil::allocator();
+
+            mqbcmd::QueueContents queueContents(alloc);
+            mqbs::StoragePrintUtil::listMessages(&queueContents,
+                                                 bsl::string(appId, alloc),
+                                                 offset,
+                                                 count,
+                                                 tester.storage());
+
+            const bsl::vector<mqbcmd::Message>& messages =
+                queueContents.messages();
+            BMQTST_ASSERT_EQ_D(line, expected.size(), messages.size());
+            // Require exact allocation.  Relax this check if the way the
+            // output vector is filled changes, e.g. with no `reserve`.
+            BMQTST_ASSERT_EQ_D(line, expected.size(), messages.capacity());
+
+            const size_t numToCheck = bsl::min(expected.size(),
+                                               messages.size());
+            for (size_t i = 0; i < numToCheck; ++i) {
+                const size_t guidIndex = expected[i] - '0';
+                BSLS_ASSERT_OPT(guidIndex < tester.guids().size());
+                verifyMessageConstruction(messages[i],
+                                          tester.guids()[guidIndex],
+                                          tester.storage());
+            }
+        }
+    };
+
     Tester tester;
     tester.populateMessages();
 
-    struct TestData k_DATA[] = {
-        //     appId   offs count #  expected
-        {"", 0, 10, 10, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}},
-        {"", 0, 0, 10, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}},
-        {"", 0, 3, 3, {0, 1, 2}},
-        {"", -3, 2, 2, {7, 8}},
-        {"", -3, -2, 2, {5, 6}},
-        {"", 8, 10, 2, {8, 9}},
-        {"", 0, 100, 10, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}},
-        {"", -20, 2, 2, {0, 1}},
-        {k_APP_ID1, 0, 0, 5, {1, 3, 5, 7, 9}},
-        {k_APP_ID2, 0, 0, 5, {0, 2, 4, 6, 8}},
-    };
+    PV("Non-negative offset and positive count");
+    {
+        Local::verify(L_, tester, "", 0, 10, "0123456789");
+        Local::verify(L_, tester, "", 0, 3, "012");
+        Local::verify(L_, tester, "", 8, 10, "89");
+        Local::verify(L_, tester, "", 0, 100, "0123456789");
+        Local::verify(L_, tester, "", 10, 5, "");
+        Local::verify(L_, tester, "", 20, 5, "");
+    }
 
-    const int k_NUM_DATA = sizeof(k_DATA) / sizeof(*k_DATA);
+    PV("Zero count lists all messages from the offset");
+    {
+        Local::verify(L_, tester, "", 0, 0, "0123456789");
+        Local::verify(L_, tester, "", 7, 0, "789");
+        Local::verify(L_, tester, "", 10, 0, "");
+        Local::verify(L_, tester, "", 20, 0, "");
+    }
 
-    for (int idx = 0; idx < k_NUM_DATA; ++idx) {
-        const TestData& test = k_DATA[idx];
+    PV("Negative offset counts from the end");
+    {
+        Local::verify(L_, tester, "", -3, 2, "78");
+        Local::verify(L_, tester, "", -3, 0, "789");
+        Local::verify(L_, tester, "", -20, 2, "01");
+        Local::verify(L_, tester, "", -20, 0, "0123456789");
+    }
 
-        mqbcmd::QueueContents queueContents(
-            bmqtst::TestHelperUtil::allocator());
-        mqbs::StoragePrintUtil::listMessages(&queueContents,
-                                             test.d_appId,
-                                             test.d_offset,
-                                             test.d_count,
-                                             tester.storage());
-        verifyOutput(queueContents, test, tester.guids(), tester.storage());
+    PV("Negative count lists messages before the offset");
+    {
+        Local::verify(L_, tester, "", -3, -2, "56");
+        Local::verify(L_, tester, "", 5, -2, "34");
+        Local::verify(L_, tester, "", 2, -5, "01");
+        Local::verify(L_, tester, "", -3, -10, "0123456");
+        Local::verify(L_, tester, "", 0, -3, "");
+        Local::verify(L_, tester, "", 20, -2, "89");
+    }
+
+    PV("App-specific messages");
+    {
+        Local::verify(L_, tester, k_APP_ID1, 0, 0, "13579");
+        Local::verify(L_, tester, k_APP_ID2, 0, 0, "02468");
+        Local::verify(L_, tester, k_APP_ID1, -2, 0, "79");
+        Local::verify(L_, tester, k_APP_ID2, 1, 100, "2468");
+        Local::verify(L_, tester, k_APP_ID2, 4, -10, "0246");
     }
 }
 

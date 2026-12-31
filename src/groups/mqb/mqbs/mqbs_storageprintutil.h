@@ -85,21 +85,26 @@ struct StoragePrintUtil {
                            const mqbi::Storage*         storage,
                            const mqbi::StorageIterator& storageIter);
 
-    /// Add to the specified `queueContents` up to the specified `count` of
-    /// messages queued in the specified `storage`, for the specified
-    /// `appId`, starting at the specified `offset`.  If `offset` is
-    /// negative, it is relative to the position just past the *last*
-    /// message.  If `count` is negative, add `-count` messages *preceding*
-    /// the specified starting position.  If `count` is zero, add all the
-    /// messages starting at and after the specified position.  Return zero
-    /// if successful or a non-zero value on error. Executed in the
-    /// dispatcher thread associated with the queue associated with the
-    /// `storage`.
-    static int listMessages(mqbcmd::QueueContents* queueContents,
-                            const bsl::string&     appId,
-                            bsls::Types::Int64     offset,
-                            bsls::Types::Int64     count,
-                            mqbi::Storage*         storage);
+    /// @brief List the messages of `appId` in `storage` within the range
+    ///        given by `offset` and `count`, limited to the queue bounds.
+    ///
+    /// Executed in the dispatcher thread associated with the queue
+    /// associated with the `storage`.
+    ///
+    /// @param[out] queueContents Receives the listed messages, the first
+    ///             listed position and the total number of messages.
+    /// @param appId The app whose messages are listed.
+    /// @param offset The starting position.  If negative, it is relative to
+    ///        the position just past the *last* message.
+    /// @param count The number of messages to list.  If negative, list
+    ///        `-count` messages *preceding* the starting position.  If zero,
+    ///        list all messages starting at that position.
+    /// @param storage The storage to read messages from.
+    static void listMessages(mqbcmd::QueueContents* queueContents,
+                             const bsl::string&     appId,
+                             bsls::Types::Int64     offset,
+                             bsls::Types::Int64     count,
+                             mqbi::Storage*         storage);
 
     /// Print to the specified `out` a summary of the recovered storages of
     /// the specified `storageMap` belonging to the specified `partitionId`,

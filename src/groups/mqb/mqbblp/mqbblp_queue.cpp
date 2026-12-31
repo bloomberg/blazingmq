@@ -484,16 +484,11 @@ void Queue::listMessagesDispatched(mqbcmd::QueueResult* result,
         return;  // RETURN
     }
 
-    mqbcmd::QueueContents& queueContents = result->makeQueueContents();
-    if (0 != mqbs::StoragePrintUtil::listMessages(&queueContents,
-                                                  appId,
-                                                  offset,
-                                                  count,
-                                                  d_state.storage())) {
-        mqbcmd::Error& error = result->makeError();
-        error.message()      = "Internal error";
-        return;  // RETURN
-    }
+    mqbs::StoragePrintUtil::listMessages(&result->makeQueueContents(),
+                                         appId,
+                                         offset,
+                                         count,
+                                         d_state.storage());
 }
 
 void Queue::loadInternals(mqbcmd::QueueInternals* out)
