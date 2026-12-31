@@ -36,6 +36,7 @@
 #include <bdlt_datetime.h>
 #include <bdlt_datetimetz.h>
 #include <bsl_algorithm.h>
+#include <bsl_cstdlib.h>
 #include <bsla_annotations.h>
 #include <bslmt_lockguard.h>
 #include <bslmt_mutex.h>
@@ -88,6 +89,7 @@ int StoragePrintUtil::listMessages(mqbcmd::QueueContents* queueContents,
                                    mqbi::Storage*         storage)
 {
     // PRECONDITIONS
+    BSLS_ASSERT_SAFE(queueContents);
     BSLS_ASSERT_SAFE(storage);
 
     mqbu::StorageKey appKey;
@@ -101,37 +103,41 @@ int StoragePrintUtil::listMessages(mqbcmd::QueueContents* queueContents,
         BSLS_ASSERT_SAFE(hasTheStorage);
     }
 
-    const bsls::Types::Int64 numMessages        = storage->numMessages(appKey);
-    bslma::ManagedPtr<mqbi::StorageIterator> it = storage->getIterator(appKey);
+    const bsls::Types::Int64 numMessages = storage->numMessages(appKey);
 
     if (offset < 0) {
-        offset = -offset;
-        offset = bsl::max(0LL, numMessages - offset);
+        // A negative `offset` counts from the end: convert it to a position
+        // from the start.
+        offset += numMessages;
     }
+    offset = bsl::clamp(offset, 0LL, numMessages);
 
-    if (count == 0LL) {
-        count = numMessages - offset;
+    if (count < 0) {
+        // A negative `count` lists messages before `offset`: move `offset`
+        // back and make `count` positive.
+        count = bsl::min(bsl::abs(count), offset);
+        offset -= count;
     }
-    else if (count < 0LL) {
-        count  = -count;
-        offset = bsl::max(0LL, offset - count);
+    else if (count == 0) {
+        count = numMessages;
     }
+    count = bsl::min(count, numMessages - offset);
 
     queueContents->offset()             = offset;
     queueContents->totalQueueMessages() = numMessages;
-    bsls::Types::Int64 i;
 
-    for (i = 0; i < offset && !it->atEnd(); ++i, it->advance()) {
-        // NOTHING
+    bslma::ManagedPtr<mqbi::StorageIterator> it = storage->getIterator(appKey);
+    for (bsls::Types::Int64 i = 0; i < offset && !it->atEnd(); ++i) {
+        it->advance();
     }
 
-    bsls::Types::Int64 listed = 0;
-
-    queueContents->messages().reserve(count);
-    for (; listed < count && !it->atEnd(); ++i, ++listed, it->advance()) {
-        queueContents->messages().resize(queueContents->messages().size() + 1);
-        mqbcmd::Message&            message = queueContents->messages().back();
-        BSLA_MAYBE_UNUSED const int rc = listMessage(&message, storage, *it);
+    bsl::vector<mqbcmd::Message>& messages = queueContents->messages();
+    messages.reserve(count);
+    for (; 0 < count && !it->atEnd(); --count, it->advance()) {
+        messages.emplace_back();
+        BSLA_MAYBE_UNUSED const int rc = listMessage(&messages.back(),
+                                                     storage,
+                                                     *it);
         BSLS_ASSERT_SAFE(rc == 0);
     }
 
